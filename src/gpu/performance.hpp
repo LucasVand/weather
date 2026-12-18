@@ -27,8 +27,8 @@ struct FrameMetrics {
 };
 
 struct PerformanceWindow {
-  static constexpr float minSeconds = 0.5f, maxSeconds = 30.f;
-  float seconds = 5.f;
+  static constexpr float minSeconds = 0.5f, maxSeconds = 5.f;
+  float seconds = maxSeconds;
   // Keep enough history to expand the selected window immediately.
   std::deque<FrameMetrics> frames;
 

@@ -49,10 +49,17 @@ void Toolbar::refreshPerformance() {
 }
 
 void Toolbar::performancePanel() {
-  ImGui::SetNextItemWidth(172);
-  if (ImGui::SliderFloat("Average window", &history_.seconds, PerformanceWindow::minSeconds,
-                         PerformanceWindow::maxSeconds, "%.1f s", ImGuiSliderFlags_AlwaysClamp))
-    refreshPerformance();
+  ImGui::TextUnformatted("Average window");
+  auto option = [&](const char* label, float seconds) {
+    ImGui::SameLine();
+    if (ImGui::RadioButton(label, history_.seconds == seconds)) {
+      history_.seconds = seconds;
+      refreshPerformance();
+    }
+  };
+  option("0.5 s", 0.5f);
+  option("2.5 s", 2.5f);
+  option("5 s", 5.f);
   if (!fps_) {
     ImGui::TextUnformatted("Collecting timings...");
     return;
