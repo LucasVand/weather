@@ -1,0 +1,53 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <simd/simd.h>
+
+class OrbitCamera {
+public:
+  OrbitCamera(simd_float3 target, float radius)
+      : target_(target), radius_(radius), distance_(3 * radius) {}
+
+  void orbit(float dx, float dy) {
+    yaw_ = std::remainder(yaw_ - dx * 0.007f, 6.2831853f);
+    pitch_ = std::clamp(pitch_ + dy * 0.007f, -1.55f, 1.55f);
+  }
+
+  void zoom(float steps) {
+    distance_ = std::clamp(distance_ * std::exp(-steps * 0.12f),
+                           radius_ * 0.1f, radius_ * 30);
+  }
+
+  struct Frame {
+    simd_float4x4 viewProjection;
+    simd_float3x3 skyRayBasis;
+    simd_float3 eye;
+  };
+
+  Frame frame(float aspect) const {
+    const simd_float3 back = {std::cos(pitch_) * std::sin(yaw_),
+                              std::sin(pitch_), std::cos(pitch_) * std::cos(yaw_)};
+    const simd_float3 right = {std::cos(yaw_), 0, -std::sin(yaw_)};
+    const auto up = simd_cross(back, right);
+    const auto eye = target_ + distance_ * back;
+    simd_float4x4 view = {{
+        {right.x, up.x, back.x, 0}, {right.y, up.y, back.y, 0},
+        {right.z, up.z, back.z, 0},
+        {-simd_dot(right, eye), -simd_dot(up, eye), -simd_dot(back, eye), 1}}};
+
+    // Right-handed perspective with Metal's [0, 1] depth range.
+    const float near = radius_ * 0.005f, far = distance_ + 2 * radius_;
+    const float scale = 1 / std::tan(0.39269908f); // 45 degree vertical FOV
+    const float depth = far / (near - far);
+    simd_float4x4 projection = {{{scale / aspect, 0, 0, 0}, {0, scale, 0, 0},
+                                 {0, 0, depth, -1}, {0, 0, near * depth, 0}}};
+    // Maps (clip x, clip y, 1) to an unnormalized world-space viewing ray.
+    simd_float3x3 rays = {{right * (aspect / scale), up / scale, -back}};
+    return {simd_mul(projection, view), rays, eye};
+  }
+
+private:
+  simd_float3 target_;
+  float radius_, distance_;
+  float yaw_ = 0.65f, pitch_ = 0.35f;
+};
