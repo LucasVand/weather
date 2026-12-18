@@ -12,7 +12,7 @@ public:
   bool handle(const SDL_Event& event);
   void frame(SimulationSettings& settings);
   void draw(MTL::RenderCommandEncoder* encoder, MTL::Texture* target);
-  void updatePerformance(const Performance&, double fps, double steps, double peak);
+  void recordPerformance(const Performance&, Uint64 now, double frameMs, unsigned steps);
   ~Toolbar();
 
 private:
@@ -23,7 +23,10 @@ private:
   void performancePanel();
   bool framePercent_ = false;
   double stageFrameMs_ = 0;
-  StageHistory stageHistory_;
+  PerformanceWindow history_;
+  Uint64 lastRefresh_ = 0;
+  StageTimes renderSnapshot_{};
+  bool steppedSinceRefresh_ = false;
   StageTimes simulationSnapshot_{};
   bool hasSimulationSample_ = false;
   Timing input_, wait_, encode_;

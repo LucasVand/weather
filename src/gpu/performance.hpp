@@ -1,5 +1,6 @@
 #pragma once
 #include "gpu/metal_labels.hpp"
+#include <algorithm>
 #include <deque>
 #include <array>
 #include <vector>
@@ -17,26 +18,41 @@ struct Timing {
 
 using StageTimes = std::array<Timing, size_t(Stage::Count)>;
 
-// Retain half-second buckets. Combine totals so busy intervals carry their
-// actual sample weight and missing stages never contribute a zero timing.
-class StageHistory {
-  std::deque<StageTimes> intervals_;
+struct FrameMetrics {
+  uint64_t endNs = 0;
+  double durationMs = 0;
+  unsigned steps = 0;
+  Timing simulation, render, cpu, input, wait, encode;
+  StageTimes stages{};
+};
 
-public:
-  static constexpr int maxIntervals = 4;
+struct PerformanceWindow {
+  static constexpr uint64_t durationNs = 5'000'000'000;
+  std::deque<FrameMetrics> frames;
 
-  void push(const StageTimes& times) {
-    intervals_.push_back(times);
-    if (intervals_.size() > maxIntervals)
-      intervals_.pop_front();
+  void push(const FrameMetrics& frame) {
+    frames.push_back(frame);
+    while (frame.endNs - frames.front().endNs >= durationNs)
+      frames.pop_front();
   }
-  void clear() { intervals_.clear(); }
 
-  Timing recent(Stage stage) const {
-    Timing sum;
-    for (const auto& interval : intervals_) {
-      const auto& t = interval[size_t(stage)];
-      sum.record(t.totalMs, t.samples);
+  // Weight each execution equally, including stages that only run occasionally.
+  FrameMetrics totals(double& peakMs) const {
+    FrameMetrics sum;
+    peakMs = 0;
+    for (const auto& frame : frames) {
+      sum.durationMs += frame.durationMs;
+      sum.steps += frame.steps;
+      peakMs = std::max(peakMs, frame.durationMs);
+      for (auto field : {&FrameMetrics::simulation, &FrameMetrics::render, &FrameMetrics::cpu,
+                         &FrameMetrics::input, &FrameMetrics::wait, &FrameMetrics::encode}) {
+        const auto& t = frame.*field;
+        (sum.*field).record(t.totalMs, t.samples);
+      }
+      for (size_t i = 0; i < sum.stages.size(); ++i) {
+        const auto& t = frame.stages[i];
+        sum.stages[i].record(t.totalMs, t.samples);
+      }
     }
     return sum;
   }

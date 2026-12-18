@@ -1,6 +1,7 @@
 #define NS_PRIVATE_IMPLEMENTATION
 #define MTL_PRIVATE_IMPLEMENTATION
 #include "atmosphere.hpp"
+#include "gpu/performance.hpp"
 #include <stdexcept>
 #include <numeric>
 #include <algorithm>
@@ -15,6 +16,24 @@ static double finish(MTL::CommandBuffer *command) {
   command->waitUntilCompleted();
   require(command->status() == MTL::CommandBufferStatusCompleted, "GPU command failed");
   return 1000 * (command->GPUEndTime() - command->GPUStartTime());
+}
+
+static void checkPerformanceWindow() {
+  PerformanceWindow history;
+  FrameMetrics first{1'000'000'000, 25, 2}, second{4'000'000'000, 10, 1};
+  first.stages[size_t(Stage::Jacobi)].record(3, 3);
+  second.stages[size_t(Stage::Jacobi)].record(5, 1);
+  history.push(first);
+  history.push(second);
+  double peak = 0;
+  auto totals = history.totals(peak);
+  auto timing = totals.stages[size_t(Stage::Jacobi)];
+  require(timing.samples == 4 && timing.mean() == 2, "Stage average must weight individual calls");
+  require(peak == 25 && totals.durationMs == 35 && totals.steps == 3, "Invalid frame totals");
+  history.push({6'000'000'000, 8, 0});
+  totals = history.totals(peak);
+  require(totals.stages[size_t(Stage::Jacobi)].samples == 1 && peak == 10 && totals.steps == 1,
+          "Five-second window retained expired samples");
 }
 
 static void checkDye(Atmosphere &air, MTL::CommandQueue *queue) {
@@ -160,6 +179,7 @@ static WeatherMetrics plume(Atmosphere &air, MTL::CommandQueue *queue, float hum
 }
 
 int main() try {
+  checkPerformanceWindow();
   auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
   auto device = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
   require(device.get(), "Metal unavailable");

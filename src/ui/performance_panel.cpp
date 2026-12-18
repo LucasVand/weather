@@ -1,39 +1,44 @@
 #include "ui/toolbar.hpp"
 #include <imgui.h>
 
-void Toolbar::updatePerformance(const Performance& p, double fps, double steps, double peak) {
-  fps_ = fps;
-  steps_ = steps;
-  peak_ = peak;
-  gpuSimulation_ = p.stages.simulationPerFrame;
-  gpuRender_ = p.stages.renderPerFrame;
-  cpu_ = p.cpu;
-  input_ = p.events;
-  wait_ = p.drawable;
-  encode_ = p.encode;
-  if (sampleGpu()) {
-    const auto& times = p.stages.times;
-    stageHistory_.push(times);
-    // The drawing window keeps rolling while paused. Preserve the last
-    // measured solver window, including a single right-arrow step.
-    bool stepped = times[size_t(Stage::Transport)].samples ||
-                   times[size_t(Stage::Acoustic)].samples || times[size_t(Stage::Dye)].samples;
-    if (stepped || !paused || !hasSimulationSample_) {
-      stageFrameMs_ = 1000 / fps;
-      for (size_t i = 0; i < simulationSnapshot_.size(); ++i)
-        simulationSnapshot_[i] = stageHistory_.recent(Stage(i));
-      hasSimulationSample_ = stepped || simulationSnapshot_[size_t(Stage::Transport)].samples ||
-                             simulationSnapshot_[size_t(Stage::Acoustic)].samples ||
-                             simulationSnapshot_[size_t(Stage::Dye)].samples;
-    }
-  } else {
-    stageHistory_.clear();
-    if (!paused || p.solver.samples) {
-      simulationSnapshot_ = {};
-      hasSimulationSample_ = false;
-    }
-  }
+void Toolbar::recordPerformance(const Performance& p, Uint64 now, double frameMs, unsigned steps) {
   available_ = p.stages.available();
+  FrameMetrics frame{now, frameMs, steps};
+  frame.cpu = p.cpu;
+  frame.input = p.events;
+  frame.wait = p.drawable;
+  frame.encode = p.encode;
+  if (sampleGpu()) {
+    frame.simulation = p.stages.simulationPerFrame;
+    frame.render = p.stages.renderPerFrame;
+    frame.stages = p.stages.times;
+    steppedSinceRefresh_ |= frame.stages[size_t(Stage::Transport)].samples ||
+                            frame.stages[size_t(Stage::Acoustic)].samples ||
+                            frame.stages[size_t(Stage::Dye)].samples;
+  }
+  history_.push(frame);
+  if (now - lastRefresh_ < 500'000'000)
+    return;
+  lastRefresh_ = now;
+  auto totals = history_.totals(peak_);
+  fps_ = 1000.0 * history_.frames.size() / totals.durationMs;
+  steps_ = 1000.0 * totals.steps / totals.durationMs;
+  gpuSimulation_ = totals.simulation;
+  gpuRender_ = totals.render;
+  cpu_ = totals.cpu;
+  input_ = totals.input;
+  wait_ = totals.wait;
+  encode_ = totals.encode;
+  renderSnapshot_ = totals.stages;
+  // Preserve the last measured simulation and its denominator during a pause.
+  if (!paused || steppedSinceRefresh_ || !hasSimulationSample_) {
+    stageFrameMs_ = 1000 / fps_;
+    simulationSnapshot_ = totals.stages;
+    hasSimulationSample_ = simulationSnapshot_[size_t(Stage::Transport)].samples ||
+                           simulationSnapshot_[size_t(Stage::Acoustic)].samples ||
+                           simulationSnapshot_[size_t(Stage::Dye)].samples;
+  }
+  steppedSinceRefresh_ = false;
 }
 
 void Toolbar::performancePanel() {
@@ -42,11 +47,16 @@ void Toolbar::performancePanel() {
     return;
   }
   ImGui::Text("%.1f FPS    %.1f steps/s    %s", fps_, steps_, paused ? "Paused" : "Running");
-  ImGui::Text("Frame  %.2f ms avg    %.2f ms peak", 1000 / fps_, peak_);
+  ImGui::Text("5 s   %.2f ms avg    %.2f ms peak", 1000 / fps_, peak_);
   ImGui::BeginDisabled(!available_);
   if (ImGui::Checkbox("GPU sampling", &gpuSampling_)) {
     gpuSimulation_ = gpuRender_ = {};
-    stageHistory_.clear();
+    for (auto& frame : history_.frames) {
+      frame.stages = {};
+      frame.simulation = frame.render = {};
+    }
+    renderSnapshot_ = {};
+    steppedSinceRefresh_ = false;
     simulationSnapshot_ = {};
     hasSimulationSample_ = false;
   }
@@ -147,11 +157,11 @@ void Toolbar::performancePanel() {
   }
   if (ImGui::BeginTabItem("Rendering")) {
     if (available_ && gpuSampling_) {
-      if (!stageHistory_.recent(Stage::Sky).samples)
+      if (!renderSnapshot_[size_t(Stage::Sky)].samples)
         ImGui::TextDisabled("Collecting render timings...");
       else if (table("Draw")) {
         auto pass = [&](Stage id, const char* label) {
-          auto timing = stageHistory_.recent(id);
+          auto timing = renderSnapshot_[size_t(id)];
           if (timing.samples)
             row(label, timing, frameMs);
         };

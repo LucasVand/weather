@@ -1,0 +1,35 @@
+#pragma once
+#include "rendering/renderer.hpp"
+#include "simulation/air_simulation.hpp"
+#include "simulation/atmosphere.hpp"
+#include "ui/settings_window.hpp"
+#include "ui/toolbar.hpp"
+#include <QuartzCore/QuartzCore.hpp>
+
+class Application {
+public:
+  explicit Application(SDL_Window* window) : window_(window) {}
+  bool initialize(SDL_MetalView view);
+  int run(bool singleFrame);
+
+private:
+  SDL_Window* window_;
+  CA::MetalLayer* layer_ = nullptr;
+  NS::SharedPtr<MTL::Device> device_;
+  NS::SharedPtr<MTL::CommandQueue> queue_;
+  const WorldBounds world_{{-8, 0, -8}, {8, 8, 8}};
+  OrbitCamera camera_{world_.center(), world_.radius()};
+  Renderer renderer_;
+  Atmosphere atmosphere_;
+  AirSimulation acoustic_;
+  SimulationSettings settings_;
+  Toolbar toolbar_;
+  SettingsWindow controls_;
+  Performance perf_;
+
+  float lastHour_ = -1, lastExtinction_ = -1;
+  int shownOverlay_ = 0;
+  bool handleInput(float seconds);
+  void updateTitle();
+  bool advance(int count, StageProfiler* profile, bool& relight);
+};

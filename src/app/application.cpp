@@ -72,24 +72,9 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   return true;
 }
 
-void Application::recordFrame(Interval& interval, Uint64 encodeStart) {
-  const Uint64 now = SDL_GetTicksNS();
-  perf_.encode.record((now - encodeStart) * 1e-6);
-  interval.longest = std::max(interval.longest, now - interval.previous);
-  interval.previous = now;
-  ++interval.frames;
-  const double seconds = (now - interval.start) * 1e-9;
-  if (seconds >= 0.5) {
-    toolbar_.updatePerformance(perf_, interval.frames / seconds, interval.steps / seconds,
-                               interval.longest * 1e-6);
-    perf_.nextInterval();
-    interval = {now, now};
-  }
-}
-
 int Application::run(bool singleFrame) {
   Uint64 lastInput = SDL_GetTicksNS();
-  Interval interval{lastInput, lastInput};
+  Uint64 previousFrame = lastInput;
   while (true) {
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
     const auto cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
@@ -121,7 +106,6 @@ int Application::run(bool singleFrame) {
     auto profile = perf_.stages.begin(toolbar_.sampleGpu());
     if (!advance(count, profile, relight))
       return 1;
-    interval.steps += count;
     updateTitle();
 
     auto command = queue_->commandBuffer();
@@ -138,7 +122,11 @@ int Application::run(bool singleFrame) {
     command->presentDrawable(drawable);
     perf_.submit(command, perf_.draw);
     perf_.cpu.record((clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) * 1e-6);
-    recordFrame(interval, encodeStart);
+    const Uint64 now = SDL_GetTicksNS();
+    perf_.encode.record((now - encodeStart) * 1e-6);
+    toolbar_.recordPerformance(perf_, now, (now - previousFrame) * 1e-6, count);
+    previousFrame = now;
+    perf_.nextInterval();
     if (singleFrame) {
       command->waitUntilCompleted();
       return command->status() == MTL::CommandBufferStatusCompleted ? 0 : 1;

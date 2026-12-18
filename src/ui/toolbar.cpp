@@ -91,7 +91,9 @@ void Toolbar::frame(SimulationSettings& settings) {
   if (int overlay = settings.activeOverlay())
     drawOverlayLegend(overlays[overlay]);
   if (settings.reset) {
-    stageHistory_.clear();
+    history_.frames.clear();
+    renderSnapshot_ = {};
+    steppedSinceRefresh_ = false;
     simulationSnapshot_ = {};
     hasSimulationSample_ = false;
   }
