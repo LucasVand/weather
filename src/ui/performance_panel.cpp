@@ -20,8 +20,14 @@ void Toolbar::recordPerformance(const Performance& p, Uint64 now, double frameMs
   if (now - lastRefresh_ < 500'000'000)
     return;
   lastRefresh_ = now;
+  refreshPerformance();
+}
+
+void Toolbar::refreshPerformance() {
   auto totals = history_.totals(peak_);
-  fps_ = 1000.0 * history_.frames.size() / totals.durationMs;
+  fps_ = totals.fps();
+  if (!fps_)
+    return;
   steps_ = 1000.0 * totals.steps / totals.durationMs;
   gpuSimulation_ = totals.simulation;
   gpuRender_ = totals.render;
@@ -33,6 +39,7 @@ void Toolbar::recordPerformance(const Performance& p, Uint64 now, double frameMs
   // Preserve the last measured simulation and its denominator during a pause.
   if (!paused || steppedSinceRefresh_ || !hasSimulationSample_) {
     stageFrameMs_ = 1000 / fps_;
+    snapshotSeconds_ = history_.seconds;
     simulationSnapshot_ = totals.stages;
     hasSimulationSample_ = simulationSnapshot_[size_t(Stage::Transport)].samples ||
                            simulationSnapshot_[size_t(Stage::Acoustic)].samples ||
@@ -42,12 +49,16 @@ void Toolbar::recordPerformance(const Performance& p, Uint64 now, double frameMs
 }
 
 void Toolbar::performancePanel() {
+  ImGui::SetNextItemWidth(172);
+  if (ImGui::SliderFloat("Average window", &history_.seconds, PerformanceWindow::minSeconds,
+                         PerformanceWindow::maxSeconds, "%.1f s", ImGuiSliderFlags_AlwaysClamp))
+    refreshPerformance();
   if (!fps_) {
     ImGui::TextUnformatted("Collecting timings...");
     return;
   }
   ImGui::Text("%.1f FPS    %.1f steps/s    %s", fps_, steps_, paused ? "Paused" : "Running");
-  ImGui::Text("5 s   %.2f ms avg    %.2f ms peak", 1000 / fps_, peak_);
+  ImGui::Text("Frame  %.2f ms avg    %.2f ms peak", 1000 / fps_, peak_);
   ImGui::BeginDisabled(!available_);
   if (ImGui::Checkbox("GPU sampling", &gpuSampling_)) {
     gpuSimulation_ = gpuRender_ = {};
@@ -127,9 +138,10 @@ void Toolbar::performancePanel() {
     return;
   if (ImGui::BeginTabItem("Simulation")) {
     if (available_ && gpuSampling_) {
-      if (paused)
-        ImGui::TextWrapped(hasSimulationSample_ ? "Paused. Showing last simulation timings."
-                                                : "Press Play or Right Arrow to time a step.");
+      if (paused && hasSimulationSample_)
+        ImGui::TextDisabled("Paused. Last sample window %.1f s", snapshotSeconds_);
+      else if (paused)
+        ImGui::TextWrapped("Press Play or Right Arrow to time a step.");
       else if (!hasSimulationSample_)
         ImGui::TextDisabled("Waiting for simulation timings...");
       if (table("Solver")) {
@@ -200,5 +212,5 @@ void Toolbar::performancePanel() {
     ImGui::TextWrapped(
         "Each average is relative to frame time. Overlapping timings can exceed 100%%.");
   else
-    ImGui::TextDisabled("GPU details 2 s / Summary 0.5 s");
+    ImGui::TextDisabled("Rolling averages refresh every 0.5 s");
 }

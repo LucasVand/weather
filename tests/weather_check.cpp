@@ -98,6 +98,17 @@ static void checkPerformanceWindow() {
   totals = history.totals(peak);
   require(totals.stages[size_t(Stage::Jacobi)].samples == 1 && peak == 10 && totals.steps == 1,
           "Five-second window retained expired samples");
+  history.seconds = 1;
+  totals = history.totals(peak);
+  require(totals.fps() == 125 && totals.steps == 0 && peak == 8,
+          "Shorter window did not update FPS and timings together");
+  history.seconds = 10;
+  totals = history.totals(peak);
+  require(totals.fps() == 3000.0 / 43 && totals.steps == 3 && peak == 25 &&
+              totals.stages[size_t(Stage::Jacobi)].samples == 4,
+          "Expanding the window did not restore historical frames");
+  history.push({31'000'000'000, 20, 1});
+  require(history.frames.size() == 3, "History exceeded maximum measurement window");
 }
 
 static void checkDye(Atmosphere &air, MTL::CommandQueue *queue) {

@@ -21,8 +21,10 @@ private:
   bool showStats_ = false;
   bool gpuSampling_ = true;
   void performancePanel();
+  void refreshPerformance();
   bool framePercent_ = false;
   double stageFrameMs_ = 0;
+  float snapshotSeconds_ = 0;
   PerformanceWindow history_;
   Uint64 lastRefresh_ = 0;
   StageTimes renderSnapshot_{};

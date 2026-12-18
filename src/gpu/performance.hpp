@@ -27,20 +27,32 @@ struct FrameMetrics {
 };
 
 struct PerformanceWindow {
-  static constexpr uint64_t durationNs = 5'000'000'000;
+  static constexpr float minSeconds = 0.5f, maxSeconds = 30.f;
+  float seconds = 5.f;
+  // Keep enough history to expand the selected window immediately.
   std::deque<FrameMetrics> frames;
 
   void push(const FrameMetrics& frame) {
     frames.push_back(frame);
-    while (frame.endNs - frames.front().endNs >= durationNs)
+    while (frame.endNs - frames.front().endNs >= uint64_t(maxSeconds * 1e9))
       frames.pop_front();
   }
 
   // Weight each execution equally, including stages that only run occasionally.
-  FrameMetrics totals(double& peakMs) const {
-    FrameMetrics sum;
+  struct Totals : FrameMetrics {
+    unsigned frameCount = 0;
+    double fps() const { return durationMs > 0 ? 1000.0 * frameCount / durationMs : 0; }
+  };
+
+  Totals totals(double& peakMs) const {
+    Totals sum;
     peakMs = 0;
-    for (const auto& frame : frames) {
+    const auto durationNs = uint64_t(std::clamp(seconds, minSeconds, maxSeconds) * 1e9);
+    for (auto it = frames.rbegin(); it != frames.rend(); ++it) {
+      const auto& frame = *it;
+      if (frames.back().endNs - frame.endNs >= durationNs)
+        break;
+      ++sum.frameCount;
       sum.durationMs += frame.durationMs;
       sum.steps += frame.steps;
       peakMs = std::max(peakMs, frame.durationMs);
