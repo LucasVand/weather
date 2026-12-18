@@ -53,3 +53,32 @@ Same replay methodology as above, with one baseline and one final run. Each figu
 | Simulation including volume preparation | 11.30 | 11.18 | 11.27 | 11.13 |
 
 The simulation difference is small compared with run-to-run variation. Faster sunlight queries pay for much of the additional hierarchy construction. The captured field and liquid results matched byte for byte. In the default image each RGB channel differed by at most one 8-bit level. In the close-up five channel values differed by more than two levels, with a maximum difference of 18. Direct block jumps accumulate floating-point rounding differently near cell boundaries. Cloud, rain and liquid overlays were also compared with a full primary traversal. At most six channel values per image differed by more than two levels.
+
+## Follow-up experiments with hierarchical traversal
+
+These temporary Metal variants ran outside the application source. The same 1920 × 1080 replay used six warmups and 20 measurements per camera. A second test initialized weather at 95% humidity, advanced 480 steps, then replayed the next step from that state to exercise dense clouds. All figures below are mean GPU milliseconds for Clouds, water and haze.
+
+| Shader | Capture | Zoom | Humid | Humid zoom |
+|---|---:|---:|---:|---:|
+| Current hierarchy | 2.73 | 7.36 | 13.10 | 49.28 |
+| Shade the lake after traversal | 1.57 | 5.19 | 10.29 | 39.22 |
+| Also sample cloud-only blocks at roughly one-cell intervals | 1.58 | 5.08 | 9.87 | 37.75 |
+| Also use a separate fast path in dry, terrain-free blocks at original sample positions | 1.62 | 5.25 | 10.00 | 39.41 |
+
+Each of the last two rows adds one experiment to the second row. The third changes cloud edges. The fourth has no consistent advantage. Moving just the lake calculation produced byte-identical BGRA images in all four test views. Three repeats of the lake change for the original capture averaged 1.59–1.67 ms at default zoom and 5.25–5.43 ms up close. With detailed sampling disabled, whole draw command means went from 3.01 to 1.89 ms and 8.14 to 5.84 ms respectively. These are isolated draw results, not whole application frame rates.
+
+### First choice for implementation
+
+In the existing weather fragment shader, save the terminal lake hit position and shadow factor and break out of the primary loop. A negative shadow sentinel distinguishes misses from fully shadowed hits. Immediately after the loop, evaluate lakeSurface for hits, add the result weighted by the remaining transmission and set transmission to zero. Do this before terrain compositing and haze integration. Keep thin films, sides and any other nonterminal interfaces inside the loop. This requires no extra textures or passes. Both secondary rays still trace the same distances. A likely reason for the improvement is that neighboring pixels entering the lake at different iterations can execute the expensive secondary traces together. The benchmark establishes the timing change, not the hardware mechanism.
+
+### Other tradeoffs
+
+- Reducing haze from ten samples to four on top of the lake change gave 1.54 and 4.90 ms on the original capture. The largest channel difference was five 8-bit levels. Keep the full count near the horizon or at low sun until those cases are tested.
+- Marking only optically significant cloud blocks at a per-cell optical depth threshold of 0.0001 gave 9.91 and 36.83 ms in the humid case. Some close-up channels shifted by 38 levels. Changes to skip boundaries also affect where haze integration stops. Avoid this as a default.
+- Explicitly unrolling haze, reversing the water ray order, using a shallower hierarchy and checking an additional liquid flag did not consistently improve on the lake change alone.
+
+### Resolution experiment
+
+With the lake change, the zoomed humid scene took 39.77 ms at 1920 × 1080, 22.62 ms at 1440 × 810, 10.78 ms at 960 × 540 and 38.99 ms on returning to 1920 × 1080. The test used the same frozen weather and camera, six warmups and 20 measured draws at each size. It scaled the entire offscreen render target and timed only the volume pass. It does not include upsampling.
+
+The next prototype should preserve full-resolution terrain depth, water interfaces and guides. Integrate cloud radiance and transmission at reduced resolution, use depth-aware reconstruction, and fall back to full rate at mixed-depth pixels along shorelines and ridges. Test camera motion, disocclusion, rain and partial water before selecting a default. Measure the complete draw command because separating the passes adds memory traffic and compositing work.
