@@ -1,4 +1,5 @@
 #include "app/application.hpp"
+#include <time.h>
 
 bool Application::initialize(SDL_MetalView view) {
   device_ = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
@@ -91,6 +92,7 @@ int Application::run(bool singleFrame) {
   Interval interval{lastInput, lastInput};
   while (true) {
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+    const auto cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
     perf_.collect();
     atmosphere_.collect(settings_);
     const auto eventStart = SDL_GetTicksNS();
@@ -127,12 +129,15 @@ int Application::run(bool singleFrame) {
     auto texture = drawable->texture();
     const auto frame = camera_.frame(float(texture->width()) / texture->height());
     Scene scene{world_, frame, settings_, atmosphere_, acoustic_, toolbar_, relight};
+    if (profile)
+      profile->beginRendering();
     if (!renderer_.draw(command, texture, scene, profile))
       return 1;
     if (profile)
       profile->finish(command);
     command->presentDrawable(drawable);
     perf_.submit(command, perf_.draw);
+    perf_.cpu.record((clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) * 1e-6);
     recordFrame(interval, encodeStart);
     if (singleFrame) {
       command->waitUntilCompleted();

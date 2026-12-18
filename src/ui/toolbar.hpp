@@ -27,6 +27,7 @@ private:
   StageTimes simulationSnapshot_{};
   bool hasSimulationSample_ = false;
   Timing input_, wait_, encode_;
+  Timing gpuSimulation_, gpuRender_, cpu_;
   double fps_ = 0, steps_ = 0, peak_ = 0;
   bool available_ = false;
 };

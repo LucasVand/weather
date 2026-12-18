@@ -36,6 +36,8 @@ StageProfiler* StageProfiler::begin(bool enabled) {
     collect(frame);
   }
   frame.used = 0;
+  frame.renderStart = capacity;
+  frame.overflow = false;
   frame.passes.clear();
   return this;
 }
@@ -44,6 +46,7 @@ MTL::ComputeCommandEncoder* StageProfiler::compute(MTL::CommandBuffer* command, 
                                                    unsigned calls) {
   auto& frame = frames_[current_];
   if (frame.used + 2 > capacity) {
+    frame.overflow = true;
     return command->computeCommandEncoder();
   }
   auto desc = MTL::ComputePassDescriptor::computePassDescriptor();
@@ -60,6 +63,7 @@ void StageProfiler::render(MTL::RenderPassDescriptor* pass, Stage stage) {
   auto& frame = frames_[current_];
   auto attachment = pass->sampleBufferAttachments()->object(0);
   if (frame.used + 4 > capacity) {
+    frame.overflow = true;
     attachment->setSampleBuffer(nullptr);
     return;
   }
@@ -100,11 +104,14 @@ void StageProfiler::collect(Frame& frame) {
   bool pressureValid = true;
   unsigned pressureSteps = 0;
   double pressureMs = 0;
+  bool complete = !frame.overflow && frame.renderStart < frame.used;
+  double simulationMs = 0, renderMs = 0;
   for (auto pass : frame.passes) {
     uint64_t a = ticks[pass.start], b = ticks[pass.end];
     bool pressure = pass.stage == Stage::Jacobi || pass.stage == Stage::Restrict ||
                     pass.stage == Stage::Relax || pass.stage == Stage::Correct;
     if (!a || b <= a || b == MTL::CounterErrorValue) {
+      complete = false;
       if (pressure || pass.stage == Stage::Divergence)
         pressureValid = false;
       continue;
@@ -113,17 +120,28 @@ void StageProfiler::collect(Frame& frame) {
     if (pass.end == pass.start + 3) {
       // Count overlapping vertex and fragment work once, excluding any gap.
       auto vertexEnd = ticks[pass.start + 1], fragmentStart = ticks[pass.start + 2];
-      if (vertexEnd < a || vertexEnd > b || fragmentStart < a || fragmentStart > b)
+      if (vertexEnd < a || vertexEnd > b || fragmentStart < a || fragmentStart > b) {
+        complete = false;
         continue;
+      }
       if (fragmentStart > vertexEnd)
         elapsed -= fragmentStart - vertexEnd;
     }
     double ms = double(elapsed) * 1e-6;
+    // Add each encoder once, before deriving per-iteration and pressure averages.
+    if (pass.start < frame.renderStart)
+      simulationMs += ms;
+    else
+      renderMs += ms;
     times[size_t(pass.stage)].record(ms, pass.calls);
     if (pressure)
       pressureMs += ms;
     if (pass.stage == Stage::Divergence)
       ++pressureSteps;
+  }
+  if (complete) {
+    simulationPerFrame.record(simulationMs);
+    renderPerFrame.record(renderMs);
   }
   if (pressureValid && pressureSteps)
     times[size_t(Stage::PressureSolve)].record(pressureMs, pressureSteps);

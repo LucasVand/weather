@@ -55,6 +55,8 @@ class StageProfiler {
     NS::SharedPtr<MTL::CommandBuffer> pending;
     std::vector<Pass> passes;
     unsigned used = 0;
+    unsigned renderStart = capacity;
+    bool overflow = false;
   };
   std::array<Frame, 3> frames_;
   unsigned current_ = 0;
@@ -62,6 +64,8 @@ class StageProfiler {
 
 public:
   StageTimes times{};
+  Timing simulationPerFrame, renderPerFrame;
+  void beginRendering() { frames_[current_].renderStart = frames_[current_].used; }
   bool available() const { return frames_.back().buffer && frames_.back().results; }
   void initialize(MTL::Device* device);
   StageProfiler* begin(bool enabled);
@@ -74,7 +78,7 @@ public:
 struct Performance {
   StageProfiler stages;
   Timing solver, draw;
-  Timing events, drawable, encode;
+  Timing events, drawable, encode, cpu;
   unsigned solverFrames = 0;
 
   void submit(MTL::CommandBuffer* command, Timing& timing, unsigned steps = 1) {
@@ -105,6 +109,8 @@ struct Performance {
 
   void nextInterval() {
     solver = draw = events = drawable = encode = {};
+    cpu = {};
+    stages.simulationPerFrame = stages.renderPerFrame = {};
     stages.times = {};
     solverFrames = 0;
   }

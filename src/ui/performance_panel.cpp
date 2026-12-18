@@ -5,6 +5,9 @@ void Toolbar::updatePerformance(const Performance& p, double fps, double steps, 
   fps_ = fps;
   steps_ = steps;
   peak_ = peak;
+  gpuSimulation_ = p.stages.simulationPerFrame;
+  gpuRender_ = p.stages.renderPerFrame;
+  cpu_ = p.cpu;
   input_ = p.events;
   wait_ = p.drawable;
   encode_ = p.encode;
@@ -42,6 +45,7 @@ void Toolbar::performancePanel() {
   ImGui::Text("Frame  %.2f ms avg    %.2f ms peak", 1000 / fps_, peak_);
   ImGui::BeginDisabled(!available_);
   if (ImGui::Checkbox("GPU sampling", &gpuSampling_)) {
+    gpuSimulation_ = gpuRender_ = {};
     stageHistory_.clear();
     simulationSnapshot_ = {};
     hasSimulationSample_ = false;
@@ -52,6 +56,31 @@ void Toolbar::performancePanel() {
   if (!available_)
     ImGui::TextWrapped("Detailed Metal timestamps unavailable.");
   const double frameMs = 1000 / fps_;
+  if (ImGui::BeginTable("FrameSummary", 3, ImGuiTableFlags_RowBg)) {
+    ImGui::TableSetupColumn("Per frame", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Avg ms", ImGuiTableColumnFlags_WidthFixed, 65);
+    ImGui::TableSetupColumn("% frame", ImGuiTableColumnFlags_WidthFixed, 65);
+    ImGui::TableHeadersRow();
+    auto summary = [&](const char* name, Timing time) {
+      ImGui::TableNextRow();
+      ImGui::TableSetColumnIndex(0);
+      ImGui::TextUnformatted(name);
+      ImGui::TableSetColumnIndex(1);
+      if (time.samples)
+        ImGui::Text("%7.3f", time.mean());
+      else
+        ImGui::TextDisabled("      -");
+      ImGui::TableSetColumnIndex(2);
+      if (time.samples)
+        ImGui::Text("%6.2f%%", 100 * time.mean() / frameMs);
+      else
+        ImGui::TextDisabled("      -");
+    };
+    summary("GPU simulation", gpuSampling_ ? gpuSimulation_ : Timing{});
+    summary("GPU render", gpuSampling_ ? gpuRender_ : Timing{});
+    summary("CPU (main thread)", cpu_);
+    ImGui::EndTable();
+  }
   auto row = [&](const char* label, Timing t, double referenceMs) {
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
@@ -161,5 +190,5 @@ void Toolbar::performancePanel() {
     ImGui::TextWrapped(
         "Each average is relative to frame time. Overlapping timings can exceed 100%%.");
   else
-    ImGui::TextDisabled("GPU timings 2 s / Frame stats 0.5 s");
+    ImGui::TextDisabled("GPU details 2 s / Summary 0.5 s");
 }
