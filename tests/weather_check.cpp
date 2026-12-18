@@ -2,7 +2,9 @@
 #define MTL_PRIVATE_IMPLEMENTATION
 #include "atmosphere.hpp"
 #include "gpu/performance.hpp"
+#include "simulation/volume_hierarchy.hpp"
 #include <stdexcept>
+#include <cstring>
 #include <numeric>
 #include <algorithm>
 
@@ -16,6 +18,68 @@ static double finish(MTL::CommandBuffer *command) {
   command->waitUntilCompleted();
   require(command->status() == MTL::CommandBufferStatusCompleted, "GPU command failed");
   return 1000 * (command->GPUEndTime() - command->GPUStartTime());
+}
+
+// Sparse markers exercise all six levels, including opposite domain edges,
+// a trilinear filter corner and a water-material cell that no longer holds liquid.
+static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
+  auto device = queue->device();
+  VolumeHierarchy hierarchy;
+  require(hierarchy.initialize(device, library), "Missing occupancy kernels");
+  constexpr int cells = CellsAcross * CellsHigh * CellsAcross;
+  auto buffer = [&](size_t bytes) {
+    auto data = NS::TransferPtr(device->newBuffer(bytes, MTL::ResourceStorageModeShared));
+    std::memset(data->contents(), 0, bytes);
+    return data;
+  };
+  auto ground = buffer(cells), liquid = buffer(cells * sizeof(float)), field = buffer(cells * 32);
+  auto nodes = buffer(hierarchy.nodes()->length());
+  struct Marker { int x, y, z, flag; };
+  const Marker markers[] = {{0, 0, 0, SolidBlock},
+                            {CellsAcross - 1, CellsHigh - 1, CellsAcross - 1, LiquidBlock},
+                            {4, 4, 4, CloudBlock}, {12, 7, 1, RainBlock},
+                            {8, 0, 4, WaterMaterialBlock}};
+  for (auto m : markers) {
+    int i = m.x + CellsAcross * (m.y + CellsHigh * m.z);
+    if (m.flag == LiquidBlock)
+      static_cast<float*>(liquid->contents())[i] = 0.01f;
+    else if (m.flag == CloudBlock || m.flag == RainBlock)
+      static_cast<float*>(field->contents())[8 * i + (m.flag == CloudBlock ? 6 : 7)] = 0.001f;
+    else
+      static_cast<unsigned char*>(ground->contents())[i] = m.flag == SolidBlock ? 1 : WaterMaterial;
+  }
+
+  auto command = queue->commandBuffer();
+  auto encoder = command->computeCommandEncoder();
+  hierarchy.build(encoder, field.get(), ground.get(), liquid.get());
+  encoder->endEncoding();
+  auto copy = command->blitCommandEncoder();
+  copy->copyFromBuffer(hierarchy.nodes(), 0, nodes.get(), 0, nodes->length());
+  copy->endEncoding();
+  finish(command);
+
+  auto bytes = static_cast<const unsigned char*>(nodes->contents());
+  int offset = 0;
+  for (int side = 2; side <= CellsHigh; side *= 2) {
+    for (int z = 0; z < CellsAcross; z += side)
+      for (int y = 0; y < CellsHigh; y += side)
+        for (int x = 0; x < CellsAcross; x += side) {
+          int expected = 0;
+          for (auto m : markers) {
+            auto inside = [&](int margin) {
+              return m.x >= x - margin && m.x < x + side + margin &&
+                     m.y >= y - margin && m.y < y + side + margin &&
+                     m.z >= z - margin && m.z < z + side + margin;
+            };
+            if (inside(0))
+              expected |= m.flag;
+            if (side >= 4 && (m.flag & (CloudBlock | RainBlock)) && inside(2))
+              expected |= FilteredAir;
+          }
+          require(bytes[offset++] == expected, "Incorrect hierarchical occupancy");
+        }
+  }
+  require(offset == nodes->length(), "Hierarchy size mismatch");
 }
 
 static void checkPerformanceWindow() {
@@ -191,6 +255,7 @@ int main() try {
   Atmosphere air;
   require(air.initialize(device.get(), library.get()), "Atmosphere initialization failed");
   checkLiquid(library.get(), queue.get());
+  checkHierarchy(library.get(), queue.get());
   checkDye(air, queue.get());
   checkDryStart(air, queue.get());
   auto rest = plume(air, queue.get(), 0.8f, false);

@@ -37,3 +37,19 @@ These are independent probes. Removing code can change shader register use and s
 4. **Scale cloud rendering when zoomed in.** If the remaining cost warrants splitting the pass, keep terrain and water at native resolution and composite reduced-resolution clouds with depth-aware upsampling. At 75% width and height there are 44% fewer cloud rays. Measure the extra compositing cost and inspect silhouettes.
 
 For acceptance, compare the same camera paths with and without GPU sampling, including dry terrain, dense cloud, open lake, shallow shore, low sun and cutaway views. Record median and high-percentile whole-frame time and check image differences before changing defaults.
+
+## Hierarchical traversal results
+
+The replacement for the old 8³ occupancy grid stores 149,796 one-byte nodes at block widths 2, 4, 8, 16, 32 and 64. The original 128 × 64 × 128 cells supply level zero. Each node distinguishes solid terrain, water material, current liquid, cloud and rain. Water material and liquid can differ as a lake drains. A separate flag starting at width 4 includes neighboring moisture for trilinear filtering. Reduction reads only the preceding level. The GPU rebuilds once after the final simulation step or a reset and reuses the hierarchy for lighting-only updates.
+
+The primary march skips clear regions up to 64 cells wide. Lake reflection and refraction skip solid-free blocks up to 16 cells wide, retaining the original 96-face budget. Sunlight checks 4³ blocks before reading terrain and parcel data without changing the shadow sample spacing. Cloud, rain and liquid overlays skip transparent regions. Other overlays need values in clear air. Haze still integrates across clear air, and the fluid solver still updates it.
+
+Same replay methodology as above, with one baseline and one final run. Each figure is the mean of 20 GPU samples in milliseconds after six warmups, with stage profiling enabled.
+
+| Workload | Default before | Default after | Zoom before | Zoom after |
+|---|---:|---:|---:|---:|
+| Clouds, water and haze | 4.25 | 2.69 | 12.49 | 7.48 |
+| Draw command | 5.00 | 3.40 | 13.28 | 8.28 |
+| Simulation including volume preparation | 11.30 | 11.18 | 11.27 | 11.13 |
+
+The simulation difference is small compared with run-to-run variation. Faster sunlight queries pay for much of the additional hierarchy construction. The captured field and liquid results matched byte for byte. In the default image each RGB channel differed by at most one 8-bit level. In the close-up five channel values differed by more than two levels, with a maximum difference of 18. Direct block jumps accumulate floating-point rounding differently near cell boundaries. Cloud, rain and liquid overlays were also compared with a full primary traversal. At most six channel values per image differed by more than two levels.

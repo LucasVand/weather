@@ -1,0 +1,192 @@
+template <bool skipEmpty>
+fragment float4
+renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)]],
+              constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
+              constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
+              device const float* pressure [[buffer(5)]], device const uchar* ground [[buffer(6)]],
+              device const float2* budget [[buffer(7)]], device const float* liquid [[buffer(12)]],
+              device const uchar* occupied [[buffer(BufferOccupancy)]],
+              texture3d<float> volume [[texture(0)]],
+              texture2d<half, access::read> terrainHit [[texture(1)]]) {
+  if (w.view > 0)
+    return renderSlice(in, w, field, pressure, ground, budget);
+  float3 dir = normalize(in.ray);
+  float3 inv = copysign(1 / max(abs(dir), float3(1e-8)), dir);
+  float3 a = (lower - eye) * inv, b = (upper - eye) * inv;
+  float3 nearFace = min(a, b), farFace = max(a, b);
+  float entry = max(0.0, max(nearFace.x, max(nearFace.y, nearFace.z)));
+  float end = min(farFace.x, min(farFace.y, farFace.z));
+  if (end <= entry)
+    discard_fragment();
+  float4 surface = float4(terrainHit.read(uint2(in.position.xy)));
+  if (surface.a > 0)
+    end = clamp(surface.a * length(in.ray), entry, end);
+  float3 sun = sunshine(w.hour);
+  float daylight = smoothstep(0.0, 0.012, sun.y);
+  float3 diffuse = ambientSky(sun.y);
+  float3 direct = daylight * sqrt(solarTransmission(0.6, sun.y));
+  float3 light = diffuse + 0.65 * direct;
+  float phase = 0.64 + 0.52 * pow(saturate(dot(dir, sun)), 6.0);
+  constexpr sampler linearFilter(coord::normalized, address::clamp_to_edge, filter::linear);
+  float3 color = 0;
+  float trans = 1;
+  float cellWidth = (upper.x - lower.x) / dims.x;
+  float3 start = eye + dir * entry;
+  // Traverse voxel boundaries so even a partially filled cell has an exact
+  // entry and exit point along the ray.
+  float3 gridStart = clamp((start - lower) / cellWidth, 0.0, float3(dims));
+  int3 cell = clamp(int3(floor(gridStart)), 0, dims - 1);
+  int3 step = select(int3(-1), int3(1), dir >= 0);
+  float3 face = float3(cell + max(step, 0));
+  float3 crossing = max((face - gridStart) * cellWidth * inv, 0.0);
+  crossing = select(crossing, float3(INFINITY), dir == 0);
+  float3 stride = cellWidth * abs(inv);
+  float density = -log(max(1 - w.opacity, 0.001)) / 64;
+  float distance = 0;
+  bool submerged = false;
+  float waterPath = 0;
+  float hazeEnd = end - entry;
+  float3 normal = select(float3(0), -sign(dir), nearFace == entry);
+  // Sparse overlays are transparent at zero. Preserve water-material cells:
+  // the cloud and rain views still draw the lake surface there.
+  int visibleMask = 0;
+  if (skipEmpty)
+    visibleMask = FilteredAir | LiquidBlock;
+  else if (w.overlay == 9)
+    visibleMask = LiquidBlock;
+  else if (w.minimum >= 0 && w.maximum > w.minimum) {
+    if (w.overlay == 5)
+      visibleMask = CloudBlock | WaterMaterialBlock;
+    if (w.overlay == 6)
+      visibleMask = RainBlock | WaterMaterialBlock;
+  }
+  while (distance < end - entry && all(cell >= 0) && all(cell < dims) &&
+         (w.overlay || trans > 0.01)) {
+    int flags = visibleMask ? blockFlags(occupied, cell, 2) : (FilteredAir | LiquidBlock);
+    if (visibleMask && !(flags & visibleMask)) {
+      int level = emptyLevel<6>(occupied, cell, visibleMask);
+      BlockExit jump = blockExit(level, cell, step, crossing, stride);
+      if (jump.distance >= end - entry)
+        break;
+      normal = jump.normal;
+      cell += step * jump.advance;
+      crossing += stride * float3(jump.advance);
+      distance = jump.distance;
+      submerged = false;
+      continue;
+    }
+    float next = min(end - entry, min(crossing.x, min(crossing.y, crossing.z)));
+    float begin = distance;
+    float length = next - begin;
+    float3 pos = start + dir * (begin + 0.5 * length);
+    float3 uv = (pos - lower) / (upper - lower);
+    int3 p = cell;
+    float3 entryNormal = normal;
+    distance = next;
+    bool3 crossed = crossing <= next;
+    normal = select(float3(0), -sign(dir), crossed);
+    cell += select(int3(0), step, crossed);
+    crossing += select(float3(0), stride, crossed);
+    if (length <= 0)
+      continue;
+    int i = at(p);
+    // Half-precision linear depth can round just inside the solid.
+    if (ground[i] && ground[i] != Water)
+      break;
+    if (w.overlay && (ground[i] != Water || w.overlay == 9)) {
+      float4 sample;
+      if (w.overlay == 9) {
+        float t = saturate(liquid[i] / w.maximum);
+        sample = float4(overlayColor(t), 100 * saturate(liquid[i] * 20));
+      } else {
+        sample = overlaySample(p, w, field, pressure);
+      }
+      float alpha = 1 - exp(-density * sample.a * length / cellWidth);
+      color += trans * alpha * sample.rgb;
+      trans *= 1 - alpha;
+      continue;
+    }
+    float2 wet = (flags & LiquidBlock) ? waterInterval(p, begin, next, gridStart, dir, inv,
+                                                       cellWidth, w.waterScale, liquid, ground)
+                                       : float2(next);
+    float waterStart = wet.x, waterEnd = wet.y;
+    float wetLength = waterEnd - waterStart;
+    float airLength = length - wetLength;
+    float3 cloud =
+        (flags & FilteredAir) ? volume.sample(linearFilter, uv, level(0)).xyz : float3(0);
+    float alpha = 1 - exp(-cloud.x * airLength / cellWidth);
+    if (wetLength > 0 || trans < 0.6)
+      hazeEnd = min(hazeEnd, begin);
+    float3 lighting = diffuse + direct * phase * cloud.y;
+    lighting = mix(lighting, float3(0.28, 0.42, 0.57) * light, saturate(cloud.z * 4));
+    if (dir.y <= 0) {
+      color += trans * alpha * lighting;
+      trans *= 1 - alpha;
+    }
+    if (wetLength > 0) {
+      float metres = wetLength * dx / cellWidth;
+      // Sample above full lake cells, or in the air of a partially wet cell.
+      int3 receiver = p;
+      if (ground[i] == Water)
+        receiver.y = min(p.y + 1, dims.y - 1);
+      float shadow = volume.read(uint3(receiver)).y;
+      if ((!submerged || waterStart > begin) && entry + waterStart > 0) {
+        float3 n = waterStart > begin ? float3(0, 1, 0) : entryNormal;
+        float3 point = (start + dir * waterStart - lower) / cellWidth;
+        // Trace a single air-water interface across stacked liquid cells.
+        // Thin films and cutaway sides still use the slab integration below.
+        if (n.y > 0 && dir.y < 0 && liquid[i] >= 0.01 * capacity) {
+          color += trans *
+                   lakeSurface(point, dir, shadow, sun, diffuse, direct, ground, volume, occupied);
+          trans = 0;
+          break;
+        }
+        float3 reflected = reflect(dir, n);
+        float fresnel = 0.02 + 0.98 * pow(1 - saturate(-dot(dir, n)), 5.0);
+        float3 sky = diffuse * mix(float3(1.8), float3(0.45, 1, 1.5), sqrt(saturate(reflected.y)));
+        sky += direct * 0.35 * miePhase(dot(reflected, sun));
+        float glint = pow(saturate(dot(reflected, sun)), 240.0) * shadow * daylight;
+        float reflection = saturate(fresnel + glint * 0.7) * smoothstep(0.0, 0.03, metres);
+        color += trans * reflection * mix(sky, direct, glint);
+        trans *= 1 - reflection;
+      }
+      // Beer-Lambert extinction. Shallow water transmits the lake bed.
+      if (!submerged || waterStart > begin)
+        waterPath = 0;
+      float transmission = exp(-0.12 * metres);
+      float3 scatter = mix(float3(0.025, 0.20, 0.36), float3(0.08, 0.65, 0.73),
+                           exp(-0.055 * waterPath) * (1 - exp(-0.175 * metres)) * 0.12 /
+                               (0.175 * max(1 - transmission, 1e-6)));
+      waterPath += metres;
+      color += trans * (1 - transmission) * scatter * (diffuse + 0.65 * direct * shadow);
+      trans *= transmission;
+    }
+    submerged = wetLength > 0 && waterEnd == next;
+    if (dir.y > 0) {
+      color += trans * alpha * lighting;
+      trans *= 1 - alpha;
+    }
+  }
+  if (surface.a > 0) {
+    color += trans * surface.rgb;
+    trans = 0;
+  }
+  // Integrate low-altitude haze separately so voxel skipping remains valid.
+  // The background sky already includes its own atmospheric path.
+  if (!w.overlay && trans < 1 && hazeEnd > 0) {
+    color = integrateHaze(start, dir, hazeEnd, cellWidth, lower, upper, sun, diffuse, direct,
+                          volume, color, trans);
+  }
+  return float4(color / max(1 - trans, 1e-6), 1 - trans);
+}
+// Keep the standard weather pass independent of overlay settings.
+template [[host_name("weatherVolume")]] fragment float4
+renderWeather<true>(WeatherRay, device const Parcel*, constant WeatherParameters&, constant float3&,
+                    constant float3&, constant float3&, device const float*, device const uchar*,
+                    device const float2*, device const float*, device const uchar*,
+                    texture3d<float>, texture2d<half, access::read>);
+template [[host_name("weatherFields")]] fragment float4
+renderWeather<false>(WeatherRay, device const Parcel*, constant WeatherParameters&,
+                     constant float3&, constant float3&, constant float3&, device const float*,
+                     device const uchar*, device const float2*, device const float*,
+                     device const uchar*, texture3d<float>, texture2d<half, access::read>);

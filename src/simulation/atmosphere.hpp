@@ -1,0 +1,59 @@
+#pragma once
+#include "gpu/performance.hpp"
+#include "simulation/simulation_settings.hpp"
+#include "simulation/volume_hierarchy.hpp"
+#include <Metal/Metal.hpp>
+#include <cmath>
+#include <cstdio>
+
+class Atmosphere {
+  class Update;
+  using Pipeline = NS::SharedPtr<MTL::ComputePipelineState>;
+  using Buffer = NS::SharedPtr<MTL::Buffer>;
+  Pipeline moistureOutflow_, liquidFaces_, moveLiquid_;
+  Buffer liquid_, flux_, remainder_;
+  Pipeline restrict_, relax_, correct_;
+  Buffer coarseRhs_, correction_, coarseNext_;
+  VolumeHierarchy hierarchy_;
+  Pipeline initialize_, transport_, divergence_, jacobi_, jacobiPair_, project_, light_, measure_,
+      dye_;
+  Buffer field_, temporary_, terrain_, pressure_, scratch_, divergenceField_, budget_;
+  Buffer dyeRead_, dyeWrite_, totals_;
+  NS::SharedPtr<MTL::CommandBuffer> measurement_;
+  double initialWater_ = 0;
+  bool baseline_ = false;
+  NS::SharedPtr<MTL::Texture> volume_;
+  static constexpr unsigned cells = CellsAcross * CellsHigh * CellsAcross;
+
+public:
+  bool initialize(MTL::Device* device, MTL::Library* library);
+
+  void shiftDye(MTL::CommandBuffer* command, SimulationSettings& settings, int steps,
+                StageProfiler* profile = nullptr);
+
+  MTL::Buffer* dye() const { return dyeRead_.get(); }
+
+  void collect(SimulationSettings& settings);
+
+  void update(MTL::CommandBuffer* command, SimulationSettings& settings, int steps,
+              StageProfiler* profile = nullptr);
+
+  MTL::Buffer* terrain() const { return terrain_.get(); }
+  MTL::Texture* volume() const { return volume_.get(); }
+
+  void bindWind(MTL::RenderCommandEncoder* encoder) const {
+    encoder->setVertexBuffer(field_.get(), 0, 2);
+    encoder->setVertexBuffer(terrain_.get(), 0, 3);
+  }
+
+  void bind(MTL::RenderCommandEncoder* encoder, const WeatherParameters& w) const {
+    encoder->setFragmentBuffer(field_.get(), 0, 0);
+    encoder->setFragmentBytes(&w, sizeof(w), 1);
+    encoder->setFragmentBuffer(pressure_.get(), 0, 5);
+    encoder->setFragmentBuffer(terrain_.get(), 0, 6);
+    encoder->setFragmentBuffer(budget_.get(), 0, 7);
+    encoder->setFragmentBuffer(liquid_.get(), 0, 12);
+    encoder->setFragmentBuffer(hierarchy_.nodes(), 0, BufferOccupancy);
+    encoder->setFragmentTexture(volume_.get(), 0);
+  }
+};

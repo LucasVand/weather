@@ -148,7 +148,7 @@ void Toolbar::performancePanel() {
         stage(Stage::Faces, "Liquid transfers");
         stage(Stage::Liquid, "Liquid movement");
         stage(Stage::Illumination, "Volume lighting");
-        stage(Stage::Occupancy, "Empty-space detection");
+        stage(Stage::Occupancy, "Occupancy hierarchy");
         stage(Stage::Diagnostics, "Diagnostics");
         ImGui::EndTable();
       }
