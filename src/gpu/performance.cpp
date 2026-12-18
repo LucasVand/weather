@@ -1,0 +1,130 @@
+#include "gpu/performance.hpp"
+
+void StageProfiler::initialize(MTL::Device* device) {
+  if (!device->supportsCounterSampling(MTL::CounterSamplingPointAtStageBoundary))
+    return;
+  auto sets = device->counterSets();
+  if (!sets)
+    return;
+  for (unsigned i = 0; i < sets->count(); ++i) {
+    auto set = sets->object<MTL::CounterSet>(i);
+    if (!set->name()->isEqualToString(MTL::CommonCounterSetTimestamp))
+      continue;
+    auto desc = NS::TransferPtr(MTL::CounterSampleBufferDescriptor::alloc()->init());
+    desc->setCounterSet(set);
+    desc->setStorageMode(MTL::StorageModeShared);
+    desc->setSampleCount(capacity);
+    NS::Error* error = nullptr;
+    for (auto& frame : frames_) {
+      frame.results = NS::TransferPtr(
+          device->newBuffer(capacity * sizeof(uint64_t), MTL::ResourceStorageModeShared));
+      frame.buffer = NS::TransferPtr(device->newCounterSampleBuffer(desc.get(), &error));
+      if (!frame.buffer || !frame.results)
+        return;
+    }
+    break;
+  }
+}
+
+StageProfiler* StageProfiler::begin(bool enabled) {
+  if (!enabled || !available())
+    return nullptr;
+  auto& frame = frames_[current_];
+  // Normally collect() has already retired this slot. Never overwrite live counters.
+  if (frame.pending) {
+    frame.pending->waitUntilCompleted();
+    collect(frame);
+  }
+  frame.used = 0;
+  frame.passes.clear();
+  return this;
+}
+
+MTL::ComputeCommandEncoder* StageProfiler::compute(MTL::CommandBuffer* command, Stage stage,
+                                                   unsigned calls) {
+  auto& frame = frames_[current_];
+  if (frame.used + 2 > capacity) {
+    return command->computeCommandEncoder();
+  }
+  auto desc = MTL::ComputePassDescriptor::computePassDescriptor();
+  auto a = desc->sampleBufferAttachments()->object(0);
+  a->setSampleBuffer(frame.buffer.get());
+  a->setStartOfEncoderSampleIndex(frame.used);
+  a->setEndOfEncoderSampleIndex(frame.used + 1);
+  frame.passes.push_back({stage, frame.used, frame.used + 1, calls});
+  frame.used += 2;
+  return command->computeCommandEncoder(desc);
+}
+
+void StageProfiler::render(MTL::RenderPassDescriptor* pass, Stage stage) {
+  auto& frame = frames_[current_];
+  auto attachment = pass->sampleBufferAttachments()->object(0);
+  if (frame.used + 4 > capacity) {
+    attachment->setSampleBuffer(nullptr);
+    return;
+  }
+  attachment->setSampleBuffer(frame.buffer.get());
+  attachment->setStartOfVertexSampleIndex(frame.used);
+  attachment->setEndOfVertexSampleIndex(frame.used + 1);
+  attachment->setStartOfFragmentSampleIndex(frame.used + 2);
+  attachment->setEndOfFragmentSampleIndex(frame.used + 3);
+  frame.passes.push_back({stage, frame.used, frame.used + 3, 1});
+  frame.used += 4;
+}
+
+void StageProfiler::finish(MTL::CommandBuffer* command) {
+  auto& frame = frames_[current_];
+  if (!frame.used)
+    return;
+  auto blit = command->blitCommandEncoder();
+  blit->setLabel(metalLabel("Profiler / Resolve GPU stage timestamps"));
+  blit->resolveCounters(frame.buffer.get(), NS::Range::Make(0, frame.used), frame.results.get(), 0);
+  blit->endEncoding();
+  frame.pending = NS::RetainPtr(command);
+  current_ = (current_ + 1) % frames_.size();
+}
+
+void StageProfiler::collect() {
+  for (auto& frame : frames_)
+    collect(frame);
+}
+
+void StageProfiler::collect(Frame& frame) {
+  if (!frame.pending || frame.pending->status() < MTL::CommandBufferStatusCompleted)
+    return;
+  bool ok = frame.pending->status() == MTL::CommandBufferStatusCompleted;
+  frame.pending.reset();
+  if (!ok || !frame.used)
+    return;
+  auto ticks = static_cast<const uint64_t*>(frame.results->contents());
+  bool pressureValid = true;
+  unsigned pressureSteps = 0;
+  double pressureMs = 0;
+  for (auto pass : frame.passes) {
+    uint64_t a = ticks[pass.start], b = ticks[pass.end];
+    bool pressure = pass.stage == Stage::Jacobi || pass.stage == Stage::Restrict ||
+                    pass.stage == Stage::Relax || pass.stage == Stage::Correct;
+    if (!a || b <= a || b == MTL::CounterErrorValue) {
+      if (pressure || pass.stage == Stage::Divergence)
+        pressureValid = false;
+      continue;
+    }
+    uint64_t elapsed = b - a;
+    if (pass.end == pass.start + 3) {
+      // Count overlapping vertex and fragment work once, excluding any gap.
+      auto vertexEnd = ticks[pass.start + 1], fragmentStart = ticks[pass.start + 2];
+      if (vertexEnd < a || vertexEnd > b || fragmentStart < a || fragmentStart > b)
+        continue;
+      if (fragmentStart > vertexEnd)
+        elapsed -= fragmentStart - vertexEnd;
+    }
+    double ms = double(elapsed) * 1e-6;
+    times[size_t(pass.stage)].record(ms, pass.calls);
+    if (pressure)
+      pressureMs += ms;
+    if (pass.stage == Stage::Divergence)
+      ++pressureSteps;
+  }
+  if (pressureValid && pressureSteps)
+    times[size_t(Stage::PressureSolve)].record(pressureMs, pressureSteps);
+}

@@ -1,0 +1,36 @@
+#pragma once
+#include "gpu/performance.hpp"
+#include "simulation/weather_parameters.h"
+#include <Metal/Metal.hpp>
+#include <simd/simd.h>
+#include <vector>
+#include <algorithm>
+#include <cstdint>
+
+// Each rectangle references a row-major patch of independently lit voxel faces.
+class TerrainMesh {
+  struct Quad {
+    uint32_t x, y, z, face, width, height, first;
+  };
+  struct Face {
+    uint32_t cell, side;
+  };
+  NS::SharedPtr<MTL::Buffer> rectangles_, faces_, colors_;
+  NS::SharedPtr<MTL::ComputePipelineState> shade_;
+  NS::SharedPtr<MTL::DepthStencilState> depthState_;
+  NS::SharedPtr<MTL::Texture> surface_, depth_;
+  size_t count_ = 0, lights_ = 0;
+
+public:
+  bool initialize(MTL::Device* device, MTL::Library* library);
+
+  // Called only after the initialization command has completed.
+  bool rebuild(MTL::Buffer* terrain);
+
+  void light(MTL::CommandBuffer* cmd, MTL::Buffer* terrain, MTL::Texture* volume, float hour,
+             StageProfiler* profile);
+
+  MTL::Texture* draw(MTL::CommandBuffer* cmd, MTL::RenderPipelineState* pipeline,
+                     MTL::Texture* target, const simd_float4x4& vp, simd_float3 lower,
+                     simd_float3 upper, StageProfiler* profile);
+};

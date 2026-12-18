@@ -1,0 +1,143 @@
+#include "ui/toolbar.hpp"
+#include "ui/overlays.hpp"
+#include <imgui.h>
+#include <imgui_impl_sdl3.h>
+#include <cstdio>
+
+bool Toolbar::initialize(SDL_Window* window, MTL::Device* device) {
+  IMGUI_CHECKVERSION();
+  context_ = ImGui::CreateContext();
+  auto& io = ImGui::GetIO();
+  io.IniFilename = nullptr;
+  if (!ImGui_ImplSDL3_InitForMetal(window))
+    return false;
+  auto& style = ImGui::GetStyle();
+  style.FrameRounding = 4;
+  style.WindowRounding = 7;
+  style.FramePadding = {10, 6};
+  style.WindowPadding = {12, 10};
+  style.Colors[ImGuiCol_WindowBg] = {0.05f, 0.08f, 0.12f, 0.95f};
+
+  // The toolbar only uses the built-in font and solid shapes.
+  unsigned char* pixels;
+  int width, height;
+  io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+  auto desc =
+      MTL::TextureDescriptor::texture2DDescriptor(MTL::PixelFormatRGBA8Unorm, width, height, false);
+  desc->setStorageMode(MTL::StorageModeShared);
+  atlas_ = NS::TransferPtr(device->newTexture(desc));
+  if (!atlas_)
+    return false;
+  atlas_->replaceRegion(MTL::Region(0, 0, width, height), 0, pixels, width * 4);
+  io.Fonts->SetTexID(1);
+  return true;
+}
+
+Toolbar::~Toolbar() {
+  if (!context_)
+    return;
+  ImGui::SetCurrentContext(context_);
+  if (ImGui::GetIO().BackendPlatformUserData)
+    ImGui_ImplSDL3_Shutdown();
+  ImGui::DestroyContext(context_);
+}
+
+bool Toolbar::handle(const SDL_Event& event) {
+  ImGui::SetCurrentContext(context_);
+  ImGui_ImplSDL3_ProcessEvent(&event);
+  auto& io = ImGui::GetIO();
+  switch (event.type) {
+  case SDL_EVENT_MOUSE_MOTION:
+  case SDL_EVENT_MOUSE_WHEEL:
+  case SDL_EVENT_MOUSE_BUTTON_DOWN:
+  case SDL_EVENT_MOUSE_BUTTON_UP:
+    return io.WantCaptureMouse;
+  case SDL_EVENT_KEY_DOWN:
+    return io.WantCaptureKeyboard;
+  default:
+    return false;
+  }
+}
+
+void Toolbar::frame(SimulationSettings& settings) {
+  ImGui::SetCurrentContext(context_);
+  ImGui_ImplSDL3_NewFrame();
+  ImGui::NewFrame();
+  float width = ImGui::GetIO().DisplaySize.x;
+  ImGui::SetNextWindowPos({width - 10, 10}, ImGuiCond_Always, {1, 0});
+  ImGui::Begin("Toolbar", nullptr,
+               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                   ImGuiWindowFlags_NoMove);
+  if (ImGui::Button("Performance"))
+    showStats_ = !showStats_;
+  ImGui::SameLine();
+  if (ImGui::Button("Settings"))
+    settings.openSettings = true;
+  ImGui::SameLine();
+  if (ImGui::Button("View"))
+    ImGui::OpenPopup("Views");
+  if (ImGui::BeginPopup("Views")) {
+    ImGui::Checkbox("Grid Cell Wireframe", &showGrid);
+    ImGui::SeparatorText("Weather overlay");
+    for (int i = 0; i < IM_ARRAYSIZE(overlays); ++i)
+      if (ImGui::Selectable(overlays[i].name, settings.activeOverlay() == i))
+        selectOverlay(settings, i);
+    ImGui::EndPopup();
+  }
+  ImGui::SameLine();
+  if (ImGui::Button(paused ? "Play" : "Pause", {64, 0}))
+    paused = !paused;
+  ImGui::End();
+  if (int overlay = settings.activeOverlay())
+    drawOverlayLegend(overlays[overlay]);
+  if (settings.reset) {
+    stageHistory_.clear();
+    simulationSnapshot_ = {};
+    hasSimulationSample_ = false;
+  }
+  if (showStats_) {
+    ImGui::SetNextWindowPos({width - 10, 64}, ImGuiCond_Appearing, {1, 0});
+    ImGui::SetNextWindowSize({340, std::min(460.f, ImGui::GetIO().DisplaySize.y - 78)},
+                             ImGuiCond_FirstUseEver);
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {4, 1});
+    if (ImGui::Begin("Performance", &showStats_))
+      performancePanel();
+    ImGui::End();
+    ImGui::PopStyleVar();
+  }
+  ImGui::Render();
+}
+
+void Toolbar::draw(MTL::RenderCommandEncoder* encoder, MTL::Texture* target) {
+  ImGui::SetCurrentContext(context_);
+  auto* data = ImGui::GetDrawData();
+  static_assert(sizeof(ImDrawVert) == 20 && sizeof(ImDrawIdx) == 2);
+  encoder->setVertexBytes(&data->DisplaySize, sizeof(ImVec2), 1);
+  encoder->setFragmentTexture(atlas_.get(), 0);
+  float sx = target->width() / data->DisplaySize.x;
+  float sy = target->height() / data->DisplaySize.y;
+  for (auto* list : data->CmdLists) {
+    if (list->IdxBuffer.empty())
+      continue;
+    auto upload = [&](const auto& buffer) {
+      return NS::TransferPtr(target->device()->newBuffer(buffer.Data, buffer.size_in_bytes(),
+                                                         MTL::ResourceStorageModeShared));
+    };
+    auto vertices = upload(list->VtxBuffer);
+    auto indices = upload(list->IdxBuffer);
+    if (!vertices || !indices)
+      continue;
+    encoder->setVertexBuffer(vertices.get(), 0, 0);
+    for (const auto& cmd : list->CmdBuffer) {
+      auto r = cmd.ClipRect;
+      float x = std::max(0.f, r.x * sx), y = std::max(0.f, r.y * sy);
+      float right = std::min(float(target->width()), r.z * sx);
+      float bottom = std::min(float(target->height()), r.w * sy);
+      if (right - x < 1 || bottom - y < 1)
+        continue;
+      encoder->setScissorRect({size_t(x), size_t(y), size_t(right - x), size_t(bottom - y)});
+      encoder->drawIndexedPrimitives(MTL::PrimitiveTypeTriangle, cmd.ElemCount,
+                                     MTL::IndexTypeUInt16, indices.get(), cmd.IdxOffset * 2);
+    }
+  }
+}
