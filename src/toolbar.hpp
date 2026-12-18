@@ -1,20 +1,22 @@
 #pragma once
+#include "performance.hpp"
+#include "simulation_settings.hpp"
+#include <SDL3/SDL.h>
 
-struct SDL_Window;
+class Toolbar {
+public:
+  bool paused = true;
+  bool showGrid = false;
+  bool initialize(SDL_Window* window, MTL::Device* device);
+  bool handle(const SDL_Event& event);
+  void frame(SimulationSettings& settings);
+  void draw(MTL::RenderCommandEncoder* encoder, MTL::Texture* target);
+  void updatePerformance(const Performance&, double fps, double steps, double peak);
+  ~Toolbar();
 
-struct SimulationSettings {
-  int stepsPerFrame = 1;
-  float pulseAmplitude = 0.10f;
-  float pressureGain = 12;
-  bool openSettings = false;
-  bool reset = true;
-  bool stepOnce = false;
+private:
+  struct ImGuiContext* context_ = nullptr;
+  NS::SharedPtr<MTL::Texture> atlas_;
+  bool showStats_ = false;
+  char stats_[768] = "Measuring performance...";
 };
-
-// Settings must outlive the native toolbar.
-void installToolbar(SDL_Window* window, SimulationSettings& settings);
-struct Performance;
-void updatePerformance(const Performance& perf, double fps, double stepsPerSecond, double peakMs);
-bool playbackPaused();
-void togglePlayback();
-bool gridVisible();

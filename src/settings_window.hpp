@@ -1,5 +1,5 @@
 #pragma once
-#include "toolbar.hpp"
+#include "simulation_settings.hpp"
 #include <SDL3/SDL.h>
 
 class SettingsWindow {
@@ -10,6 +10,7 @@ public:
   ~SettingsWindow();
 
 private:
+  struct ImGuiContext* context_ = nullptr;
   SDL_Window* window_ = nullptr;
   SDL_Renderer* renderer_ = nullptr;
   bool visible_ = false;

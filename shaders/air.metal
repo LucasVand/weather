@@ -8,7 +8,7 @@ uint cellIndex(uint3 p, uint3 size) {
 }
 
 // One byte per voxel, shared across both air state buffers.
-enum TerrainID : uchar { Air, Soil, Grass, Rock };
+enum TerrainID : uchar { Air, Soil, Grass, Rock, Water, Sand, Forest, Snow };
 struct Material {
     bool solid;
     float3 color;
@@ -17,19 +17,21 @@ constant Material materials[] = {
     {false, float3(0)},
     {true, float3(0.51, 0.35, 0.23)},
     {true, float3(0.43, 0.63, 0.30)},
-    {true, float3(0.48, 0.49, 0.50)}
+    {true, float3(0.48, 0.49, 0.50)},
+    {true, float3(0.13, 0.48, 0.72)},
+    {true, float3(0.86, 0.74, 0.49)},
+    {true, float3(0.12, 0.36, 0.24)},
+    {true, float3(0.95, 0.98, 1.0)}
 };
+
+#include "terrain.metal"
 
 kernel void buildTerrain(device uchar* terrain [[buffer(0)]],
                          constant uint3& size [[buffer(1)]],
                          uint3 p [[thread_position_in_grid]]) {
-    float2 uv = (float2(p.xz) + 0.5) / float2(size.xz);
-    float2 offset = (uv - float2(0.39, 0.46)) / float2(0.15, 0.12);
-    int height = 2 + int(round(0.30 * size.y * exp(-dot(offset, offset))));
-    int depth = height - 1 - int(p.y);
-    uchar id = Air;
-    if (depth == 0) id = Grass;
-    else if (depth > 0) id = depth < 4 ? Soil : Rock;
+    float2 point = float2(p.xz) + 0.5;
+    int height = surfaceHeight(point);
+    uchar id = terrainMaterial(point, height, height-int(p.y));
     terrain[cellIndex(p, size)] = id;
 }
 
@@ -145,3 +147,5 @@ fragment float4 pressureVolume(VolumeRay in [[stage_in]],
     float opacity = 1.0 - exp(-gain * total);
     return hit ? float4(mix(surface, tint, opacity), 1) : float4(tint, opacity);
 }
+
+#include "weather.metal"

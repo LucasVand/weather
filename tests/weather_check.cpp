@@ -1,0 +1,188 @@
+#define NS_PRIVATE_IMPLEMENTATION
+#define MTL_PRIVATE_IMPLEMENTATION
+#include "atmosphere.hpp"
+#include <stdexcept>
+#include <numeric>
+#include <algorithm>
+
+static void require(bool condition, const char *message) {
+  if (!condition)
+    throw std::runtime_error(message);
+}
+
+static double finish(MTL::CommandBuffer *command) {
+  command->commit();
+  command->waitUntilCompleted();
+  require(command->status() == MTL::CommandBufferStatusCompleted, "GPU command failed");
+  return 1000 * (command->GPUEndTime() - command->GPUStartTime());
+}
+
+static void checkDye(Atmosphere &air, MTL::CommandQueue *queue) {
+  SimulationSettings settings;
+  auto read = NS::TransferPtr(
+      queue->device()->newBuffer(256 * 128 * sizeof(float), MTL::ResourceStorageModeShared));
+  for (int shift : {0, 1, 255}) {
+    auto command = queue->commandBuffer();
+    air.shiftDye(command, settings, shift);
+    settings.reset = false;
+    auto blit = command->blitCommandEncoder();
+    blit->copyFromBuffer(air.dye(), 0, read.get(), 0, read->length());
+    blit->endEncoding();
+    finish(command);
+    auto dye = static_cast<const float *>(read->contents());
+    for (int y = 0; y < 128; ++y) {
+      for (int x = 0; x < 256; ++x) {
+        int dx = ((x - settings.dyeStep + 256) % 256) - 64;
+        int dy = y - 64;
+        require(dye[x + 256 * y] == float(dx * dx + dy * dy < 400), "Dye wrap mismatch");
+      }
+    }
+  }
+}
+
+static void checkLiquid(MTL::Library *library, MTL::CommandQueue *queue) {
+  constexpr unsigned cells = CellsAcross * CellsHigh * CellsAcross;
+  auto device = queue->device();
+  auto buffer = [&](unsigned stride) {
+    return NS::TransferPtr(device->newBuffer(stride * cells, MTL::ResourceStorageModeShared));
+  };
+  auto depth = buffer(4), ground = buffer(1), flux = buffer(16), deposits = buffer(4);
+  auto remainder = buffer(4);
+  std::fill_n(static_cast<float*>(remainder->contents()), cells, 0.0f);
+  auto water = static_cast<float *>(depth->contents());
+  auto solid = static_cast<unsigned char *>(ground->contents());
+  auto rain = static_cast<float *>(deposits->contents());
+  std::fill_n(water, cells, 0.0f);
+  std::fill_n(solid, cells, 0);
+  std::fill_n(rain, cells, 0.0f);
+  const int source = cells / 2 + 10 * CellsAcross + 30;
+  water[source] = 100;
+  solid[source + 1] = 1;
+  rain[source + 10] = 2;
+  water[source + 20] = 110000;
+  auto command = queue->commandBuffer();
+  auto encoder = command->computeCommandEncoder();
+  encoder->setBuffer(ground.get(), 0, 2);
+  encoder->setBuffer(depth.get(), 0, 12);
+  encoder->setBuffer(flux.get(), 0, 13);
+  encoder->setBuffer(deposits.get(), 0, 15);
+  encoder->setBuffer(remainder.get(), 0, 16);
+  for (auto name : {"liquidFaces", "moveLiquid"}) {
+    auto fn =
+        NS::TransferPtr(library->newFunction(NS::String::string(name, NS::UTF8StringEncoding)));
+    NS::Error *error = nullptr;
+    auto pipeline = NS::TransferPtr(device->newComputePipelineState(fn.get(), &error));
+    require(pipeline.get(), "Liquid pipeline failed");
+    encoder->setComputePipelineState(pipeline.get());
+    encoder->dispatchThreads(MTL::Size(CellsAcross, CellsHigh, CellsAcross), MTL::Size(8, 4, 4));
+  }
+  encoder->endEncoding();
+  finish(command);
+  require(water[source - CellsAcross] > water[source - 1] && water[source - 1] > 0,
+          "Gravity or spreading failed");
+  require(water[source + 1] == 0 && water[source + 10] == 2, "Wall or rain deposit failed");
+  require(water[source + 20 + CellsAcross] > 0, "Pressure failed to lift excess liquid");
+  require(*std::min_element(water, water + cells) >= 0, "Negative liquid");
+  require(std::abs(std::accumulate(water, water + cells, 0.0) - 110102) < 0.01,
+          "Liquid mass changed");
+}
+
+static void replay(Atmosphere &air, MTL::CommandQueue *queue, bool multigrid) {
+  SimulationSettings settings;
+  settings.multigrid = multigrid;
+  auto reset = queue->commandBuffer();
+  air.update(reset, settings, 0);
+  finish(reset);
+  air.collect(settings);
+  require(settings.metrics.water > 0 && settings.metrics.cloud == 0 && settings.metrics.rain == 0,
+          "Expected clear air with water vapour at reset");
+  require(settings.metrics.basinDepth == 400000, "Basin must start full");
+  double startLiquid = settings.metrics.liquid;
+  settings.reset = false;
+  double total = 0;
+  for (int batch = 0; batch < 16; ++batch) {
+    auto command = queue->commandBuffer();
+    air.update(command, settings, 40);
+    total += finish(command);
+    air.collect(settings);
+  }
+  const auto &stats = settings.metrics;
+  std::printf("%s, 640 steps, %.3f GPU ms/step (40-step batches)\n%s\n",
+              multigrid ? "Two-level" : "Jacobi", total / 640, settings.diagnostics);
+  require(stats.basinDepth > 399990, "Lake drained below the rim");
+  require(stats.cloud > 0 && stats.rain > 0, "Missing cloud or precipitation");
+  require(stats.input > 0 && stats.liquid < startLiquid, "Evaporation did not deplete water");
+  require(std::abs(stats.liquid + stats.input - stats.rain - startLiquid) < 1e-5,
+          "Liquid supply disagrees with precipitation and evaporation");
+  require(std::abs(stats.drift) < 0.0001, "Water drift exceeded 0.0001 mm");
+  require(stats.after < stats.before && stats.after < 0.00005, "Divergence too high");
+}
+
+static void checkDryStart(Atmosphere &air, MTL::CommandQueue *queue) {
+  SimulationSettings settings;
+  settings.weather.fullBasin = 0;
+  settings.weather.initialWater = 0;
+  settings.weather.humidity = 1;
+  settings.weather.threshold = 0;
+  settings.weather.conversion = 0.1f;
+  settings.weather.fallSpeed = 20;
+  for (int n = 0; n <= 4; ++n) {
+    auto command = queue->commandBuffer();
+    air.update(command, settings, n == 0 ? 0 : 40);
+    finish(command);
+    air.collect(settings);
+    settings.reset = false;
+    if (n == 0)
+      require(settings.metrics.liquid == 0, "Dry start has liquid");
+  }
+  const auto &m = settings.metrics;
+  require(m.liquid > 0 && m.rain > 0, "Rain did not replenish the dry surface");
+  require(std::abs(m.liquid + m.input - m.rain) < 0.00001, "Unaccounted surface source");
+  std::printf("Dry start after rain: %s\n", settings.diagnostics);
+}
+
+static WeatherMetrics plume(Atmosphere &air, MTL::CommandQueue *queue, float humidity, bool heat) {
+  SimulationSettings settings;
+  settings.weather.fullBasin = 0;
+  settings.weather.flat = 1;
+  settings.weather.wind = 0;
+  settings.weather.humidity = humidity;
+  if (!heat)
+    settings.weather.moisture = settings.weather.heat = 0;
+  for (int n = 0; n <= 6; ++n) {
+    auto command = queue->commandBuffer();
+    air.update(command, settings, n == 0 ? 0 : 40);
+    finish(command);
+    air.collect(settings);
+    settings.reset = false;
+  }
+  return settings.metrics;
+}
+
+int main() try {
+  auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+  auto device = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
+  require(device.get(), "Metal unavailable");
+  auto queue = NS::TransferPtr(device->newCommandQueue());
+  NS::Error *error = nullptr;
+  auto library = NS::TransferPtr(
+      device->newLibrary(NS::String::string(SKY_LIBRARY, NS::UTF8StringEncoding), &error));
+  require(library.get(), "Could not load Metal library");
+  Atmosphere air;
+  require(air.initialize(device.get(), library.get()), "Atmosphere initialization failed");
+  checkLiquid(library.get(), queue.get());
+  checkDye(air, queue.get());
+  checkDryStart(air, queue.get());
+  auto rest = plume(air, queue.get(), 0.8f, false);
+  require(rest.after < 1e-8 && rest.cloud == 0 && std::abs(rest.drift) < 1e-5, "Rest state drift");
+  auto dry = plume(air, queue.get(), 0.6f, true);
+  auto moist = plume(air, queue.get(), 0.9f, true);
+  require(dry.cloud == 0 && moist.cloud > 0, "Expected earlier saturation in moist plume");
+  std::puts("Dye wrap, rest state and humidity comparison passed");
+  replay(air, queue.get(), false);
+  replay(air, queue.get(), true);
+  return 0;
+} catch (const std::exception &error) {
+  std::fprintf(stderr, "%s\n", error.what());
+  return 1;
+}
