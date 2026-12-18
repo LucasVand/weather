@@ -46,6 +46,9 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
   bool submerged = false;
   float waterPath = 0;
   float hazeEnd = end - entry;
+  // XYZ stores the terminal lake hit. A negative shadow distinguishes a miss
+  // from a fully shadowed surface.
+  float4 lakeHit = float4(0, 0, 0, -1);
   float3 normal = select(float3(0), -sign(dir), nearFace == entry);
   // Sparse overlays are transparent at zero. Preserve water-material cells:
   // the cloud and rain views still draw the lake surface there.
@@ -136,9 +139,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
         // Trace a single air-water interface across stacked liquid cells.
         // Thin films and cutaway sides still use the slab integration below.
         if (n.y > 0 && dir.y < 0 && liquid[i] >= 0.01 * capacity) {
-          color += trans *
-                   lakeSurface(point, dir, shadow, sun, diffuse, direct, ground, volume, occupied);
-          trans = 0;
+          lakeHit = float4(point, shadow);
           break;
         }
         float3 reflected = reflect(dir, n);
@@ -166,6 +167,13 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
       color += trans * alpha * lighting;
       trans *= 1 - alpha;
     }
+  }
+  // Neighboring pixels can reach the lake on different iterations. Trace
+  // their reflection and refraction rays together after the primary march.
+  if (lakeHit.w >= 0) {
+    color += trans * lakeSurface(lakeHit.xyz, dir, lakeHit.w, sun, diffuse, direct, ground, volume,
+                                 occupied);
+    trans = 0;
   }
   if (surface.a > 0) {
     color += trans * surface.rgb;
