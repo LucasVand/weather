@@ -27,6 +27,8 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
       makeLabeledBuffer(device, "Dye / Tracer B", 256 * 128 * 4, MTL::ResourceStorageModePrivate);
   totals_ = makeLabeledBuffer(device, "Diagnostics / Column and basin totals",
                               CellsAcross * CellsAcross * 48, MTL::ResourceStorageModeShared);
+  transmission_ = makeComputePipeline(device, library, Stage::SunTransmission, "sunTransmission");
+  sunMap_ = makeComputePipeline(device, library, Stage::SunMap, "traceSunMap");
   light_ = makeComputePipeline(device, library, Stage::Illumination, "illuminate");
   auto buffer = [&](const char* label, unsigned bytes) {
     return makeLabeledBuffer(device, label, cells * bytes, MTL::ResourceStorageModePrivate);
@@ -50,8 +52,18 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
   desc->setPixelFormat(MTL::PixelFormatRGBA16Float);
   desc->setStorageMode(MTL::StorageModePrivate);
   desc->setUsage(MTL::TextureUsageShaderRead | MTL::TextureUsageShaderWrite);
-  volume_ = NS::TransferPtr(device->newTexture(desc.get()));
-  return moistureOutflow_ && liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
+  auto texture = [&](const char* label) {
+    auto result = NS::TransferPtr(device->newTexture(desc.get()));
+    if (result)
+      result->setLabel(metalLabel(label));
+    return result;
+  };
+  volume_ = texture("Lighting / World extinction, sunlight and rain");
+  desc->setPixelFormat(MTL::PixelFormatR16Float);
+  transmissionGrid_ = texture("Lighting / Local sun transmission");
+  shadowMap_ = texture("Lighting / Sun-aligned volumetric shadow map");
+  return transmission_ && sunMap_ && transmissionGrid_ && shadowMap_ &&
+         moistureOutflow_ && liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
          restrict_ && relax_ && correct_ && coarseRhs_ && correction_ && coarseNext_ && measure_ &&
          totals_ && dye_ && dyeRead_ && dyeWrite_ && initialize_ && transport_ && divergence_ &&
          jacobi_ && project_ && light_ && hierarchy_.initialize(device, library) && field_ &&

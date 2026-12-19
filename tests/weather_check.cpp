@@ -88,6 +88,66 @@ static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
   require(offset == nodes->length(), "Hierarchy size mismatch");
 }
 
+// Read sunlight from the same RGBA16Float texture sampled by the renderer.
+static void checkSunMap(Atmosphere& air, MTL::CommandQueue* queue) {
+  SimulationSettings settings;
+  auto reset = queue->commandBuffer();
+  air.update(reset, settings, 0);
+  finish(reset);
+  air.collect(settings);
+  settings.reset = false;
+
+  constexpr int width = CellsAcross, height = CellsHigh;
+  constexpr int x = width / 2, y = height - 4, z = width / 2;
+  auto index = [](int i, int j, int k) { return i + width * (j + height * k); };
+  auto terrain = static_cast<unsigned char*>(air.terrain()->contents());
+  // A single blocker high above the mountains, plus one at the outgoing
+  // boundary to check that recycled rays enter with full sunlight.
+  terrain[index(x, y, z)] = 1;
+  terrain[index(x, y, width - 1)] = 1;
+  constexpr size_t row = width * 8, slice = row * height;
+  auto data = makeLabeledBuffer(queue->device(), "Tests / Sunlight readback", slice * width,
+                                MTL::ResourceStorageModeShared);
+  StageProfiler profiler;
+  profiler.initialize(queue->device());
+  auto relight = [&](float hour) {
+    settings.weather.hour = hour;
+    auto command = queue->commandBuffer();
+    auto profile = profiler.begin(true);
+    air.update(command, settings, 0, profile);
+    if (profile)
+      profiler.finish(command);
+    auto blit = command->blitCommandEncoder();
+    blit->copyFromTexture(air.volume(), 0, 0, MTL::Origin(0, 0, 0),
+                          MTL::Size(width, height, width), data.get(), 0, row, slice);
+    blit->endEncoding();
+    finish(command);
+    profiler.collect();
+    air.collect(settings);
+  };
+  auto light = [&](int i, int j, int k) {
+    return float(static_cast<const _Float16*>(data->contents())[4 * index(i, j, k) + 1]);
+  };
+  relight(12);
+  require(light(x, y - 2, z + 2) < 0.01f && light(x, y + 1, z - 1) > 0.99f,
+          "Noon beam must travel down and toward positive Z");
+  require(light(x, y - 1, 0) > 0.99f, "Sun shadow wrapped across the grid");
+  relight(6.0001f);
+  require(light(x - 2, y, z) < 0.01f && light(x + 2, y, z) > 0.99f,
+          "Morning shadow must point west");
+  relight(17.9999f);
+  require(light(x - 2, y, z) > 0.99f && light(x + 2, y, z) < 0.01f,
+          "Evening shadow must point east");
+  relight(23);
+  require(light(x - 2, y, z) == 0, "Night retained daylight");
+  if (profiler.available())
+    require(profiler.times[size_t(Stage::SunTransmission)].samples == 3 &&
+                profiler.times[size_t(Stage::SunMap)].samples == 3 &&
+                profiler.times[size_t(Stage::Illumination)].samples == 4,
+            "Night must skip the two daylight passes");
+  terrain[index(x, y, z)] = terrain[index(x, y, width - 1)] = 0;
+}
+
 static void checkPerformanceWindow() {
   PerformanceWindow history;
   FrameMetrics first{1'000'000'000, 25, 2}, second{4'000'000'000, 10, 1};
@@ -278,6 +338,7 @@ int main() try {
   require(air.initialize(device.get(), library.get()), "Atmosphere initialization failed");
   checkLiquid(library.get(), queue.get());
   checkHierarchy(library.get(), queue.get());
+  checkSunMap(air, queue.get());
   checkDye(air, queue.get());
   checkDryStart(air, queue.get());
   auto rest = plume(air, queue.get(), 0.8f, false);

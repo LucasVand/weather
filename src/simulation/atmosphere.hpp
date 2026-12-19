@@ -16,6 +16,7 @@ class Atmosphere {
   Buffer coarseRhs_, correction_, coarseNext_;
   VolumeHierarchy hierarchy_;
   float hierarchyWaterScale_ = -1;
+  Pipeline transmission_, sunMap_;
   Pipeline initialize_, transport_, divergence_, jacobi_, jacobiPair_, project_, light_, measure_,
       dye_;
   Buffer field_, temporary_, terrain_, pressure_, scratch_, divergenceField_, budget_;
@@ -23,7 +24,7 @@ class Atmosphere {
   NS::SharedPtr<MTL::CommandBuffer> measurement_;
   double initialWater_ = 0;
   bool baseline_ = false;
-  NS::SharedPtr<MTL::Texture> volume_;
+  NS::SharedPtr<MTL::Texture> volume_, transmissionGrid_, shadowMap_;
   static constexpr unsigned cells = CellsAcross * CellsHigh * CellsAcross;
 
 public:

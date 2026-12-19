@@ -166,7 +166,9 @@ void Toolbar::performancePanel() {
         stage(Stage::Projection, "Projection and rain");
         stage(Stage::Faces, "Liquid transfers");
         stage(Stage::Liquid, "Liquid movement");
-        stage(Stage::Illumination, "Volume lighting");
+        stage(Stage::SunTransmission, "Sun transmission");
+        stage(Stage::SunMap, "Volumetric shadow map");
+        stage(Stage::Illumination, "Resolve volume lighting");
         stage(Stage::Occupancy, "Occupancy hierarchy");
         stage(Stage::Diagnostics, "Diagnostics");
         ImGui::EndTable();

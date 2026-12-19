@@ -79,3 +79,18 @@ Two alternating runs using the measurement setup above gave these median GPU dra
 | Wet zoom | 39.20 / 39.64 | 21.18 / 21.32 |
 
 The starting zoom image had 19 pixels differing by more than two RGB levels. In wet zoom, the revised haze and water treatment changed 256,667 pixels by more than two levels. The mean absolute channel difference was 0.83 out of 255 with a maximum of 61. The lake appeared smoother in the comparison. These were still views, with no temporal stability measurements.
+
+## Sun-aligned shadow map follow-up
+
+The independent visibility walks described above have been replaced. During daylight, the GPU filters per-cell transmission along parallel sunlight rays, accumulates a 3D map of incoming light and resolves it into the world lighting texture. Two private R16Float volumes add 4 MiB at 128 × 64 × 128. The existing equinox sun has equal absolute Y and Z components. This allows the sweep to choose X or Y as its dominant axis. A different sun model could require Z sweeps as well.
+
+The **Sun transmission**, **Volumetric shadow map** and **Resolve volume lighting** rows in the simulation profiler time these steps. At night only the resolve runs. Camera motion while paused reuses the last volume. Haze samples the same full-resolution visibility as the other effects.
+
+Release GPU command timings in milliseconds at 10:00 solar time, with 20 measurements per case. Each lighting update used a small hour change and zero solver steps. Draws used the frozen 1920 × 1080 zoomed camera. Updates and draws were timed separately, excluding presentation.
+
+| Scene | Old update | New update | Old draw | New draw |
+|---|---:|---:|---:|---:|
+| Start | 0.84 | 1.35 | 3.47 | 3.38 |
+| Wet | 0.98 | 1.25 | 21.77 | 20.96 |
+
+The map provides incoming sunlight for every air cell. It costs more to update on this grid, especially under clear skies. These short runs do not establish an overall frame rate gain or performance at larger grid sizes.

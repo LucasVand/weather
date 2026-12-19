@@ -180,10 +180,24 @@ private:
     simulation.hierarchyWaterScale_ = w.waterScale;
   }
   void prepareVolume() {
+    // The equinox sun is above the horizon from 06:00 to 18:00.
+    if (w.hour > 6 && w.hour < 18) {
+      begin(Stage::SunTransmission);
+      encoder->setBytes(&w, sizeof(w), BufferParameters);
+      encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
+      encoder->setTexture(simulation.transmissionGrid_.get(), 1);
+      dispatch(simulation.transmission_);
+
+      begin(Stage::SunMap);
+      encoder->setComputePipelineState(simulation.sunMap_.get());
+      encoder->setTexture(simulation.transmissionGrid_.get(), 1);
+      encoder->setTexture(simulation.shadowMap_.get(), 2);
+      encoder->dispatchThreads(MTL::Size(CellsAcross, CellsAcross, 1), MTL::Size(8, 8, 1));
+    }
     begin(Stage::Illumination);
     encoder->setBytes(&w, sizeof(w), BufferParameters);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
-    encoder->setBuffer(simulation.hierarchy_.nodes(), 0, BufferOccupancy);
+    encoder->setTexture(simulation.shadowMap_.get(), 2);
     dispatch(simulation.light_);
   }
 };

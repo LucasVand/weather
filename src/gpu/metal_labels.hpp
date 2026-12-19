@@ -17,6 +17,8 @@ enum class Stage {
   Liquid,
   Acoustic,
   Dye,
+  SunTransmission,
+  SunMap,
   Illumination,
   Occupancy,
   Diagnostics,
@@ -89,6 +91,10 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Acoustics / Advance pressure wave");
   case Stage::Dye:
     return metalLabel("Dye test / Advect tracer");
+  case Stage::SunTransmission:
+    return metalLabel("Lighting / Prepare per-cell sun transmission");
+  case Stage::SunMap:
+    return metalLabel("Lighting / Trace parallel beams through volumetric shadow map");
   case Stage::Illumination:
     return metalLabel("Lighting / Cloud extinction and sunlight visibility");
   case Stage::Occupancy:
