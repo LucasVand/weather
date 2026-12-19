@@ -54,10 +54,7 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
     lastExtinction_ = weather.extinction;
     lastWaterScale_ = weather.waterScale;
   }
-  if (count)
-    perf_.submit(compute, perf_.solver, count);
-  else
-    compute->commit();
+  compute->commit();
   if (relight && settings_.reset) {
     compute->waitUntilCompleted();
     if (compute->status() != MTL::CommandBufferStatusCompleted ||
@@ -75,7 +72,7 @@ int Application::run(bool singleFrame) {
   while (true) {
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
     const auto cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
-    perf_.collect();
+    perf_.stages.collect();
     atmosphere_.collect(settings_);
     const auto eventStart = SDL_GetTicksNS();
     if (!handleInput(float(eventStart - lastInput) * 1e-9f))
@@ -116,13 +113,13 @@ int Application::run(bool singleFrame) {
     if (profile)
       profile->finish(command);
     command->presentDrawable(drawable);
-    perf_.submit(command, perf_.draw);
+    command->commit();
     perf_.cpu.record((clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) * 1e-6);
     const Uint64 now = SDL_GetTicksNS();
     perf_.encode.record((now - encodeStart) * 1e-6);
     toolbar_.recordPerformance(perf_, now, (now - previousFrame) * 1e-6, count);
     previousFrame = now;
-    perf_.nextInterval();
+    perf_.endFrame();
     if (singleFrame) {
       command->waitUntilCompleted();
       return command->status() == MTL::CommandBufferStatusCompleted ? 0 : 1;

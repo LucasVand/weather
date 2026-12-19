@@ -79,9 +79,7 @@ void Toolbar::frame(SimulationSettings& settings) {
   if (ImGui::BeginPopup("Views")) {
     ImGui::Checkbox("Grid Cell Wireframe", &showGrid);
     ImGui::SeparatorText("Weather overlay");
-    for (int i = 0; i < IM_ARRAYSIZE(overlays); ++i)
-      if (ImGui::Selectable(overlays[i].name, settings.activeOverlay() == i))
-        selectOverlay(settings, i);
+    drawOverlayChoices(settings);
     ImGui::EndPopup();
   }
   ImGui::SameLine();

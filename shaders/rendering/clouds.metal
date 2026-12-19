@@ -76,7 +76,7 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
   // once here instead of mixing RGB colors at every sample.
   float3 sun = sunshine(w.hour);
   float3 diffuse = ambientSky(sun.y);
-  float3 direct = smoothstep(0.0, 0.012, sun.y) * sqrt(solarTransmission(0.6, sun.y));
+  float3 direct = directSunlight(sun.y);
   float phase = 0.64 + 0.52 * pow(saturate(dot(dir, sun)), 6.0);
   float3 color = (1 - trans - rain) * diffuse + sunlight * phase * direct;
   color += rain * float3(0.28, 0.42, 0.57) * (diffuse + 0.65 * direct);

@@ -32,9 +32,8 @@ inline float4 traceSurface(
   if (surface.a > 0)
     end = clamp(surface.a * length(in.ray), entry, end);
   float3 sun = sunshine(w.hour);
-  float daylight = smoothstep(0.0, 0.012, sun.y);
   float3 diffuse = ambientSky(sun.y);
-  float3 direct = daylight * sqrt(solarTransmission(0.6, sun.y));
+  float3 direct = directSunlight(sun.y);
   float3 color = 0;
   float trans = 1;
   float cellWidth = (upper.x - lower.x) / dims.x;
@@ -140,7 +139,7 @@ inline float4 traceSurface(
         float fresnel = 0.02 + 0.98 * pow(1 - saturate(-dot(dir, n)), 5.0);
         float3 sky = diffuse * mix(float3(1.8), float3(0.45, 1, 1.5), sqrt(saturate(reflected.y)));
         sky += direct * 0.35 * miePhase(dot(reflected, sun));
-        float glint = pow(saturate(dot(reflected, sun)), 240.0) * shadow * daylight;
+        float glint = pow(saturate(dot(reflected, sun)), 240.0) * shadow * daylightFactor(sun.y);
         float reflection = saturate(fresnel + glint * 0.7) * smoothstep(0.0, 0.03, metres);
         color += trans * reflection * mix(sky, direct, glint);
         trans *= 1 - reflection;
@@ -176,13 +175,6 @@ inline float4 traceSurface(
   return float4(color, trans);
 }
 
-struct LakeHit {
-  packed_float3 point;
-  float shadow;
-  ushort2 pixel;
-};
-static_assert(sizeof(LakeHit) == LakeHitBytes, "Lake hit stride mismatch");
-
 fragment WeatherLayer weatherWater(
               device LakeHit* hits [[buffer(BufferLakeHits)]],
               device atomic_uint* queue [[buffer(BufferLakeQueue)]],
@@ -198,14 +190,8 @@ fragment WeatherLayer weatherWater(
   float4 lakeHit = float4(0, 0, 0, -1);
   float4 layer = traceSurface<true>(in, field, w, eye, lower, upper, pressure, ground, budget,
                                     liquid, occupied, volume, terrainHit, limits, lakeHit);
-  if (lakeHit.w >= 0) {
-    // One terminal hit at most per pixel. The first entry of each group
-    // expands the indirect grid without a CPU readback or setup dispatch.
-    uint index = atomic_fetch_add_explicit(queue, 1u, memory_order_relaxed);
-    if (index % LakeGroupSize == 0)
-      atomic_fetch_add_explicit(queue + 1, 1u, memory_order_relaxed);
-    hits[index] = {packed_float3(lakeHit.xyz), lakeHit.w, ushort2(in.position.xy)};
-  }
+  if (lakeHit.w >= 0)
+    appendLakeHit(hits, queue, lakeHit, ushort2(in.position.xy));
   return {half4(half3(layer.rgb), half(1 - layer.a)), half2(limits)};
 }
 
@@ -225,35 +211,4 @@ fragment float4 weatherFields(
   if (w.view > 0)
     return layer;
   return float4(layer.rgb / max(1 - layer.a, 1e-6f), 1 - layer.a);
-}
-
-#include "clouds.metal"
-
-// Water and clouds have already contributed premultiplied color. Every
-// entry owns a distinct pixel, so no synchronization is needed for the blend.
-kernel void shadeLakeHits(device const LakeHit* hits [[buffer(BufferLakeHits)]],
-                          device const uint* queue [[buffer(BufferLakeQueue)]],
-                          constant WeatherParameters& w [[buffer(BufferParameters)]],
-                          constant float3& eyeGrid [[buffer(4)]],
-                          device const uchar* ground [[buffer(BufferTerrain)]],
-                          device const uchar* nodes [[buffer(BufferOccupancy)]],
-                          texture3d<float> volume [[texture(0)]],
-                          texture2d<half, access::read_write> layer [[texture(1)]],
-                          uint index [[thread_position_in_grid]]) {
-  if (index >= queue[0])
-    return;
-  LakeHit hit = hits[index];
-  uint2 pixel = uint2(hit.pixel);
-  float4 front = float4(layer.read(pixel));
-  if (front.a == 1)
-    return;
-  float3 point = float3(hit.point);
-  float3 ray = point - eyeGrid;
-  // A free-flight camera can be within rounding distance of the surface.
-  float3 dir = all(ray == 0) ? float3(0, -1, 0) : normalize(ray);
-  float3 sun = sunshine(w.hour);
-  float3 diffuse = ambientSky(sun.y);
-  float3 direct = smoothstep(0.0, 0.012, sun.y) * sqrt(solarTransmission(0.6, sun.y));
-  float3 lake = lakeSurface(point, dir, hit.shadow, sun, diffuse, direct, ground, volume, nodes);
-  layer.write(half4(half3(front.rgb + (1 - front.a) * lake), 1), pixel);
 }

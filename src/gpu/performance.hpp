@@ -22,7 +22,7 @@ struct FrameMetrics {
   uint64_t endNs = 0;
   double durationMs = 0;
   unsigned steps = 0;
-  Timing simulation, render, cpu, input, wait, encode;
+  Timing simulation{}, render{}, cpu{}, input{}, wait{}, encode{};
   StageTimes stages{};
 };
 
@@ -105,49 +105,11 @@ public:
 
 struct Performance {
   StageProfiler stages;
-  Timing solver, draw;
   Timing events, drawable, encode, cpu;
-  unsigned solverFrames = 0;
 
-  void submit(MTL::CommandBuffer* command, Timing& timing, unsigned steps = 1) {
-    pending.push_back({NS::RetainPtr(command), &timing, steps});
-    command->commit();
-  }
-
-  // Read timestamps only after completion, without blocking the render loop.
-  void collect() {
-    stages.collect();
-    while (!pending.empty()) {
-      auto& sample = pending.front();
-      auto command = sample.command.get();
-      auto status = command->status();
-      if (status < MTL::CommandBufferStatusCompleted)
-        break;
-      if (status == MTL::CommandBufferStatusCompleted) {
-        double ms = (command->GPUEndTime() - command->GPUStartTime()) * 1000;
-        if (ms > 0) {
-          sample.timing->record(ms, sample.steps);
-          if (sample.timing == &solver)
-            ++solverFrames;
-        }
-      }
-      pending.pop_front();
-    }
-  }
-
-  void nextInterval() {
-    solver = draw = events = drawable = encode = {};
-    cpu = {};
+  void endFrame() {
+    events = drawable = encode = cpu = {};
     stages.simulationPerFrame = stages.renderPerFrame = {};
     stages.times = {};
-    solverFrames = 0;
   }
-
-private:
-  struct Sample {
-    NS::SharedPtr<MTL::CommandBuffer> command;
-    Timing* timing;
-    unsigned steps;
-  };
-  std::deque<Sample> pending;
 };

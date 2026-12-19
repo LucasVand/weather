@@ -33,8 +33,12 @@ Each build directory contains a clangd `compile_commands.json` and the precompil
 | Physics dispatch order | [weather_step.cpp](src/simulation/weather_step.cpp) and [simulation shaders](shaders/simulation/) |
 | World generation and materials | [shared shaders](shaders/shared/) |
 | Camera, terrain mesh and frame composition | [renderer.cpp](src/rendering/renderer.cpp) and [rendering shaders](shaders/rendering/) |
+| Water hit collection and indirect shading | [LakeRayQueue](src/rendering/lake_ray_queue.cpp) and [lake rays](shaders/rendering/lake_rays.metal) |
+| Optional pressure pulse | [AirSimulation](src/simulation/air_simulation.cpp) |
 | Controls, overlays and timing tables | [UI](src/ui/) |
 | Metal capture labels and timing | [metal_labels.hpp](src/gpu/metal_labels.hpp) and [performance.cpp](src/gpu/performance.cpp) |
+
+See the [project audit](docs/Project_Audit.md) for allocation costs, rendering comparisons and verification.
 
 ## Following a frame
 

@@ -25,17 +25,22 @@ add_executable(weather
     src/gpu/metal.cpp
     src/app/application.cpp
     src/app/input.cpp
+    src/rendering/lake_ray_queue.cpp
     src/rendering/pipelines.cpp
     src/rendering/renderer.cpp
     src/rendering/terrain_mesh.cpp
     src/ui/settings_window.cpp
-    src/ui/overlay_legend.cpp
+    src/ui/overlays.cpp
     src/ui/toolbar.cpp
     src/ui/performance_panel.cpp)
 target_link_libraries(weather PRIVATE weather_core weather_ui SDL3::SDL3)
 
 add_executable(weather_check tests/weather_check.cpp src/gpu/metal.cpp)
 target_link_libraries(weather_check PRIVATE weather_core)
+
+foreach(target weather_core weather weather_check)
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wshadow)
+endforeach()
 
 enable_testing()
 add_test(NAME simulation COMMAND weather_check)

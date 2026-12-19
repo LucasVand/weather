@@ -47,7 +47,7 @@ void drawWeatherView(SimulationSettings& settings) {
               CellsHigh * CellMetres / 1000.0);
   ImGui::TextUnformatted(settings.diagnostics);
   ImGui::SeparatorText("View");
-  const char* modes[] = {
+  static constexpr const char* modes[] = {
       "Cloud volume", "Velocity XYZ",      "Pressure",
       "Divergence",   "Relative humidity", "Cloud water",      "Temperature anomaly",
       "Rain",         "Ground rainfall",   "RH / Cloud / Temp"};
@@ -63,16 +63,11 @@ void drawWeatherView(SimulationSettings& settings) {
       ImGui::TextUnformatted("Left to right: humidity, liquid, temperature");
   } else {
     if (ImGui::BeginCombo("Overlay", overlays[w.overlay].name)) {
-      for (int i = 0; i < IM_ARRAYSIZE(overlays); ++i)
-        if (ImGui::Selectable(overlays[i].name, w.overlay == i))
-          selectOverlay(settings, i);
+      drawOverlayChoices(settings);
       ImGui::EndCombo();
     }
     if (w.overlay) {
       ImGui::SliderFloat("Overlay opacity", &w.opacity, 0.05f, 1, "%.2f", clamp);
-      const auto& info = overlays[w.overlay];
-      ImGui::Text("Blue %.1f   |   White %.2f   |   Red %.1f %s", info.low,
-                  (info.low + info.high) * 0.5f, info.high, info.units);
       if (w.overlay == 2)
         ImGui::TextUnformatted("Arrows sample wind direction throughout the volume.");
     }

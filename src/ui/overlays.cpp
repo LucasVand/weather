@@ -1,7 +1,26 @@
 #include "ui/overlays.hpp"
 #include "ui/overlay_palette.h"
 #include <imgui.h>
+#include <algorithm>
 #include <cstdio>
+
+static void selectOverlay(SimulationSettings& settings, int field) {
+  auto& w = settings.weather;
+  w.overlay = field;
+  w.minimum = overlays[field].low;
+  w.maximum = overlays[field].high;
+  if (field) {
+    settings.selectMode(SimulationMode::Weather);
+    w.view = SliceVolume;
+  }
+}
+
+void drawOverlayChoices(SimulationSettings& settings) {
+  const int selected = settings.activeOverlay();
+  for (int i = 0; i < IM_ARRAYSIZE(overlays); ++i)
+    if (ImGui::Selectable(overlays[i].name, selected == i))
+      selectOverlay(settings, i);
+}
 
 static ImU32 stopColor(int index) {
   const auto c = overlayStop(index);

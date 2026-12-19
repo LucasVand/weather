@@ -1,4 +1,5 @@
 #pragma once
+#include "rendering/lake_ray_queue.hpp"
 #include "rendering/orbit_camera.hpp"
 #include "rendering/terrain_mesh.hpp"
 #include "rendering/world_bounds.hpp"
@@ -29,9 +30,7 @@ private:
   std::array<Pipeline, size_t(Stage::Count)> pipelines_;
   TerrainMesh mesh_;
   NS::SharedPtr<MTL::Texture> radiance_, limits_;
-  NS::SharedPtr<MTL::Buffer> lakeHits_, lakeQueue_;
-  NS::SharedPtr<MTL::ComputePipelineState> lakeRays_;
-  void shadeLakeHits(MTL::CommandBuffer*, const Scene&, StageProfiler*);
+  LakeRayQueue lakeRays_;
   bool drawWeatherLayers(MTL::CommandBuffer*, MTL::Texture*, const Scene&, StageProfiler*);
   NS::SharedPtr<MTL::ComputePipelineState> skyScattering_;
   NS::SharedPtr<MTL::Texture> skyLut_;

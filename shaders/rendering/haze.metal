@@ -36,7 +36,7 @@ fragment float4 weatherHaze(WeatherRay in [[stage_in]],
     throughput -= weight;
     density *= ratio;
   }
-  float3 direct = smoothstep(0.0, 0.012, sun.y) * sqrt(solarTransmission(0.6, sun.y));
+  float3 direct = directSunlight(sun.y);
   float3 scatter = (1 - throughput) * 1.35 * ambientSky(sun.y) +
                    lit * direct * (0.3 + 1.8 * miePhase(dot(dir, sun)));
   return float4(layer.rgb * (throughput / opacity) + scatter, opacity);

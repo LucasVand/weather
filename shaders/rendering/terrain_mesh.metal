@@ -14,7 +14,7 @@ kernel void lightFaces(device const uint2* faces [[buffer(0)]],
   if (all(receiver >= 0) && all(receiver < dims))
     shadow = volume.read(uint3(receiver)).y;
   float3 sun = sunshine(hour);
-  float3 direct = smoothstep(0.0, 0.012, sun.y) * sqrt(solarTransmission(0.6, sun.y));
+  float3 direct = directSunlight(sun.y);
   float3 illumination =
       ambientSky(sun.y) * (0.76 + 0.24 * n.y) + direct * shadow * saturate(dot(float3(n), sun));
   colors[id] = half4(half3(materials[ground[i]].color * illumination), 1);

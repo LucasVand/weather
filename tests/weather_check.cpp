@@ -63,7 +63,7 @@ static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
   finish(command);
 
   auto bytes = static_cast<const unsigned char*>(nodes->contents());
-  int offset = 0;
+  size_t offset = 0;
   for (int side = 2; side <= CellsHigh; side *= 2) {
     for (int z = 0; z < CellsAcross; z += side)
       for (int y = 0; y < CellsHigh; y += side)

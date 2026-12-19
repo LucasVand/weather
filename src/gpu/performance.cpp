@@ -6,8 +6,8 @@ void StageProfiler::initialize(MTL::Device* device) {
   auto sets = device->counterSets();
   if (!sets)
     return;
-  for (unsigned i = 0; i < sets->count(); ++i) {
-    auto set = sets->object<MTL::CounterSet>(i);
+  for (NS::UInteger index = 0; index < sets->count(); ++index) {
+    auto set = sets->object<MTL::CounterSet>(index);
     if (!set->name()->isEqualToString(MTL::CommonCounterSetTimestamp))
       continue;
     auto desc = NS::TransferPtr(MTL::CounterSampleBufferDescriptor::alloc()->init());

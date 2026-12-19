@@ -1,6 +1,5 @@
 #pragma once
 #include "simulation/simulation_settings.hpp"
-#include <algorithm>
 
 struct OverlayInfo {
   const char* name;
@@ -22,15 +21,5 @@ inline constexpr OverlayInfo overlays[] = {
     {"Liquid water", "mm", 0, 2},
 };
 
-inline void selectOverlay(SimulationSettings& settings, int field) {
-  auto& w = settings.weather;
-  w.overlay = field;
-  w.minimum = overlays[field].low;
-  w.maximum = overlays[field].high;
-  if (field) {
-    settings.selectMode(SimulationMode::Weather);
-    w.view = 0;
-  }
-}
-
+void drawOverlayChoices(SimulationSettings& settings);
 void drawOverlayLegend(const OverlayInfo& info);
