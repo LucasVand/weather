@@ -1,9 +1,11 @@
 #pragma once
-#include "weather_parameters.h"
+#include "simulation/weather_parameters.h"
 
 struct WeatherMetrics {
   double water, cloud, input, rain, drift, before, after, liquid, basinDepth;
 };
+
+enum class SimulationMode { Weather, Acoustic, Dye };
 
 struct SimulationSettings {
   WeatherMetrics metrics{};
@@ -21,11 +23,14 @@ struct SimulationSettings {
                             .time = 0,
                             .view = 0,
                             .flat = 0,
-                            .cycle = 1, .opacity = 0.72f, .initialWater = 2.0f, .waterScale = 1.0f, .fullBasin = 1};
-  bool dyeTest = false;
+                            .cycle = 1,
+                            .opacity = 0.72f,
+                            .initialWater = 2.0f,
+                            .waterScale = 1.0f,
+                            .fullBasin = 1};
+  SimulationMode mode = SimulationMode::Weather;
   int dyeStep = 0;
   char diagnostics[256] = {};
-  bool acoustic = false;
   bool multigrid = false;
   int iterations = 16;
   float solarSpeed = 1;
@@ -35,4 +40,17 @@ struct SimulationSettings {
   bool openSettings = false;
   bool reset = true;
   bool stepOnce = false;
+
+  void selectMode(SimulationMode next) {
+    if (mode != next) {
+      mode = next;
+      reset = true;
+    }
+  }
+  bool isSlice() const {
+    return mode == SimulationMode::Dye || (mode == SimulationMode::Weather && weather.view != 0);
+  }
+  int activeOverlay() const {
+    return mode == SimulationMode::Weather && !isSlice() ? weather.overlay : 0;
+  }
 };

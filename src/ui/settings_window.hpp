@@ -1,5 +1,5 @@
 #pragma once
-#include "simulation_settings.hpp"
+#include "simulation/simulation_settings.hpp"
 #include <SDL3/SDL.h>
 
 class SettingsWindow {

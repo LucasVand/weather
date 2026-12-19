@@ -1,16 +1,17 @@
 #pragma once
-#include "simulation_settings.hpp"
+#include "simulation/simulation_settings.hpp"
 #include <algorithm>
 
 struct OverlayInfo {
-  const char *name;
-  const char *units;
+  const char* name;
+  const char* units;
   float low, high;
+  int intervals = 10;
 };
 
 inline constexpr OverlayInfo overlays[] = {
     {"Off", "", 0, 1},
-    {"Temperature", "°C", -30, 25},
+    {"Temperature", "°C", -30, 25, 11},
     {"Wind speed", "m/s", 0, 20},
     {"Relative humidity", "%", 0, 100},
     {"Vertical wind", "m/s", -10, 10},
@@ -21,14 +22,15 @@ inline constexpr OverlayInfo overlays[] = {
     {"Liquid water", "mm", 0, 2},
 };
 
-inline void selectOverlay(SimulationSettings &settings, int field) {
-  auto &w = settings.weather;
+inline void selectOverlay(SimulationSettings& settings, int field) {
+  auto& w = settings.weather;
   w.overlay = field;
   w.minimum = overlays[field].low;
   w.maximum = overlays[field].high;
   if (field) {
-    if (settings.acoustic || settings.dyeTest) settings.reset = true;
-    settings.acoustic = settings.dyeTest = false;
+    settings.selectMode(SimulationMode::Weather);
     w.view = 0;
   }
 }
+
+void drawOverlayLegend(const OverlayInfo& info);

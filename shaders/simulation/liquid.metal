@@ -16,10 +16,11 @@ float faceTransfer(float left, float right, bool vertical) {
   return copysign(amount, head);
 }
 
-kernel void liquidFaces(device const uchar *ground [[buffer(2)]],
-                        device const float *liquid [[buffer(12)]],
-                        device const float *remainder [[buffer(16)]],
-                        device float3 *flux [[buffer(13)]], uint3 tid [[thread_position_in_grid]]) {
+kernel void liquidFaces(device const uchar* ground [[buffer(BufferTerrain)]],
+                        device const float* liquid [[buffer(BufferLiquid)]],
+                        device const float* remainder [[buffer(BufferRemainder)]],
+                        device float3* flux [[buffer(BufferFlux)]],
+                        uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);
   int i = at(p);
   float3 transfer = 0;
@@ -28,15 +29,16 @@ kernel void liquidFaces(device const uchar *ground [[buffer(2)]],
       int3 d = 0;
       d[axis] = 1;
       int j = at(p + d);
-      if (i == j || (ground[j] && ground[j] != Water)) continue;
+      if (i == j || (ground[j] && ground[j] != Water))
+        continue;
       float left = max(0.0, liquid[i] + remainder[i]);
       float right = max(0.0, liquid[j] + remainder[j]);
       float flow = faceTransfer(left, right, axis == 1);
-      if (axis != 1 && p.y > 0 && max(liquid[i],liquid[j]) < capacity * 0.5) {
+      if (axis != 1 && p.y > 0 && max(liquid[i], liquid[j]) < capacity * 0.5) {
         // Drain a supported cell over a ledge even if the falling water
         // next to it has the same depth. Keep the 10% horizontal donor cap.
-        bool supported = ground[at(p - int3(0,1,0))] != 0;
-        bool adjacent = ground[at(p + d - int3(0,1,0))] != 0;
+        bool supported = ground[at(p - int3(0, 1, 0))] != 0;
+        bool adjacent = ground[at(p + d - int3(0, 1, 0))] != 0;
         if (supported && !adjacent && liquid[j] < capacity)
           flow = 0.1 * left;
         if (adjacent && !supported && liquid[i] < capacity)
@@ -48,11 +50,11 @@ kernel void liquidFaces(device const uchar *ground [[buffer(2)]],
   flux[i] = transfer;
 }
 
-kernel void moveLiquid(device const uchar *ground [[buffer(2)]],
-                       device float *liquid [[buffer(12)]],
-                       device const float3 *flux [[buffer(13)]],
-                       device const float *deposits [[buffer(15)]],
-                       device float *remainder [[buffer(16)]],
+kernel void moveLiquid(device const uchar* ground [[buffer(BufferTerrain)]],
+                       device float* liquid [[buffer(BufferLiquid)]],
+                       device const float3* flux [[buffer(BufferFlux)]],
+                       device const float* deposits [[buffer(BufferDeposits)]],
+                       device float* remainder [[buffer(BufferRemainder)]],
                        uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);
   int i = at(p);

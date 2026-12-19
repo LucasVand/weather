@@ -11,8 +11,7 @@ struct WorldBounds {
   std::array<simd_float3, 8> corners() const {
     std::array<simd_float3, 8> result;
     for (int i = 0; i < 8; ++i)
-      result[i] = {i & 1 ? max.x : min.x, i & 2 ? max.y : min.y,
-                   i & 4 ? max.z : min.z};
+      result[i] = {i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z};
     return result;
   }
 };
