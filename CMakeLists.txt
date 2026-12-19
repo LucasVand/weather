@@ -54,7 +54,7 @@ target_link_libraries(weather PRIVATE weather_ui SDL3::SDL3)
 
 enable_testing()
 add_test(NAME simulation COMMAND weather_check)
-add_test(NAME render_frame COMMAND weather --single-frame)
+add_test(NAME render_frame COMMAND weather --single-frame --no-focus)
 
 # Collect DWARF from the executable and static libraries into portable macOS symbols.
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
