@@ -4,6 +4,8 @@
 #include <SDL3/SDL.h>
 #include <string>
 
+class OrbitCamera;
+
 class Toolbar {
 public:
   bool sampleGpu() const { return showStats_ && gpuSampling_; }
@@ -15,7 +17,7 @@ public:
   bool showGrid = false;
   bool initialize(SDL_Window* window, MTL::Device* device);
   bool handle(const SDL_Event& event);
-  void frame(SimulationSettings& settings);
+  void frame(SimulationSettings& settings, OrbitCamera& camera);
   void draw(MTL::RenderCommandEncoder* encoder, MTL::Texture* target);
   void recordPerformance(const Performance&, Uint64 now, double frameMs, unsigned steps);
   ~Toolbar();

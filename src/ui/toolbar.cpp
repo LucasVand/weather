@@ -1,4 +1,5 @@
 #include "ui/toolbar.hpp"
+#include "rendering/orbit_camera.hpp"
 #include "simulation/terrain_file.hpp"
 #include "ui/overlays.hpp"
 #include <imgui.h>
@@ -60,7 +61,7 @@ bool Toolbar::handle(const SDL_Event& event) {
   }
 }
 
-void Toolbar::frame(SimulationSettings& settings) {
+void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
   ImGui::SetCurrentContext(context_);
   ImGui_ImplSDL3_NewFrame();
   ImGui::NewFrame();
@@ -118,6 +119,18 @@ void Toolbar::frame(SimulationSettings& settings) {
     ImGui::EndPopup();
   }
   ImGui::EndDisabled();
+  ImGui::SameLine();
+  if (ImGui::Button("Camera"))
+    ImGui::OpenPopup("Camera controls");
+  if (ImGui::BeginPopup("Camera controls")) {
+    if (ImGui::MenuItem("Free Fly", "F", camera.isFree()))
+      camera.toggleFree();
+    ImGui::Separator();
+    ImGui::TextDisabled("Left drag to look around");
+    ImGui::TextDisabled("WASD to move, Q/E down/up");
+    ImGui::TextDisabled("Home to reset to orbit");
+    ImGui::EndPopup();
+  }
   ImGui::SameLine();
   if (ImGui::Button("View"))
     ImGui::OpenPopup("Views");

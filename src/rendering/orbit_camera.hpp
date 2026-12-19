@@ -16,6 +16,7 @@ public:
       target_ += before - frame(1).eye;
   }
 
+  bool isFree() const { return free_; }
   void toggleFree() { free_ = !free_; }
 
   void fly(float forward, float right, float up) {

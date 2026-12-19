@@ -107,7 +107,7 @@ int Application::run(bool singleFrame) {
       return 0;
     lastInput = eventStart;
     terrainMenu();
-    toolbar_.frame(settings_);
+    toolbar_.frame(settings_, camera_);
     if (settings_.openSettings) {
       controls_.show();
       settings_.openSettings = false;
