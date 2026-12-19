@@ -15,9 +15,14 @@ void StageProfiler::initialize(MTL::Device* device) {
     desc->setStorageMode(MTL::StorageModeShared);
     desc->setSampleCount(capacity);
     NS::Error* error = nullptr;
-    for (auto& frame : frames_) {
-      frame.results = NS::TransferPtr(
-          device->newBuffer(capacity * sizeof(uint64_t), MTL::ResourceStorageModeShared));
+    for (size_t i = 0; i < frames_.size(); ++i) {
+      auto& frame = frames_[i];
+      char label[80];
+      std::snprintf(label, sizeof(label), "Profiler / GPU timestamp counters %zu", i);
+      desc->setLabel(metalLabel(label));
+      std::snprintf(label, sizeof(label), "Profiler / Resolved GPU timestamps %zu", i);
+      frame.results = makeLabeledBuffer(device, label, capacity * sizeof(uint64_t),
+                                        MTL::ResourceStorageModeShared);
       frame.buffer = NS::TransferPtr(device->newCounterSampleBuffer(desc.get(), &error));
       if (!frame.buffer || !frame.results)
         return;

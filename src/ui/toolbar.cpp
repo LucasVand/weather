@@ -121,12 +121,15 @@ void Toolbar::draw(MTL::RenderCommandEncoder* encoder, MTL::Texture* target) {
   for (auto* list : data->CmdLists) {
     if (list->IdxBuffer.empty())
       continue;
-    auto upload = [&](const auto& buffer) {
-      return NS::TransferPtr(target->device()->newBuffer(buffer.Data, buffer.size_in_bytes(),
-                                                         MTL::ResourceStorageModeShared));
+    auto upload = [&](const auto& buffer, const char* kind) {
+      char label[128];
+      std::snprintf(label, sizeof(label), "ImGui / %s / %s",
+                    list->_OwnerName ? list->_OwnerName : "Draw list", kind);
+      return makeLabeledBuffer(target->device(), label, buffer.Data, buffer.size_in_bytes(),
+                               MTL::ResourceStorageModeShared);
     };
-    auto vertices = upload(list->VtxBuffer);
-    auto indices = upload(list->IdxBuffer);
+    auto vertices = upload(list->VtxBuffer, "Vertices");
+    auto indices = upload(list->IdxBuffer, "Indices");
     if (!vertices || !indices)
       continue;
     encoder->setVertexBuffer(vertices.get(), 0, 0);

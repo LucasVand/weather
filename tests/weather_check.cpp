@@ -27,13 +27,15 @@ static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
   VolumeHierarchy hierarchy;
   require(hierarchy.initialize(device, library), "Missing occupancy kernels");
   constexpr int cells = CellsAcross * CellsHigh * CellsAcross;
-  auto buffer = [&](size_t bytes) {
-    auto data = NS::TransferPtr(device->newBuffer(bytes, MTL::ResourceStorageModeShared));
+  auto buffer = [&](const char* label, size_t bytes) {
+    auto data = makeLabeledBuffer(device, label, bytes, MTL::ResourceStorageModeShared);
     std::memset(data->contents(), 0, bytes);
     return data;
   };
-  auto ground = buffer(cells), liquid = buffer(cells * sizeof(float)), field = buffer(cells * 32);
-  auto nodes = buffer(hierarchy.nodes()->length());
+  auto ground = buffer("Hierarchy test / Terrain", cells);
+  auto liquid = buffer("Hierarchy test / Liquid", cells * sizeof(float));
+  auto field = buffer("Hierarchy test / Air parcels", cells * 32);
+  auto nodes = buffer("Hierarchy test / Occupancy readback", hierarchy.nodes()->length());
   struct Marker { int x, y, z, flag; };
   const Marker markers[] = {{0, 0, 0, SolidBlock},
                             {CellsAcross - 1, CellsHigh - 1, CellsAcross - 1, LiquidBlock},
@@ -115,8 +117,8 @@ static void checkPerformanceWindow() {
 
 static void checkDye(Atmosphere &air, MTL::CommandQueue *queue) {
   SimulationSettings settings;
-  auto read = NS::TransferPtr(
-      queue->device()->newBuffer(256 * 128 * sizeof(float), MTL::ResourceStorageModeShared));
+  auto read = makeLabeledBuffer(queue->device(), "Dye test / Tracer readback",
+                                256 * 128 * sizeof(float), MTL::ResourceStorageModeShared);
   for (int shift : {0, 1, 255}) {
     auto command = queue->commandBuffer();
     air.shiftDye(command, settings, shift);
@@ -139,11 +141,14 @@ static void checkDye(Atmosphere &air, MTL::CommandQueue *queue) {
 static void checkLiquid(MTL::Library *library, MTL::CommandQueue *queue) {
   constexpr unsigned cells = CellsAcross * CellsHigh * CellsAcross;
   auto device = queue->device();
-  auto buffer = [&](unsigned stride) {
-    return NS::TransferPtr(device->newBuffer(stride * cells, MTL::ResourceStorageModeShared));
+  auto buffer = [&](const char* label, unsigned stride) {
+    return makeLabeledBuffer(device, label, stride * cells, MTL::ResourceStorageModeShared);
   };
-  auto depth = buffer(4), ground = buffer(1), flux = buffer(16), deposits = buffer(4);
-  auto remainder = buffer(4);
+  auto depth = buffer("Liquid test / Depth", 4);
+  auto ground = buffer("Liquid test / Terrain", 1);
+  auto flux = buffer("Liquid test / Face flux", 16);
+  auto deposits = buffer("Liquid test / Rain deposits", 4);
+  auto remainder = buffer("Liquid test / Rounding remainder", 4);
   std::fill_n(static_cast<float*>(remainder->contents()), cells, 0.0f);
   auto water = static_cast<float *>(depth->contents());
   auto solid = static_cast<unsigned char *>(ground->contents());

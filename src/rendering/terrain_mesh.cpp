@@ -67,11 +67,12 @@ bool TerrainMesh::rebuild(MTL::Buffer* terrain) {
   lights_ = faces.size();
   if (!count_)
     return false;
-  rectangles_ = NS::TransferPtr(
-      device->newBuffer(quads.data(), count_ * sizeof(Quad), MTL::ResourceStorageModeShared));
-  faces_ = NS::TransferPtr(
-      device->newBuffer(faces.data(), lights_ * sizeof(Face), MTL::ResourceStorageModeShared));
-  colors_ = NS::TransferPtr(device->newBuffer(lights_ * 8, MTL::ResourceStorageModePrivate));
+  rectangles_ = makeLabeledBuffer(device, "Terrain / Merged surface quads", quads.data(),
+                                  count_ * sizeof(Quad), MTL::ResourceStorageModeShared);
+  faces_ = makeLabeledBuffer(device, "Terrain / Exposed voxel faces", faces.data(),
+                             lights_ * sizeof(Face), MTL::ResourceStorageModeShared);
+  colors_ = makeLabeledBuffer(device, "Terrain / Lit face colors", lights_ * 8,
+                              MTL::ResourceStorageModePrivate);
   return rectangles_ && faces_ && colors_;
 }
 

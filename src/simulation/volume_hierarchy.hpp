@@ -16,8 +16,8 @@ public:
     leaf_ = makeComputePipeline(device, library, Stage::Occupancy, "markVolume");
     reduce_ = makeComputePipeline(device, library, Stage::Occupancy, "reduceVolume");
     constexpr unsigned levels = std::countr_zero(unsigned(CellsHigh));
-    nodes_ = NS::TransferPtr(
-        device->newBuffer(levelOffset(levels + 1), MTL::ResourceStorageModePrivate));
+    nodes_ = makeLabeledBuffer(device, "Volume / Multilevel occupancy flags",
+                               levelOffset(levels + 1), MTL::ResourceStorageModePrivate);
     return leaf_ && reduce_ && nodes_;
   }
 

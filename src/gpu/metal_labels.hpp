@@ -43,6 +43,16 @@ inline NS::String* metalLabel(const char* name) {
   return NS::String::string(name, NS::UTF8StringEncoding);
 }
 
+// Label the allocation once. A/B names stay valid when the solver swaps bindings.
+template <typename... Args>
+inline NS::SharedPtr<MTL::Buffer> makeLabeledBuffer(MTL::Device* device, const char* name,
+                                                    Args... args) {
+  auto buffer = NS::TransferPtr(device->newBuffer(args...));
+  if (buffer)
+    buffer->setLabel(metalLabel(name));
+  return buffer;
+}
+
 // Keep GPU capture names identical for pipelines, sampled encoders and
 // debug groups inside the normal combined encoders.
 inline NS::String* stageLabel(Stage stage) {

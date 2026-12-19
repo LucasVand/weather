@@ -7,9 +7,12 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
   restrict_ = makeComputePipeline(device, library, Stage::Restrict, "restrictResidual");
   relax_ = makeComputePipeline(device, library, Stage::Relax, "relaxCoarse");
   correct_ = makeComputePipeline(device, library, Stage::Correct, "applyCorrection");
-  coarseRhs_ = NS::TransferPtr(device->newBuffer(cells, MTL::ResourceStorageModePrivate));
-  correction_ = NS::TransferPtr(device->newBuffer(cells / 2, MTL::ResourceStorageModePrivate));
-  coarseNext_ = NS::TransferPtr(device->newBuffer(cells / 2, MTL::ResourceStorageModePrivate));
+  coarseRhs_ = makeLabeledBuffer(device, "Pressure / Coarse residual and air cell count", cells,
+                                 MTL::ResourceStorageModePrivate);
+  correction_ = makeLabeledBuffer(device, "Pressure / Coarse correction A", cells / 2,
+                                  MTL::ResourceStorageModePrivate);
+  coarseNext_ = makeLabeledBuffer(device, "Pressure / Coarse correction B", cells / 2,
+                                  MTL::ResourceStorageModePrivate);
   initialize_ = makeComputePipeline(device, library, Stage::Initialize, "initializeWeather");
   transport_ = makeComputePipeline(device, library, Stage::Transport, "transport");
   divergence_ = makeComputePipeline(device, library, Stage::Divergence, "divergencePass");
@@ -18,24 +21,27 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
   project_ = makeComputePipeline(device, library, Stage::Projection, "projectRain");
   dye_ = makeComputePipeline(device, library, Stage::Dye, "shiftDye");
   measure_ = makeComputePipeline(device, library, Stage::Diagnostics, "measureWeather");
-  dyeRead_ = NS::TransferPtr(device->newBuffer(256 * 128 * 4, MTL::ResourceStorageModePrivate));
-  dyeWrite_ = NS::TransferPtr(device->newBuffer(256 * 128 * 4, MTL::ResourceStorageModePrivate));
-  totals_ = NS::TransferPtr(
-      device->newBuffer(CellsAcross * CellsAcross * 48, MTL::ResourceStorageModeShared));
+  dyeRead_ =
+      makeLabeledBuffer(device, "Dye / Tracer A", 256 * 128 * 4, MTL::ResourceStorageModePrivate);
+  dyeWrite_ =
+      makeLabeledBuffer(device, "Dye / Tracer B", 256 * 128 * 4, MTL::ResourceStorageModePrivate);
+  totals_ = makeLabeledBuffer(device, "Diagnostics / Column and basin totals",
+                              CellsAcross * CellsAcross * 48, MTL::ResourceStorageModeShared);
   light_ = makeComputePipeline(device, library, Stage::Illumination, "illuminate");
-  auto buffer = [&](unsigned bytes) {
-    return NS::TransferPtr(device->newBuffer(cells * bytes, MTL::ResourceStorageModePrivate));
+  auto buffer = [&](const char* label, unsigned bytes) {
+    return makeLabeledBuffer(device, label, cells * bytes, MTL::ResourceStorageModePrivate);
   };
-  field_ = buffer(32);
-  temporary_ = buffer(32);
-  terrain_ = NS::TransferPtr(device->newBuffer(cells, MTL::ResourceStorageModeShared));
-  pressure_ = buffer(4);
-  scratch_ = buffer(4);
-  divergenceField_ = buffer(4);
-  budget_ = buffer(8);
-  liquid_ = buffer(4);
-  remainder_ = buffer(4);
-  flux_ = buffer(16);
+  field_ = buffer("Weather / Air velocity, temperature and moisture", 32);
+  temporary_ = buffer("Weather / Transported air before projection", 32);
+  terrain_ = makeLabeledBuffer(device, "Weather / Terrain material IDs", cells,
+                               MTL::ResourceStorageModeShared);
+  pressure_ = buffer("Pressure / Fine grid A and rain deposits", 4);
+  scratch_ = buffer("Pressure / Fine grid B and rain deposits", 4);
+  divergenceField_ = buffer("Weather / Divergence and moisture outflow scale", 4);
+  budget_ = buffer("Water / Evaporation and precipitation totals", 8);
+  liquid_ = buffer("Water / Liquid depth per cell", 4);
+  remainder_ = buffer("Water / Liquid rounding remainder", 4);
+  flux_ = buffer("Water / Face flux and pressure wall flags", 16);
   auto desc = NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
   desc->setTextureType(MTL::TextureType3D);
   desc->setWidth(CellsAcross);
