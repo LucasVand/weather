@@ -1,6 +1,6 @@
 // Ignore solid interpolation donors and normalize the remaining weights.
 Parcel sampleAir(device const Parcel* field, device const uchar* ground, float3 pos,
-                 int3 destination) {
+                 int3 destination, bool checkTerrain) {
   int3 base = int3(floor(pos));
   float3 f = fract(pos);
   Parcel sum = {};
@@ -9,7 +9,7 @@ Parcel sampleAir(device const Parcel* field, device const uchar* ground, float3 
     int3 corner = int3(k & 1, (k >> 1) & 1, k >> 2);
     int3 donor = base + corner;
     int i = at(donor);
-    if (ground[i])
+    if (checkTerrain && ground[i])
       continue;
     float3 a = select(1 - f, f, corner > 0);
     float b = a.x * a.y * a.z;
@@ -75,19 +75,25 @@ kernel void transport(device const AirLayer* layers [[buffer(BufferLayers)]],
                       uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);
   int i = at(p);
-  if (ground[i]) {
+  uchar mask = walls[i];
+  if (mask & SolidCell) {
     out[i] = Parcel{};
     return;
   }
   float3 speed = centered(old, p);
   float3 departure = float3(p) - speed * (dt / dx);
-  Parcel a = sampleAir(old, ground, departure, p);
+  // Projection can exceed the usual velocity cap. Long backtraces and
+  // terrain-adjacent cells always use full donor rejection.
+  bool interior = (mask & OpenAir) && all(abs(speed) < dx / dt);
+  // Keep each SIMD group on one interpolation path. Open air still uses
+  // all eight samples, cooling, conservative transport and saturation checks.
+  Parcel a = sampleAir(old, ground, departure, p, !simd_all(interior));
   a.water.yzw = transportWater(old, p);
   AirLayer layer = layers[p.y];
-  int bed = at(p - int3(0, 1, 0));
-  uchar below = ground[bed];
-  int sourceCell = below == Water && liquid[i] == 0 ? bed : i;
-  if (below || liquid[i] > 0) {
+  if ((mask & FloorWall) || liquid[i] > 0) {
+    int bed = at(p - int3(0, 1, 0));
+    uchar below = ground[bed];
+    int sourceCell = below == Water && liquid[i] == 0 ? bed : i;
     // Sunlit meadow between the western lake and the high pass.
     const int2 meadow = int2(51 * CellsAcross / 128, 39 * CellsAcross / 128);
     float2 offset = float2(p.x - meadow.x, w.flat ? 0 : p.z - meadow.y);
@@ -121,11 +127,11 @@ kernel void transport(device const AirLayer* layers [[buffer(BufferLayers)]],
                    0.61 * (a.water.y - referenceVapour);
   a.flow.y += 9.81 * dt * (buoyancy - a.water.z - a.water.w);
   a.flow.xyz = clamp(a.flow.xyz, -35.0, 35.0);
-  if (walls[i] & EastWall)
+  if (mask & EastWall)
     a.flow.x = 0;
-  if (p.y == CellsHigh - 1 || (walls[i] & CeilingWall))
+  if (p.y == CellsHigh - 1 || (mask & CeilingWall))
     a.flow.y = 0;
-  if (w.flat || (walls[i] & PositiveZWall))
+  if (w.flat || (mask & PositiveZWall))
     a.flow.z = 0;
   out[i] = a;
 }

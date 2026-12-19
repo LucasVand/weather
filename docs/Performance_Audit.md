@@ -107,3 +107,19 @@ The original separate outflow pass took 0.642 and 2.413 ms respectively. Transpo
 Changing threadgroup shapes, unrolling interpolation and caching solid-corner flags gave inconsistent gains. Branching on incoming velocity slowed transport. Combining temperature and velocity into a single interpolation vector changed rounding in long runs. All four experiments were dropped.
 
 A temporary GPU readback comparison matched the original velocity, temperature, vapour, cloud and rain fields bit for bit at seven checkpoints through step 160 on a 64 × 64 × 32 grid in each of three scenarios. These covered default conditions and saturated air with winds of +18 and -18 m/s. The permanent solver suite checks the limiter against projected face velocities beside a wall.
+
+## Persistent water, sparse lighting and open-air transport after e85d9a2
+
+Release GPU milliseconds per simulation update with volume preparation, excluding drawing. Each row uses the median of three paired runs with diagnostics off. Each run timed 20 updates without counters, then sampled the stages separately over the next 20. Default runs warmed up for eight steps. The saturated run used 80 warmup steps, initial humidity 1.0, surface heat 0.12 K/s and moisture 0.0001 kg/kg/s.
+
+| Grid and weather | Before | After | Reduction |
+|---|---:|---:|---:|
+| 128 × 128 × 64 default | 8.685 | 7.400 | 14.8% |
+| 256 × 256 × 64 default | 34.394 | 29.027 | 15.6% |
+| 128 × 128 × 64 saturated | 9.013 | 8.215 | 8.9% |
+
+At 256 × 256 × 64 the three liquid stages together fell from 3.485 to 0.228 ms. Projection now also marks fresh deposits. Only the first step after reset scans the complete liquid field. The three lighting stages fell from 6.298 to 1.589 ms and transport from 6.362 to 5.666 ms. Stage counters and whole-update timings use separate runs and should not be added together.
+
+The lighting kernels check 2 × 2 × 2 occupancy before fetching air parcels. Clear cells still receive incoming light, preserving shadows on water, terrain and haze. The transport kernel selects one interpolation path per SIMD group based on a cached terrain neighbourhood and the current speed. The surface path checks for ground or liquid independently. Every air cell still tests for saturation.
+
+Several variants with duplicated interpolation loops or reordered cloud conversion ran faster but changed rounding in strong winds. The selected implementation matched the original air fields, liquid depths, rounding remainders and volume texture byte for byte at 21 checkpoints in the three 64 × 64 × 32 scenarios above.

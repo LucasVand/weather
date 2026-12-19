@@ -14,8 +14,8 @@ using namespace metal;
 #include "simulation/pressure.metal"
 #include "simulation/diagnostics.metal"
 
-#include "rendering/lighting.metal"
 #include "rendering/occupancy.metal"
+#include "rendering/lighting.metal"
 #include "rendering/overlays.metal"
 #include "rendering/slice.metal"
 #include "rendering/water.metal"

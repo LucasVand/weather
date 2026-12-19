@@ -363,6 +363,9 @@ static void checkOutflow(const GridLibrary& library, MTL::CommandQueue* queue) {
 
   auto command = queue->commandBuffer();
   auto encoder = command->computeCommandEncoder();
+  LiquidTiles tiles;
+  require(tiles.initialize(device, library), "Liquid tile setup failed");
+  tiles.bindProjection(encoder);
   encoder->setComputePipelineState(project.get());
   encoder->setBuffer(input.get(), 0, BufferInput);
   encoder->setBuffer(output.get(), 0, BufferOutput);

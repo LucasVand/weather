@@ -100,6 +100,7 @@ private:
     encoder->dispatchThreads(MTL::Size(grid.height, 1, 1), MTL::Size(32, 1, 1));
     dispatch(simulation.initialize_);
     dispatch(simulation.buildWalls_);
+    simulation.liquidTiles_.reset();
   }
   void transport() {
     begin(Stage::Transport);
@@ -178,6 +179,7 @@ private:
     encoder->setBuffer(simulation.field_.get(), 0, BufferOutput);
     // The pressure scratch buffer is free until the next pressure solve.
     encoder->setBuffer(simulation.scratch_.get(), 0, BufferDeposits);
+    simulation.liquidTiles_.bindProjection(encoder);
     dispatch(simulation.project_);
     begin(Stage::LiquidTiles);
     simulation.liquidTiles_.build(encoder);
@@ -196,6 +198,7 @@ private:
     // The equinox sun is above the horizon from 06:00 to 18:00.
     if (w.hour > 6 && w.hour < 18) {
       begin(Stage::SunTransmission);
+      encoder->setBuffer(simulation.hierarchy_.nodes(), 0, BufferOccupancy);
       encoder->setBytes(&w, sizeof(w), BufferParameters);
       encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
       encoder->setTexture(simulation.transmissionGrid_.get(), 1);
@@ -208,6 +211,7 @@ private:
       encoder->dispatchThreads(MTL::Size(grid.width, grid.width, 1), MTL::Size(8, 8, 1));
     }
     begin(Stage::Illumination);
+    encoder->setBuffer(simulation.hierarchy_.nodes(), 0, BufferOccupancy);
     encoder->setBytes(&w, sizeof(w), BufferParameters);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
     encoder->setTexture(simulation.shadowMap_.get(), 2);

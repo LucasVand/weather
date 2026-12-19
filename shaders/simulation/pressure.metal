@@ -16,6 +16,17 @@ kernel void buildWalls(device const uchar* ground [[buffer(BufferTerrain)]],
     if (ground[at(p + d)])
       mask |= 2 << (2 * axis);
   }
+  // Interpolation can also touch the diagonal cells around the destination.
+  // Prove that every one-cell backtrace stays above the terrain.
+  if (!mask) {
+    bool clear = true;
+    for (int z = -1; z <= 1; ++z)
+      for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+          clear &= ground[at(p + int3(x, y, z))] == 0;
+    if (clear)
+      mask |= OpenAir;
+  }
   walls[at(p)] = mask;
 }
 
@@ -102,9 +113,14 @@ kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
                         device float2* budget [[buffer(BufferWaterBudget)]],
                         device const float* liquid [[buffer(BufferLiquid)]],
                         device float* deposits [[buffer(BufferDeposits)]],
+                        device atomic_uint* wet [[buffer(BufferWet)]],
+                        device uint* args [[buffer(BufferDispatch)]],
                         uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);
   int i = at(p);
+  // Reset the indirect group count before compaction, even on an all-dry step.
+  if (i == 0)
+    resetLiquidDispatch(args);
   deposits[i] = 0;
   uchar mask = walls[i];
   if (mask & SolidCell)
@@ -157,6 +173,8 @@ kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
   if (mask & FloorWall) {
     float deposited = settling * a.water.w * dx;
     deposits[i] = deposited;
+    if (deposited != 0)
+      atomic_store_explicit(wet + liquidTileIndex(p / liquidTile), 1u, memory_order_relaxed);
     budget[i].y += deposited;
   }
   a.water.w += settling * (incoming - a.water.w);

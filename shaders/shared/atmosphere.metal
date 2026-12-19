@@ -22,7 +22,7 @@ float ambient(float y) { return 288.15 - 0.0065 * y; }
 // Two bits per axis, negative face first. The seventh bit marks a solid cell.
 enum WallMask {
   EastWall = 1 << 1, FloorWall = 1 << 2, CeilingWall = 1 << 3,
-  PositiveZWall = 1 << 5, SolidCell = 1 << 6
+  PositiveZWall = 1 << 5, SolidCell = 1 << 6, OpenAir = 1 << 7
 };
 
 struct AirLayer {

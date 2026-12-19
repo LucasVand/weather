@@ -79,7 +79,7 @@ inline NS::String* stageLabel(Stage stage) {
   case Stage::Projection:
     return metalLabel("Atmosphere / Project velocity, limit moisture outflow and settle rain");
   case Stage::LiquidTiles:
-    return metalLabel("Liquid / Identify and compact active tiles");
+    return metalLabel("Liquid / Compact persistent wet tiles and neighbours");
   case Stage::Faces:
     return metalLabel("Liquid / Compute face transfers");
   case Stage::Liquid:
@@ -91,7 +91,7 @@ inline NS::String* stageLabel(Stage stage) {
   case Stage::Acoustic:
     return metalLabel("Acoustics / Advance pressure wave");
   case Stage::SunTransmission:
-    return metalLabel("Lighting / Prepare per-cell sun transmission");
+    return metalLabel("Lighting / Resolve terrain and cloud transmission");
   case Stage::SunMap:
     return metalLabel("Lighting / Trace parallel beams through volumetric shadow map");
   case Stage::Illumination:

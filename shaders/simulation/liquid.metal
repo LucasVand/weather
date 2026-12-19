@@ -24,14 +24,20 @@ int liquidTileIndex(int3 p) {
                                           size.y * (p.z & (size.z - 1)));
 }
 
-kernel void classifyLiquid(device const float* liquid [[buffer(BufferLiquid)]],
-                           device const float* remainder [[buffer(BufferRemainder)]],
-                           device const float* deposits [[buffer(BufferDeposits)]],
-                           device uchar* wet [[buffer(BufferWet)]],
-                           device uint* args [[buffer(BufferDispatch)]],
-                           uint3 group [[threadgroup_position_in_grid]],
-                           uint3 pos [[thread_position_in_threadgroup]],
-                           uint lane [[thread_index_in_threadgroup]]) {
+inline void resetLiquidDispatch(device uint* args) {
+  args[0] = 0;
+  args[1] = args[2] = 1;
+}
+
+// Seed once after reset. The first projection has also initialized deposits.
+kernel void seedLiquid(device const float* liquid [[buffer(BufferLiquid)]],
+                       device const float* remainder [[buffer(BufferRemainder)]],
+                       device const float* deposits [[buffer(BufferDeposits)]],
+                       device atomic_uint* wet [[buffer(BufferWet)]],
+                       device uint* args [[buffer(BufferDispatch)]],
+                       uint3 group [[threadgroup_position_in_grid]],
+                       uint3 pos [[thread_position_in_threadgroup]],
+                       uint lane [[thread_index_in_threadgroup]]) {
   threadgroup atomic_uint occupied;
   if (!lane)
     atomic_store_explicit(&occupied, 0u, memory_order_relaxed);
@@ -47,17 +53,16 @@ kernel void classifyLiquid(device const float* liquid [[buffer(BufferLiquid)]],
   threadgroup_barrier(mem_flags::mem_threadgroup);
   if (!lane) {
     int index = liquidTileIndex(int3(group));
-    wet[index] = atomic_load_explicit(&occupied, memory_order_relaxed);
-    if (!index) {
-      args[0] = 0;
-      args[1] = args[2] = 1;
-    }
+    if (!index)
+      resetLiquidDispatch(args);
+    atomic_store_explicit(wet + index, atomic_load_explicit(&occupied, memory_order_relaxed),
+                          memory_order_relaxed);
   }
 }
 
 // A transfer crosses at most one face per step. Include dry receiving tiles.
 // Track negative faces so we never read stale flux from an unqueued tile.
-kernel void compactLiquid(device const uchar* wet [[buffer(BufferWet)]],
+kernel void compactLiquid(device const uint* wet [[buffer(BufferWet)]],
                           device uint4* tiles [[buffer(BufferTiles)]],
                           device atomic_uint* count [[buffer(BufferDispatch)]],
                           uint3 tid [[thread_position_in_grid]]) {
@@ -80,12 +85,17 @@ kernel void liquidFaces(device const uchar* ground [[buffer(BufferTerrain)]],
                         device const float* liquid [[buffer(BufferLiquid)]],
                         device const float* remainder [[buffer(BufferRemainder)]],
                         device float3* flux [[buffer(BufferFlux)]],
+                        device atomic_uint* wet [[buffer(BufferWet)]],
                         device const uint4* tiles [[buffer(BufferTiles)]],
                         uint3 group [[threadgroup_position_in_grid]],
                         uint3 pos [[thread_position_in_threadgroup]]) {
   uint4 tile = tiles[group.x];
   int3 p = int3(tile.xyz + pos);
   int i = at(p);
+  // Compaction has finished reading the previous flags. Every wet tile was
+  // queued, so clearing just these entries leaves a clean map for moveLiquid.
+  if (all(pos == 0))
+    atomic_store_explicit(wet + liquidTileIndex(p / liquidTile), 0u, memory_order_relaxed);
   float3 transfer = 0;
   if (!ground[i] || ground[i] == Water) {
     for (int axis = 0; axis < 3; ++axis) {
@@ -118,6 +128,7 @@ kernel void moveLiquid(device const uchar* ground [[buffer(BufferTerrain)]],
                        device const float3* flux [[buffer(BufferFlux)]],
                        device const float* deposits [[buffer(BufferDeposits)]],
                        device float* remainder [[buffer(BufferRemainder)]],
+                       device atomic_uint* wet [[buffer(BufferWet)]],
                        device const uint4* tiles [[buffer(BufferTiles)]],
                        uint3 group [[threadgroup_position_in_grid]],
                        uint3 pos [[thread_position_in_threadgroup]]) {
@@ -139,4 +150,7 @@ kernel void moveLiquid(device const uchar* ground [[buffer(BufferTerrain)]],
   float applied = liquid[i] > 16384 ? round(change * 128) / 128 : change;
   remainder[i] = change - applied;
   liquid[i] += applied;
+  // Keep sub-ULP residuals alive, even if the visible depth reached zero.
+  if (simd_any(liquid[i] != 0 || remainder[i] != 0) && simd_is_first())
+    atomic_store_explicit(wet + liquidTileIndex(p / liquidTile), 1u, memory_order_relaxed);
 }

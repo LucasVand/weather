@@ -31,17 +31,27 @@ inline float opticalDepth(float4 water, float pressure, float coefficient) {
   return coefficient * dx * density * (water.z + 0.025 * water.w);
 }
 
+// Leaf flags cover 2x2x2 cells. Clear blocks transmit all incident light,
+// but still receive shadows for terrain, water and haze.
+inline bool hasCondensate(device const uchar* nodes, int3 p) {
+  return (blockFlags(nodes, p, 1) & (CloudBlock | RainBlock)) != 0;
+}
+
 // Precompute transmittance across each slab. Filtering transmittance gives
 // partial coverage at hard silhouettes without smearing the accumulated map.
-kernel void sunTransmission(device const AirLayer* layers [[buffer(BufferLayers)]],
+kernel void sunTransmission(device const uchar* nodes [[buffer(BufferOccupancy)]],
+                            device const AirLayer* layers [[buffer(BufferLayers)]],
                             device const Parcel* field [[buffer(BufferInput)]],
                             device const uchar* ground [[buffer(BufferTerrain)]],
                             constant WeatherParameters& w [[buffer(BufferParameters)]],
                             texture3d<half, access::write> local [[texture(1)]],
                             uint3 tid [[thread_position_in_grid]]) {
   int i = at(int3(tid));
-  float tau = opticalDepth(field[i].water, layers[tid.y].pressure, w.extinction);
-  float t = ground[i] ? 0 : exp(-tau * sunSweep(sunshine(w.hour)).path);
+  float t = ground[i] ? 0 : 1;
+  if (t > 0 && hasCondensate(nodes, int3(tid))) {
+    float tau = opticalDepth(field[i].water, layers[tid.y].pressure, w.extinction);
+    t = exp(-tau * sunSweep(sunshine(w.hour)).path);
+  }
   local.write(half4(t), tid);
 }
 
@@ -81,7 +91,8 @@ kernel void traceSunMap(constant WeatherParameters& w [[buffer(BufferParameters)
 
 // Undo the fractional shear once per receiver. Clouds, water, terrain and
 // atmospheric scattering share this world-space result for the entire frame.
-kernel void illuminate(device const AirLayer* layers [[buffer(BufferLayers)]],
+kernel void illuminate(device const uchar* nodes [[buffer(BufferOccupancy)]],
+                       device const AirLayer* layers [[buffer(BufferLayers)]],
                        device const Parcel* field [[buffer(BufferInput)]],
                        device const uchar* ground [[buffer(BufferTerrain)]],
                        constant WeatherParameters& w [[buffer(BufferParameters)]],
@@ -104,6 +115,10 @@ kernel void illuminate(device const AirLayer* layers [[buffer(BufferLayers)]],
     float3 delta = sweep.displacement(residual);
     constexpr sampler linearFilter(coord::normalized, address::clamp_to_edge, filter::linear);
     light = shadow.sample(linearFilter, (float3(p) + 0.5f - delta) / float3(dims), level(0)).x;
+  }
+  if (!hasCondensate(nodes, p)) {
+    volume.write(float4(0, light, 0, 0), tid);
+    return;
   }
   float4 air = field[i].water;
   float tau = opticalDepth(air, layers[tid.y].pressure, w.extinction);
