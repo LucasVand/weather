@@ -19,7 +19,7 @@ constant int CellsHigh [[function_constant(1)]];
 // Bitmask wrapping, paired pressure tiles and the hierarchy require aligned powers of two.
 struct GridSize {
   int width = DefaultWidth;
-  int height = DefaultHeight;
+  int height = width == 256 ? 128 : DefaultHeight;
   constexpr bool operator==(const GridSize&) const = default;
   constexpr int cells() const { return width * height * width; }
   constexpr bool supported() const {

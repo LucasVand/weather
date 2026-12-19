@@ -599,7 +599,7 @@ static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue) {
     auto error = TerrainFile::load(environment.path(), map);
     if (!error.empty())
       throw std::runtime_error(std::string(environment.label) + ": " + error);
-    require(map.grid == GridSize{std::stoi(environment.label), 64}, "Environment was resized");
+    require(map.grid == GridSize{std::stoi(environment.label)}, "Environment was resized");
     if (!air.terrain() || air.grid() != map.grid) {
       air = Atmosphere{};
       require(air.initialize(queue->device(), GridLibrary(library, map.grid)), "Resize failed");

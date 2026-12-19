@@ -41,11 +41,11 @@ Files store one material ID per cell, including full water cells. Loaded water c
 
 Choose **Terrain → Environments** to open any of the [nine gzip maps](terrain/). The number before each name is its original width.
 
-| Width | Native span | Maps |
+| Width | Native span × height | Maps |
 | --- | --- | --- |
-| 64 | 6.4 km | Coral Atoll, Mirror Crater, Mesa Springs |
-| 128 | 12.8 km | Glacier Pass, Braided Delta, Volcanic Isles |
-| 256 | 25.6 km | Fjord Coast, Great Rift, Inland Sea |
+| 64 | 6.4 × 6.4 km | Coral Atoll, Mirror Crater, Mesa Springs |
+| 128 | 12.8 × 6.4 km | Glacier Pass, Braided Delta, Volcanic Isles |
+| 256 | 25.6 × 12.8 km | Fjord Coast, Great Rift, Inland Sea |
 
 ### Runtime grid sizes
 
