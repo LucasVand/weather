@@ -25,6 +25,11 @@ void Application::terrainMenu() {
 
   auto& weather = settings_.weather;
   if (action == Action::Generated) {
+    action = Action::None;
+    if (!configureGrid(toolbar_.generatedGrid)) {
+      SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Terrain", "Could not create grid.", window_);
+      return;
+    }
     weather.loadedTerrain = false;
   } else {
     if (toolbar_.environmentPath.empty() && !terrainPath_.valid()) {
@@ -51,11 +56,12 @@ void Application::terrainMenu() {
       auto grid = atmosphere_.terrain();
       if (save) {
         // Resets wait for terrain generation. Physics only reads these material IDs.
-        error = TerrainFile::save(path, {static_cast<const uint8_t*>(grid->contents()), grid->length()});
+        error = TerrainFile::save(path, settings_.grid,
+                                  {static_cast<const uint8_t*>(grid->contents()), grid->length()});
       } else {
-        std::vector<uint8_t> ids;
-        error = TerrainFile::load(path, ids);
-        if (error.empty() && !atmosphere_.installTerrain(ids))
+        TerrainFile::Map map;
+        error = TerrainFile::load(path, map);
+        if (error.empty() && !configureGrid(map.grid, map.ids))
           error = "Could not allocate the terrain grid.";
       }
     } catch (const std::exception& e) {
@@ -68,7 +74,6 @@ void Application::terrainMenu() {
     weather.loadedTerrain = true;
     weather.flat = false;
   }
-  action = Action::None;
   settings_.selectMode(SimulationMode::Weather);
   settings_.reset = true;
   settings_.stepOnce = false;

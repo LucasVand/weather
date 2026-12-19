@@ -4,6 +4,7 @@
 // lighting and occupancy data for rendering. Resources live on Atmosphere.
 class Atmosphere::Update {
   Atmosphere& simulation;
+  const GridSize grid;
   MTL::CommandBuffer* command;
   SimulationSettings& settings;
   WeatherParameters& w;
@@ -13,7 +14,7 @@ class Atmosphere::Update {
 public:
   Update(Atmosphere& owner, MTL::CommandBuffer* buffer, SimulationSettings& options,
          StageProfiler* profiler)
-      : simulation(owner), command(buffer), settings(options), w(options.weather),
+      : simulation(owner), grid(owner.grid_), command(buffer), settings(options), w(options.weather),
         profile(profiler) {}
 
   void encode(int steps) {
@@ -66,14 +67,14 @@ private:
   void dispatch(const Pipeline& pipeline) {
     encoder->setComputePipelineState(pipeline.get());
     encoder->setBuffer(simulation.pressure_.get(), 0, BufferPressure);
-    encoder->dispatchThreads(MTL::Size(CellsAcross, CellsHigh, CellsAcross), MTL::Size(8, 4, 4));
+    encoder->dispatchThreads(MTL::Size(grid.width, grid.height, grid.width), MTL::Size(8, 4, 4));
   }
   void measure(bool baseline) {
     begin(Stage::Diagnostics);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
     encoder->setBuffer(simulation.totals_.get(), 0, BufferColumnTotals);
     encoder->setComputePipelineState(simulation.measure_.get());
-    encoder->dispatchThreads(MTL::Size(CellsAcross, CellsAcross, 1), MTL::Size(8, 8, 1));
+    encoder->dispatchThreads(MTL::Size(grid.width, grid.width, 1), MTL::Size(8, 8, 1));
     simulation.measurement_ = NS::RetainPtr(command);
     simulation.baseline_ = baseline;
   }
@@ -119,7 +120,6 @@ private:
       return;
     begin(Stage::Jacobi, iterations);
     constexpr int edge = PressureTile;
-    static_assert(CellsAcross % edge == 0 && CellsHigh % edge == 0);
     const bool paired =
         simulation.jacobiPair_ &&
         simulation.jacobiPair_->maxTotalThreadsPerThreadgroup() >= edge * edge * edge;
@@ -128,7 +128,7 @@ private:
       if (paired && iterations >= 2) {
         encoder->setComputePipelineState(simulation.jacobiPair_.get());
         encoder->setBuffer(simulation.pressure_.get(), 0, BufferPressure);
-        encoder->dispatchThreads(MTL::Size(CellsAcross, CellsHigh, CellsAcross),
+        encoder->dispatchThreads(MTL::Size(grid.width, grid.height, grid.width),
                                  MTL::Size(edge, edge, edge));
         iterations -= 2;
       } else {
@@ -143,7 +143,7 @@ private:
     auto coarsePass = [&](const Pipeline& pipeline) {
       encoder->setComputePipelineState(pipeline.get());
       encoder->setBuffer(simulation.correction_.get(), 0, BufferCorrection);
-      encoder->dispatchThreads(MTL::Size(CellsAcross / 2, CellsHigh / 2, CellsAcross / 2),
+      encoder->dispatchThreads(MTL::Size(grid.width / 2, grid.height / 2, grid.width / 2),
                                MTL::Size(8, 4, 4));
     };
     encoder->setBuffer(simulation.pressure_.get(), 0, BufferPressure);
@@ -192,7 +192,7 @@ private:
       encoder->setComputePipelineState(simulation.sunMap_.get());
       encoder->setTexture(simulation.transmissionGrid_.get(), 1);
       encoder->setTexture(simulation.shadowMap_.get(), 2);
-      encoder->dispatchThreads(MTL::Size(CellsAcross, CellsAcross, 1), MTL::Size(8, 8, 1));
+      encoder->dispatchThreads(MTL::Size(grid.width, grid.width, 1), MTL::Size(8, 8, 1));
     }
     begin(Stage::Illumination);
     encoder->setBytes(&w, sizeof(w), BufferParameters);

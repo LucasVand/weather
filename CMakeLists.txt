@@ -5,10 +5,6 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     message(FATAL_ERROR "Weather requires macOS and Metal")
 endif()
 
-set(WEATHER_WIDTH 128 CACHE STRING "Horizontal cells per axis (64, 128 or 256)")
-if(NOT WEATHER_WIDTH MATCHES "^(64|128|256)$")
-    message(FATAL_ERROR "WEATHER_WIDTH must be 64, 128 or 256")
-endif()
 find_package(ZLIB REQUIRED)
 include(cmake/Dependencies.cmake)
 include(cmake/Shaders.cmake)
@@ -22,7 +18,7 @@ add_library(weather_core STATIC
 target_compile_features(weather_core PUBLIC cxx_std_20)
 target_include_directories(weather_core PUBLIC src)
 target_include_directories(weather_core SYSTEM PUBLIC "${metal_cpp_SOURCE_DIR}")
-target_compile_definitions(weather_core PUBLIC WEATHER_WIDTH=${WEATHER_WIDTH}
+target_compile_definitions(weather_core PUBLIC
     WEATHER_TERRAIN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/terrain" WEATHER_SHADER_LIBRARY="${shader_library}")
 target_link_libraries(weather_core PUBLIC ZLIB::ZLIB "-framework Metal" "-framework QuartzCore" "-framework Foundation")
 add_dependencies(weather_core weather_shaders)

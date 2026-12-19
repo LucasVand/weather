@@ -1,6 +1,6 @@
 #pragma once
+#include "gpu/grid_library.hpp"
 #include "gpu/performance.hpp"
-#include "simulation/weather_parameters.h"
 #include <Metal/Metal.hpp>
 #include <simd/simd.h>
 #include <vector>
@@ -19,10 +19,11 @@ class TerrainMesh {
   NS::SharedPtr<MTL::ComputePipelineState> shade_;
   NS::SharedPtr<MTL::DepthStencilState> depthState_;
   NS::SharedPtr<MTL::Texture> surface_, depth_;
+  GridSize grid_{};
   size_t count_ = 0, lights_ = 0;
 
 public:
-  bool initialize(MTL::Device* device, MTL::Library* library);
+  bool initialize(MTL::Device* device, const GridLibrary& library);
 
   // Called only after the initialization command has completed.
   bool rebuild(MTL::Buffer* terrain);

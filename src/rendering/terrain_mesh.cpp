@@ -1,6 +1,7 @@
 #include "rendering/terrain_mesh.hpp"
 
-bool TerrainMesh::initialize(MTL::Device* device, MTL::Library* library) {
+bool TerrainMesh::initialize(MTL::Device* device, const GridLibrary& library) {
+  grid_ = library.grid;
   shade_ = makeComputePipeline(device, library, Stage::Lighting, "lightFaces");
   auto desc = NS::TransferPtr(MTL::DepthStencilDescriptor::alloc()->init());
   desc->setLabel(metalLabel("Terrain / Nearest visible face"));
@@ -12,8 +13,8 @@ bool TerrainMesh::initialize(MTL::Device* device, MTL::Library* library) {
 
 bool TerrainMesh::rebuild(MTL::Buffer* terrain) {
   auto* cells = static_cast<const uint8_t*>(terrain->contents());
-  constexpr int size[] = {CellsAcross, CellsHigh, CellsAcross};
-  constexpr int stride[] = {1, CellsAcross, CellsAcross * CellsHigh};
+  const int size[] = {grid_.width, grid_.height, grid_.width};
+  const int stride[] = {1, grid_.width, grid_.width * grid_.height};
   auto solid = [](uint8_t id) { return id != 0 && id != WaterMaterial; };
   std::vector<Quad> quads;
   std::vector<Face> faces;

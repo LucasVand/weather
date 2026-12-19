@@ -18,9 +18,9 @@ private:
   CA::MetalLayer* layer_ = nullptr;
   NS::SharedPtr<MTL::Device> device_;
   NS::SharedPtr<MTL::CommandQueue> queue_;
-  static constexpr float halfWidth = float(CellsAcross) / 16.f;
-  const WorldBounds world_{{-halfWidth, 0, -halfWidth}, {halfWidth, float(CellsHigh) / 8.f, halfWidth}};
-  OrbitCamera camera_{world_.center(), world_.radius()};
+  NS::SharedPtr<MTL::Library> library_;
+  WorldBounds world_{};
+  OrbitCamera camera_{simd_float3{}, 1};
   Renderer renderer_;
   Atmosphere atmosphere_;
   AirSimulation acoustic_;
@@ -29,6 +29,7 @@ private:
   SettingsWindow controls_;
   Performance perf_;
   std::future<std::string> terrainPath_;
+  bool configureGrid(GridSize grid, std::span<const uint8_t> terrain = {});
   void terrainMenu();
 
   float lastHour_ = -1, lastExtinction_ = -1, lastWaterScale_ = -1;

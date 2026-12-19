@@ -6,8 +6,8 @@ vertex float4 boundsVertex(uint id [[vertex_id]], constant float3* corners [[buf
 
   // Each axis has four parallel edges. Mark whole km from the minimum corner.
   uint tick = (id - 24) / 2;
-  constexpr uint horizontal = CellsAcross / CellsPerKm;
-  constexpr uint vertical = CellsHigh / CellsPerKm;
+  const uint horizontal = CellsAcross / CellsPerKm;
+  const uint vertical = CellsHigh / CellsPerKm;
   uint axis = tick < 4 * horizontal ? 0 : (tick < 4 * (horizontal + vertical) ? 1 : 2);
   uint count = axis == 1 ? vertical : horizontal;
   uint offset = axis == 0 ? 0 : (axis == 1 ? 4 * horizontal : 4 * (horizontal + vertical));

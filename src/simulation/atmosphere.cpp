@@ -1,6 +1,8 @@
 #include "simulation/atmosphere.hpp"
 
-bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
+bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
+  grid_ = library.grid;
+  const auto cells = grid_.cells();
   moistureOutflow_ = makeComputePipeline(device, library, Stage::Outflow, "moistureOutflow");
   liquidFaces_ = makeComputePipeline(device, library, Stage::Faces, "liquidFaces");
   moveLiquid_ = makeComputePipeline(device, library, Stage::Liquid, "moveLiquid");
@@ -21,7 +23,7 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
   project_ = makeComputePipeline(device, library, Stage::Projection, "projectRain");
   measure_ = makeComputePipeline(device, library, Stage::Diagnostics, "measureWeather");
   totals_ = makeLabeledBuffer(device, "Diagnostics / Column and basin totals",
-                              CellsAcross * CellsAcross * 48, MTL::ResourceStorageModeShared);
+                              grid_.width * grid_.width * 48, MTL::ResourceStorageModeShared);
   transmission_ = makeComputePipeline(device, library, Stage::SunTransmission, "sunTransmission");
   sunMap_ = makeComputePipeline(device, library, Stage::SunMap, "traceSunMap");
   light_ = makeComputePipeline(device, library, Stage::Illumination, "illuminate");
@@ -41,9 +43,9 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
   flux_ = buffer("Water / Face flux and pressure wall flags", 16);
   auto desc = NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
   desc->setTextureType(MTL::TextureType3D);
-  desc->setWidth(CellsAcross);
-  desc->setHeight(CellsHigh);
-  desc->setDepth(CellsAcross);
+  desc->setWidth(grid_.width);
+  desc->setHeight(grid_.height);
+  desc->setDepth(grid_.width);
   desc->setPixelFormat(MTL::PixelFormatRGBA16Float);
   desc->setStorageMode(MTL::StorageModePrivate);
   desc->setUsage(MTL::TextureUsageShaderRead | MTL::TextureUsageShaderWrite);
@@ -66,7 +68,7 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
 }
 
 bool Atmosphere::installTerrain(std::span<const uint8_t> ids) {
-  if (ids.size() != cells)
+  if (ids.size() != size_t(grid_.cells()))
     return false;
   // In-flight draws may still reference the old grid.
   auto grid = makeLabeledBuffer(terrain_->device(), "Weather / Imported terrain material IDs",
@@ -86,19 +88,19 @@ void Atmosphere::collect(SimulationSettings& settings) {
     return;
   auto data = static_cast<const float*>(totals_->contents());
   double sums[8] = {};
-  for (int i = 0; i < CellsAcross * CellsAcross; ++i)
+  for (int i = 0; i < grid_.width * grid_.width; ++i)
     for (int j = 0; j < 8; ++j)
       sums[j] += data[i * 8 + j];
   double basinWater = 0, basinCells = 0;
-  const auto basin = data + CellsAcross * CellsAcross * 8;
-  for (int i = 0; i < CellsAcross * CellsAcross; ++i) {
+  const auto basin = data + grid_.width * grid_.width * 8;
+  for (int i = 0; i < grid_.width * grid_.width; ++i) {
     sums[7] += basin[4 * i + 2];
     basinWater += basin[4 * i] + basin[4 * i + 1] * basin[4 * i + 2];
     basinCells += basin[4 * i + 1];
   }
   if (baseline_)
     initialWater_ = sums[0] + sums[7];
-  const double area = CellsAcross * CellsAcross;
+  const double area = grid_.width * grid_.width;
   settings.metrics = {sums[0] / area,
                       sums[3] / area,
                       sums[1] / area,

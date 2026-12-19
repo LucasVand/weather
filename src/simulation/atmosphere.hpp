@@ -25,16 +25,17 @@ class Atmosphere {
   double initialWater_ = 0;
   bool baseline_ = false;
   NS::SharedPtr<MTL::Texture> volume_, transmissionGrid_, shadowMap_;
-  static constexpr unsigned cells = CellsAcross * CellsHigh * CellsAcross;
+  GridSize grid_{};
 
 public:
-  bool initialize(MTL::Device* device, MTL::Library* library);
+  bool initialize(MTL::Device* device, const GridLibrary& library);
 
   void collect(SimulationSettings& settings);
 
   void update(MTL::CommandBuffer* command, SimulationSettings& settings, int steps,
               StageProfiler* profile = nullptr);
 
+  GridSize grid() const { return grid_; }
   bool installTerrain(std::span<const uint8_t> ids);
   MTL::Buffer* terrain() const { return terrain_.get(); }
   MTL::Texture* volume() const { return volume_.get(); }

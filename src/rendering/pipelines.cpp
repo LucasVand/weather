@@ -1,10 +1,10 @@
 #include "rendering/renderer.hpp"
 
-bool Renderer::initialize(MTL::Device* device, MTL::Library* library, MTL::PixelFormat format) {
+bool Renderer::initialize(MTL::Device* device, const GridLibrary& library, MTL::PixelFormat format) {
   auto makePipeline = [&](Stage stage, const char* vertexName, const char* fragmentName,
                           bool blend = false, bool terrain = false) {
-    auto vertex = NS::TransferPtr(library->newFunction(metalLabel(vertexName)));
-    auto fragment = NS::TransferPtr(library->newFunction(metalLabel(fragmentName)));
+    auto vertex = library.function(vertexName);
+    auto fragment = library.function(fragmentName);
     if (!vertex || !fragment)
       return false;
     auto descriptor = NS::TransferPtr(MTL::RenderPipelineDescriptor::alloc()->init());

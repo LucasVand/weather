@@ -23,9 +23,9 @@ Each build directory contains a clangd `compile_commands.json` and the precompil
 
 ## Terrain files
 
-Use **Terrain → Save terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Load terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Restore generated terrain** returns to the procedural world.
+Use **Terrain → Save terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Load terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Terrain → Generate terrain** creates a procedural world at the selected size. Both actions restart the simulation paused.
 
-Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. Files must have 64 vertical layers, a square horizontal grid of 64, 128 or 256 cells per side, and both air and solid ground.
+Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. Files must contain both air and solid ground. Loading uses the exact stored dimensions and material IDs. Unsupported sizes are rejected before replacing the current map.
 
 ### Included environments
 
@@ -37,15 +37,21 @@ Choose **Terrain → Environments** to open any of the [nine gzip maps](terrain/
 | 128 | 12.8 km | Glacier Pass, Braided Delta, Volcanic Isles |
 | 256 | 25.6 km | Fjord Coast, Great Rift, Inland Sea |
 
-The executable fixes the simulation grid at build time. Loading a different width fits the terrain to that grid by copying the nearest horizontal columns. Elevations stay unchanged. Small details may disappear when shrinking a map. Saving writes the active grid, so use a new filename to preserve the original.
+### Runtime grid sizes
 
-To run a larger domain with 100 m cells, build a separate executable. Substitute 64 for 256 to run the smaller domain.
+One executable supports all eight grid sizes. The Terrain menu lists horizontal dimensions first and vertical layers last. Each cell remains 100 m on a side.
 
-```sh
-cmake -S . -B build/weather-256 -DCMAKE_BUILD_TYPE=Release -DWEATHER_WIDTH=256
-cmake --build build/weather-256 -j 4
-./build/weather-256/weather
-```
+| Horizontal grid | Vertical layers |
+| --- | --- |
+| 64 × 64 | 32, 64 |
+| 128 × 128 | 32, 64, 128 |
+| 256 × 256 | 32, 64, 128 |
+
+Changing size rebuilds grid-dependent GPU resources, recenters the camera and selects the middle Z slice. The first switch to a size can pause briefly while Metal specializes the pipelines. Switching between maps of the same size reuses those pipelines. Large grids increase memory and simulation costs. The largest grid has eight times as many cells as the default.
+
+[GridLibrary](src/gpu/grid_library.hpp) sets width and height as Metal function constants from the same GridSize used for host allocations and dispatches. The power-of-two grid sizes preserve horizontal bitmask wrapping and full pressure tiles. The hierarchy halves all axes until it reaches one layer, so the height cannot exceed the width.
+
+Run `ctest --preset release` for the standard suite, including native terrain loading and multiple vertical sizes. For longer solver checks at other horizontal sizes, run `./build/release/weather_check 64` or `./build/release/weather_check 256`.
 
 ## Where to make changes
 
@@ -78,5 +84,3 @@ See the [project audit](docs/Project_Audit.md) for allocation costs, rendering c
 - **Physics:** add a kernel under `shaders/simulation` and include it in [weather.metal](shaders/weather.metal). Register its pipeline in `Atmosphere::initialize` and dispatch it in the appropriate step helper. Bind any new resources for both combined and sampled encoders.
 - **Graphics:** register a pipeline in [pipelines.cpp](src/rendering/pipelines.cpp) and select its stage in the renderer. Add the corresponding label in `src/gpu/metal_labels.hpp` and timing row in `src/ui/performance_panel.cpp`.
 - **Tests:** add solver and mode checks to [weather_check.cpp](tests/weather_check.cpp). Check both pressure solvers when changing the pressure or transport path.
-
-The fine and coarse grids use horizontal bitmask wrapping. Grid width must be a power of two. The generated terrain and camera bounds scale with the selected width.

@@ -24,11 +24,11 @@ static double finish(MTL::CommandBuffer* command) {
 
 // Sparse markers exercise all six levels, including opposite domain edges,
 // a trilinear filter corner and a water-material cell that no longer holds liquid.
-static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
+static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue) {
   auto device = queue->device();
   VolumeHierarchy hierarchy;
   require(hierarchy.initialize(device, library), "Missing occupancy kernels");
-  constexpr int cells = CellsAcross * CellsHigh * CellsAcross;
+  const int cells = library.grid.cells();
   auto buffer = [&](const char* label, size_t bytes) {
     auto data = makeLabeledBuffer(device, label, bytes, MTL::ResourceStorageModeShared);
     std::memset(data->contents(), 0, bytes);
@@ -40,7 +40,7 @@ static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
   auto nodes = buffer("Hierarchy test / Occupancy readback", hierarchy.nodes()->length());
   struct Marker { int x, y, z, flag; float mm = 0; };
   const Marker markers[] = {{0, 0, 0, SolidBlock},
-                            {CellsAcross - 1, CellsHigh - 1, CellsAcross - 1, LiquidBlock, 1e-6f},
+                            {library.grid.width - 1, library.grid.height - 1, library.grid.width - 1, LiquidBlock, 1e-6f},
                             {24, 2, 12, LiquidBlock | VisibleLiquidBlock, 1.0f},
                             {32, 3, 12, SolidBlock},
                             {32, 4, 12, LiquidBlock | VisibleLiquidBlock, 0.001f},
@@ -48,7 +48,7 @@ static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
                             {4, 4, 4, CloudBlock}, {12, 7, 1, RainBlock},
                             {8, 0, 4, WaterMaterialBlock}};
   for (auto m : markers) {
-    int i = m.x + CellsAcross * (m.y + CellsHigh * m.z);
+    int i = m.x + library.grid.width * (m.y + library.grid.height * m.z);
     if (m.flag & LiquidBlock)
       static_cast<float*>(liquid->contents())[i] = m.mm;
     else if (m.flag == CloudBlock || m.flag == RainBlock)
@@ -68,10 +68,10 @@ static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
 
   auto bytes = static_cast<const unsigned char*>(nodes->contents());
   size_t offset = 0;
-  for (int side = 2; side <= CellsHigh; side *= 2) {
-    for (int z = 0; z < CellsAcross; z += side)
-      for (int y = 0; y < CellsHigh; y += side)
-        for (int x = 0; x < CellsAcross; x += side) {
+  for (int side = 2; side <= library.grid.height; side *= 2) {
+    for (int z = 0; z < library.grid.width; z += side)
+      for (int y = 0; y < library.grid.height; y += side)
+        for (int x = 0; x < library.grid.width; x += side) {
           int expected = 0;
           for (auto m : markers) {
             auto inside = [&](int margin) {
@@ -99,15 +99,15 @@ static void checkSunMap(Atmosphere& air, MTL::CommandQueue* queue) {
   air.collect(settings);
   settings.reset = false;
 
-  constexpr int width = CellsAcross, height = CellsHigh;
-  constexpr int x = width / 2, y = height - 4, z = width / 2;
-  auto index = [](int i, int j, int k) { return i + width * (j + height * k); };
+  const int width = air.grid().width, height = air.grid().height;
+  const int x = width / 2, y = height - 4, z = width / 2;
+  auto index = [=](int i, int j, int k) { return i + width * (j + height * k); };
   auto terrain = static_cast<unsigned char*>(air.terrain()->contents());
   // A single blocker high above the mountains, plus one at the outgoing
   // boundary to check that recycled rays enter with full sunlight.
   terrain[index(x, y, z)] = 1;
   terrain[index(x, y, width - 1)] = 1;
-  constexpr size_t row = width * 8, slice = row * height;
+  const size_t row = width * 8, slice = row * height;
   auto data = makeLabeledBuffer(queue->device(), "Tests / Sunlight readback", slice * width,
                                 MTL::ResourceStorageModeShared);
   StageProfiler profiler;
@@ -135,7 +135,7 @@ static void checkSunMap(Atmosphere& air, MTL::CommandQueue* queue) {
           "Noon beam must travel down and toward positive Z");
   require(light(x, y - 1, 0) > 0.99f, "Sun shadow wrapped across the grid");
   // Keep fractional beam displacement at the center constant across grid widths.
-  constexpr float horizonOffset = 0.0001f * 128 / width;
+  const float horizonOffset = 0.0001f * 128 / width;
   relight(6.f + horizonOffset);
   require(light(x - 2, y, z) < 0.01f && light(x + 2, y, z) > 0.99f,
           "Morning shadow must point west");
@@ -247,19 +247,21 @@ static void checkTerrainFile(Atmosphere& air, MTL::CommandQueue* queue) {
   reset();
   const double liquid = settings.metrics.liquid;
   auto bytes = static_cast<const uint8_t*>(air.terrain()->contents());
-  std::vector<uint8_t> original(bytes, bytes + TerrainFile::cells);
+  std::vector<uint8_t> original(bytes, bytes + air.grid().cells());
   auto edited = original;
   edited.back() = 3; // A rock at the ceiling distinguishes import from regeneration.
   std::string dir = (std::filesystem::temp_directory_path() / "weather-XXXXXX").string();
   require(mkdtemp(dir.data()), "Could not create terrain test directory");
   auto path = dir + "/terrain.gz";
-  require(TerrainFile::save(path, edited).empty(), "Terrain save failed");
+  require(TerrainFile::save(path, air.grid(), edited).empty(), "Terrain save failed");
   std::ifstream file(path, std::ios::binary);
   require(file.get() == 0x1f && file.get() == 0x8b, "Missing gzip signature");
   file.close();
-  std::vector<uint8_t> loaded;
-  require(TerrainFile::load(path, loaded).empty() && loaded == edited, "Terrain round trip failed");
-  require(air.installTerrain(loaded), "Terrain upload failed");
+  TerrainFile::Map loaded;
+  require(TerrainFile::load(path, loaded).empty() && loaded.grid == air.grid() &&
+              loaded.ids == edited,
+          "Terrain round trip failed");
+  require(air.installTerrain(loaded.ids), "Terrain upload failed");
   settings.weather.loadedTerrain = true;
   settings.weather.fullBasin = false;
   reset();
@@ -268,7 +270,8 @@ static void checkTerrainFile(Atmosphere& air, MTL::CommandQueue* queue) {
           "Reset overwrote imported terrain");
   require(liquid > 0 && settings.metrics.liquid == liquid, "Imported lake volume changed");
   std::filesystem::resize_file(path, std::filesystem::file_size(path) - 4);
-  require(!TerrainFile::load(path, loaded).empty() && loaded == edited,
+  require(!TerrainFile::load(path, loaded).empty() && loaded.grid == air.grid() &&
+              loaded.ids == edited,
           "Truncated gzip changed terrain");
   settings.weather.loadedTerrain = false;
   settings.weather.fullBasin = true;
@@ -279,7 +282,7 @@ static void checkTerrainFile(Atmosphere& air, MTL::CommandQueue* queue) {
   std::filesystem::remove(dir);
 }
 
-static void checkAcoustic(MTL::Library* library, MTL::CommandQueue* queue) {
+static void checkAcoustic(const GridLibrary& library, MTL::CommandQueue* queue) {
   AirSimulation air;
   require(air.initialize(queue->device(), library, {16, 8, 16}), "Acoustic setup failed");
   require(!air.terrain() && !air.state(), "Inactive pressure mode allocated a grid");
@@ -299,8 +302,8 @@ static void checkAcoustic(MTL::Library* library, MTL::CommandQueue* queue) {
   require(terrain == air.terrain() && first == air.state(), "Pressure reset rebuilt the grid");
 }
 
-static void checkLiquid(MTL::Library* library, MTL::CommandQueue* queue) {
-  constexpr unsigned cells = CellsAcross * CellsHigh * CellsAcross;
+static void checkLiquid(const GridLibrary& library, MTL::CommandQueue* queue) {
+  const unsigned cells = library.grid.cells();
   auto device = queue->device();
   auto buffer = [&](const char* label, unsigned stride) {
     return makeLabeledBuffer(device, label, stride * cells, MTL::ResourceStorageModeShared);
@@ -317,7 +320,7 @@ static void checkLiquid(MTL::Library* library, MTL::CommandQueue* queue) {
   std::fill_n(water, cells, 0.0f);
   std::fill_n(solid, cells, 0);
   std::fill_n(rain, cells, 0.0f);
-  const int source = cells / 2 + 10 * CellsAcross + 30;
+  const int source = cells / 2 + 10 * library.grid.width + 30;
   water[source] = 100;
   solid[source + 1] = 1;
   rain[source + 10] = 2;
@@ -336,14 +339,14 @@ static void checkLiquid(MTL::Library* library, MTL::CommandQueue* queue) {
                                         stage == Stage::Faces ? "liquidFaces" : "moveLiquid");
     require(pipeline.get(), "Liquid pipeline failed");
     encoder->setComputePipelineState(pipeline.get());
-    encoder->dispatchThreads(MTL::Size(CellsAcross, CellsHigh, CellsAcross), MTL::Size(8, 4, 4));
+    encoder->dispatchThreads(MTL::Size(library.grid.width, library.grid.height, library.grid.width), MTL::Size(8, 4, 4));
   }
   encoder->endEncoding();
   finish(command);
-  require(water[source - CellsAcross] > water[source - 1] && water[source - 1] > 0,
+  require(water[source - library.grid.width] > water[source - 1] && water[source - 1] > 0,
           "Gravity or spreading failed");
   require(water[source + 1] == 0 && water[source + 10] == 2, "Wall or rain deposit failed");
-  require(water[source + 20 + CellsAcross] > 0, "Pressure failed to lift excess liquid");
+  require(water[source + 20 + library.grid.width] > 0, "Pressure failed to lift excess liquid");
   require(*std::min_element(water, water + cells) >= 0, "Negative liquid");
   require(std::abs(std::accumulate(water, water + cells, 0.0) - 110102) < 0.01,
           "Liquid mass changed");
@@ -415,7 +418,7 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
   if (!heat)
     settings.weather.moisture = settings.weather.heat = 0;
   // The wider generated valley needs one more batch for moist air to saturate.
-  const int batches = heat && CellsAcross == 256 ? 7 : 6;
+  const int batches = heat && air.grid().width == 256 ? 7 : 6;
   for (int n = 0; n <= batches; ++n) {
     auto command = queue->commandBuffer();
     command->setLabel(metalLabel("Convection test / Compare humidity"));
@@ -427,14 +430,24 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
   return settings.metrics;
 }
 
-static void checkEnvironments(Atmosphere& air, MTL::CommandQueue* queue) {
+static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue) {
+  Atmosphere air;
   for (auto name : TerrainFile::environments) {
-    std::vector<uint8_t> ids;
-    auto error = TerrainFile::load(TerrainFile::environmentPath(name), ids);
+    TerrainFile::Map map;
+    auto error = TerrainFile::load(TerrainFile::environmentPath(name), map);
     if (!error.empty())
       throw std::runtime_error(std::string(name) + ": " + error);
+    require(map.grid == GridSize{std::stoi(name), 64}, "Environment was resized");
+    if (!air.terrain() || air.grid() != map.grid) {
+      air = Atmosphere{};
+      require(air.initialize(queue->device(), GridLibrary(library, map.grid)), "Resize failed");
+      checkTerrainFile(air, queue);
+    }
+    const auto& ids = map.ids;
+    require(ids.size() == air.terrain()->length(), "Incorrect GPU grid allocation");
     require(air.installTerrain(ids), "Environment upload failed");
     SimulationSettings settings;
+    settings.grid = map.grid;
     settings.weather.loadedTerrain = true;
     auto command = queue->commandBuffer();
     air.update(command, settings, 0);
@@ -461,20 +474,33 @@ int main(int argc, char** argv) try {
   auto library = NS::TransferPtr(device->newLibrary(
       NS::String::string(WEATHER_SHADER_LIBRARY, NS::UTF8StringEncoding), &error));
   require(library.get(), "Could not load Metal library");
-  Atmosphere air;
-  require(air.initialize(device.get(), library.get()), "Atmosphere initialization failed");
   if (argc == 2 && std::strcmp(argv[1], "--environments") == 0) {
-    checkEnvironments(air, queue.get());
+    checkEnvironments(library.get(), queue.get());
+    for (GridSize grid : {GridSize{64, 32}, GridSize{128, 128}, GridSize{256, 32}}) {
+      auto iteration = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+      GridLibrary shaders(library.get(), grid);
+      Atmosphere air;
+      require(air.initialize(device.get(), shaders), "Dynamic grid setup failed");
+      checkTerrainFile(air, queue.get());
+      checkHierarchy(shaders, queue.get());
+      checkAcoustic(shaders, queue.get());
+      checkProfiling(air, queue.get());
+    }
     return 0;
   }
+  const int width = argc == 2 ? std::stoi(argv[1]) : int(DefaultWidth);
+  require(GridSize{width}.supported(), "Invalid test grid");
+  GridLibrary shaders(library.get(), {width});
+  Atmosphere air;
+  require(air.initialize(device.get(), shaders), "Atmosphere initialization failed");
   checkTerrainFile(air, queue.get());
-  checkHierarchy(library.get(), queue.get());
+  checkHierarchy(shaders, queue.get());
   checkSunMap(air, queue.get());
   checkPerformanceWindow();
   checkModes();
   checkProfiling(air, queue.get());
-  checkLiquid(library.get(), queue.get());
-  checkAcoustic(library.get(), queue.get());
+  checkLiquid(shaders, queue.get());
+  checkAcoustic(shaders, queue.get());
   checkDryStart(air, queue.get());
   auto rest = plume(air, queue.get(), 0.8f, false);
   require(rest.after < 1e-8 && rest.cloud == 0 && std::abs(rest.drift) < 1e-5, "Rest state drift");

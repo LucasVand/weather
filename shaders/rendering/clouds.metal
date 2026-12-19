@@ -1,13 +1,9 @@
-constexpr int rootLevel(int height) {
-  return height == 1 ? 0 : 1 + rootLevel(height / 2);
-}
-
 // Cull the full-screen triangle on the GPU when the entire atmosphere
 // is clear. The hierarchy is already resident, so no CPU readback is needed.
 vertex WeatherRay cloudVertex(uint id [[vertex_id]], constant float3x3& basis [[buffer(0)]],
                               device const uchar* nodes [[buffer(BufferOccupancy)]]) {
-  constexpr int rootCount = (CellsAcross / CellsHigh) * (CellsAcross / CellsHigh);
-  constexpr int roots = levelOffset(rootLevel(CellsHigh));
+  const int rootCount = (CellsAcross / CellsHigh) * (CellsAcross / CellsHigh);
+  const int roots = levelOffset(ctz(uint(CellsHigh)), CellsAcross, CellsHigh);
   int flags = 0;
   for (int i = 0; i < rootCount; ++i)
     flags |= nodes[roots + i];
@@ -41,7 +37,7 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
   // face. Keep the lattice phase across hierarchy jumps. The last interval
   // ends exactly at the lake, terrain or box exit.
   constexpr float spacing = 0.75f;
-  constexpr int blockLevel = CellsHigh >= 8 ? 3 : 2;
+  constexpr int blockLevel = 3;
   float trans = 1, sunlight = 0, rain = 0;
   float hazeEnd = float(surface.limits.y);
   for (float t = 0; t < extent && trans > 0.01f;) {

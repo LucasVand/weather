@@ -137,21 +137,3 @@ inline NS::String* stageLabel(Stage stage) {
   }
   return metalLabel("Unknown stage");
 }
-
-inline NS::SharedPtr<MTL::ComputePipelineState>
-makeComputePipeline(MTL::Device* device, MTL::Library* library, Stage stage, const char* kernel) {
-  auto function = NS::TransferPtr(library->newFunction(metalLabel(kernel)));
-  if (!function) {
-    std::fprintf(stderr, "Missing Metal kernel %s\n", kernel);
-    return {};
-  }
-  auto desc = NS::TransferPtr(MTL::ComputePipelineDescriptor::alloc()->init());
-  desc->setLabel(stageLabel(stage));
-  desc->setComputeFunction(function.get());
-  NS::Error* error = nullptr;
-  auto pipeline = NS::TransferPtr(
-      device->newComputePipelineState(desc.get(), MTL::PipelineOptionNone, nullptr, &error));
-  if (!pipeline && error)
-    std::fprintf(stderr, "%s\n", error->localizedDescription()->utf8String());
-  return pipeline;
-}

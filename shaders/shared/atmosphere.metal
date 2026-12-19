@@ -9,7 +9,6 @@ struct Parcel {
   float4 water;
 };
 // Fine and coarse grids wrap horizontally and clamp at the floor and lid.
-static_assert((CellsAcross & (CellsAcross - 1)) == 0, "Periodic indexing requires a power of two");
 int gridIndex(int3 p, int width, int height) {
   int mask = width - 1;
   return (p.x & mask) + width * (clamp(p.y, 0, height - 1) + height * (p.z & mask));

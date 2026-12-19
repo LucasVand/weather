@@ -80,8 +80,9 @@ void Toolbar::frame(SimulationSettings& settings) {
     ImGui::OpenPopup("Terrain files");
   if (ImGui::BeginPopup("Terrain files")) {
     ImGui::TextDisabled(settings.weather.loadedTerrain ? "Loaded terrain" : "Generated terrain");
+    ImGui::TextDisabled("%d x %d x %d cells", settings.grid.width, settings.grid.width,
+                        settings.grid.height);
     if (ImGui::BeginMenu("Environments")) {
-      ImGui::TextDisabled("Fitted to %d x %d cells", CellsAcross, CellsAcross);
       for (auto name : TerrainFile::environments) {
         if (ImGui::MenuItem(name)) {
           environmentPath = TerrainFile::environmentPath(name);
@@ -95,8 +96,23 @@ void Toolbar::frame(SimulationSettings& settings) {
     if (ImGui::MenuItem("Save terrain...", nullptr, false,
                         settings.mode == SimulationMode::Weather && !settings.reset))
       terrainAction = TerrainAction::Save;
-    if (ImGui::MenuItem("Restore generated terrain", nullptr, false, settings.weather.loadedTerrain))
-      terrainAction = TerrainAction::Generated;
+    if (ImGui::BeginMenu("Generate terrain")) {
+      for (int widthCells : {64, 128, 256}) {
+        for (int layers : {32, 64, 128}) {
+          const GridSize grid{widthCells, layers};
+          if (!grid.supported())
+            continue;
+          char label[48];
+          std::snprintf(label, sizeof(label), "%d x %d x %d", widthCells, widthCells, layers);
+          const bool selected = !settings.weather.loadedTerrain && settings.grid == grid;
+          if (ImGui::MenuItem(label, nullptr, selected)) {
+            generatedGrid = grid;
+            terrainAction = TerrainAction::Generated;
+          }
+        }
+      }
+      ImGui::EndMenu();
+    }
     ImGui::Separator();
     ImGui::TextDisabled("Loading restarts weather and pauses.");
     ImGui::EndPopup();

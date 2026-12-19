@@ -1,6 +1,7 @@
 #include "simulation/air_simulation.hpp"
 
-bool AirSimulation::initialize(MTL::Device* device, MTL::Library* library, simd_float3 extent) {
+bool AirSimulation::initialize(MTL::Device* device, const GridLibrary& library, simd_float3 extent) {
+  size = {unsigned(library.grid.width), unsigned(library.grid.height), unsigned(library.grid.width)};
   buildTerrain_ = makeComputePipeline(device, library, Stage::AcousticTerrain, "buildTerrain");
   seed_ = makeComputePipeline(device, library, Stage::AcousticSeed, "seedAir");
   advance_ = makeComputePipeline(device, library, Stage::Acoustic, "advanceAir");

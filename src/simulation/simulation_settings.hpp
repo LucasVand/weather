@@ -8,6 +8,7 @@ struct WeatherMetrics {
 enum class SimulationMode { Weather, Acoustic };
 
 struct SimulationSettings {
+  GridSize grid;
   WeatherMetrics metrics{};
   WeatherParameters weather{.humidity = 0.82f,
                             .heat = 0.035f,
@@ -18,7 +19,7 @@ struct SimulationSettings {
                             .fallSpeed = 7,
                             .hour = 10,
                             .extinction = 35,
-                            .slice = CellsAcross / 2,
+                            .slice = DefaultWidth / 2,
                             .gain = 1,
                             .time = 0,
                             .view = 0,

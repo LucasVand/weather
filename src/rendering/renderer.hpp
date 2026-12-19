@@ -21,7 +21,7 @@ struct Scene {
 
 class Renderer {
 public:
-  bool initialize(MTL::Device*, MTL::Library*, MTL::PixelFormat);
+  bool initialize(MTL::Device*, const GridLibrary&, MTL::PixelFormat);
   bool rebuildTerrain(MTL::Buffer* terrain) { return mesh_.rebuild(terrain); }
   bool draw(MTL::CommandBuffer*, MTL::Texture*, const Scene&, StageProfiler*);
 

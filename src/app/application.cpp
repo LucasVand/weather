@@ -15,18 +15,46 @@ bool Application::initialize(SDL_MetalView view) {
     return false;
   queue_->setLabel(metalLabel("Weather / Simulation and rendering"));
   NS::Error* error = nullptr;
-  auto library = NS::TransferPtr(device_->newLibrary(metalLabel(WEATHER_SHADER_LIBRARY), &error));
-  if (!library) {
+  library_ = NS::TransferPtr(device_->newLibrary(metalLabel(WEATHER_SHADER_LIBRARY), &error));
+  if (!library_) {
     SDL_Log("Metal library failed: %s",
             error ? error->localizedDescription()->utf8String() : WEATHER_SHADER_LIBRARY);
     return false;
   }
-  if (!renderer_.initialize(device_.get(), library.get(), layer_->pixelFormat()) ||
-      !atmosphere_.initialize(device_.get(), library.get()) ||
-      !acoustic_.initialize(device_.get(), library.get(), world_.max - world_.min))
+  if (!configureGrid({}))
     return false;
   perf_.stages.initialize(device_.get());
   return toolbar_.initialize(window_, device_.get());
+}
+
+bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain) {
+  if (!grid.supported())
+    return false;
+  if (atmosphere_.terrain() && grid == settings_.grid)
+    return terrain.empty() || atmosphere_.installTerrain(terrain);
+
+  // Build a complete replacement before retiring the current scene. Metal retains
+  // resources referenced by earlier commands until their last draw finishes.
+  const float half = float(grid.width) / 16.f;
+  const WorldBounds bounds{{-half, 0, -half}, {half, float(grid.height) / 8.f, half}};
+  GridLibrary shaders(library_.get(), grid);
+  Renderer renderer;
+  Atmosphere atmosphere;
+  AirSimulation acoustic;
+  if (!renderer.initialize(device_.get(), shaders, layer_->pixelFormat()) ||
+      !atmosphere.initialize(device_.get(), shaders) ||
+      !acoustic.initialize(device_.get(), shaders, bounds.max - bounds.min) ||
+      (!terrain.empty() && !atmosphere.installTerrain(terrain)))
+    return false;
+
+  renderer_ = std::move(renderer);
+  atmosphere_ = std::move(atmosphere);
+  acoustic_ = std::move(acoustic);
+  world_ = bounds;
+  camera_ = OrbitCamera(world_.center(), world_.radius());
+  settings_.grid = grid;
+  settings_.weather.slice = grid.width / 2;
+  return true;
 }
 
 bool Application::advance(int count, StageProfiler* profile, bool& relight) {

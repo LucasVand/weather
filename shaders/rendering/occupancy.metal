@@ -4,7 +4,7 @@
 inline int nodeIndex(int3 block, int level) {
   int width = CellsAcross >> level;
   int height = CellsHigh >> level;
-  return levelOffset(level) + block.x + width * (block.y + height * block.z);
+  return levelOffset(level, CellsAcross, CellsHigh) + block.x + width * (block.y + height * block.z);
 }
 
 inline uchar blockFlags(device const uchar* nodes, int3 cell, int level) {

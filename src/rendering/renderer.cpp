@@ -55,7 +55,7 @@ void drawLines(MTL::RenderCommandEncoder* encoder, const Scene& scene, Stage sta
     encoder->setVertexBytes(&size, sizeof(size), 2);
     vertices = 2 * (nodes.y * nodes.z + nodes.z * nodes.x + nodes.x * nodes.y);
   } else {
-    constexpr auto ticks = 4 * (2 * (CellsAcross / CellsPerKm) + CellsHigh / CellsPerKm);
+    const auto ticks = 4 * (2 * (scene.settings.grid.width / CellsPerKm) + scene.settings.grid.height / CellsPerKm);
     vertices = 24 + (scene.settings.mode == SimulationMode::Acoustic ? 0 : 2 * ticks);
   }
   encoder->drawPrimitives(MTL::PrimitiveTypeLine, NS::UInteger(0), vertices);

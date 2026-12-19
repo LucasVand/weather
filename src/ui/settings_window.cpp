@@ -43,8 +43,8 @@ void drawWeatherView(SimulationSettings& settings) {
   auto& w = settings.weather;
   ImGui::Text("Elapsed %.0f s   |   %d m cells   |   %d s step", w.time, CellMetres, StepSeconds);
   ImGui::Text("%.1f x %.1f km, %.1f km high   |   Ticks every 1 km",
-              CellsAcross * CellMetres / 1000.0, CellsAcross * CellMetres / 1000.0,
-              CellsHigh * CellMetres / 1000.0);
+              settings.grid.width * CellMetres / 1000.0, settings.grid.width * CellMetres / 1000.0,
+              settings.grid.height * CellMetres / 1000.0);
   ImGui::TextUnformatted(settings.diagnostics);
   ImGui::SeparatorText("View");
   static constexpr const char* modes[] = {
@@ -55,7 +55,7 @@ void drawWeatherView(SimulationSettings& settings) {
   ImGui::Combo("Field", &w.view, modes, IM_ARRAYSIZE(modes));
   if (w.view) {
     int slice = int(w.slice);
-    if (ImGui::SliderInt("Z slice", &slice, 0, CellsAcross - 1, "%d", clamp))
+    if (ImGui::SliderInt("Z slice", &slice, 0, settings.grid.width - 1, "%d", clamp))
       w.slice = slice;
     ImGui::Text("Depth %.2f km from Z origin", (w.slice + 0.5f) * float(CellMetres) / 1000.0);
     ImGui::SliderFloat("Field gain", &w.gain, 0.1f, 10, "%.1f", clamp);

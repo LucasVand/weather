@@ -1,15 +1,15 @@
 #pragma once
+#include "gpu/grid_library.hpp"
 #include "gpu/performance.hpp"
-#include "simulation/weather_parameters.h"
 #include <Metal/Metal.hpp>
 #include <simd/simd.h>
 
 class AirSimulation {
 public:
   // World axes: x and z horizontal, y vertical.
-  static constexpr simd_uint3 size{CellsAcross, CellsHigh, CellsAcross};
+  simd_uint3 size{};
 
-  bool initialize(MTL::Device* device, MTL::Library* library, simd_float3 extent);
+  bool initialize(MTL::Device* device, const GridLibrary& library, simd_float3 extent);
 
   [[nodiscard]] bool reset(MTL::CommandBuffer* command, float pulseAmplitude,
                            StageProfiler* profile = nullptr);

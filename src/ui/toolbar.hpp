@@ -10,6 +10,7 @@ public:
   enum class TerrainAction { None, Load, Save, Generated };
   TerrainAction terrainAction = TerrainAction::None;
   std::string environmentPath;
+  GridSize generatedGrid;
   bool paused = true;
   bool showGrid = false;
   bool initialize(SDL_Window* window, MTL::Device* device);

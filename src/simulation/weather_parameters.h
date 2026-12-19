@@ -7,10 +7,27 @@ enum WeatherScale {
   PressureTile = 8,
   CellMetres = 100,
   StepSeconds = 2,
-  CellsAcross = WEATHER_WIDTH,
-  CellsHigh = 64,
+  DefaultWidth = 128,
+  DefaultHeight = 64,
   CellsPerKm = 1000 / CellMetres
 };
+
+#ifdef __METAL_VERSION__
+constant int CellsAcross [[function_constant(0)]];
+constant int CellsHigh [[function_constant(1)]];
+#else
+// Bitmask wrapping, paired pressure tiles and the hierarchy require aligned powers of two.
+struct GridSize {
+  int width = DefaultWidth;
+  int height = DefaultHeight;
+  constexpr bool operator==(const GridSize&) const = default;
+  constexpr int cells() const { return width * height * width; }
+  constexpr bool supported() const {
+    return (width == 64 || width == 128 || width == 256) &&
+           (height == 32 || height == 64 || height == 128) && height <= width;
+  }
+};
+#endif
 
 enum SliceField {
   SliceVolume,
@@ -37,8 +54,8 @@ enum BlockFlags {
 };
 
 // The geometric sum of the preceding levels, in bytes (one byte per node).
-constexpr int levelOffset(int level) {
-  constexpr int cells = CellsAcross * CellsHigh * CellsAcross;
+constexpr int levelOffset(int level, int width, int height) {
+  const int cells = width * height * width;
   return (cells - (cells >> (3 * (level - 1)))) / 7;
 }
 

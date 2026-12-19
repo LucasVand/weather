@@ -49,7 +49,7 @@ int surfaceHeight(float2 p) {
   shore = max(shore, (1 - island) * 6 + detail);
   float bank = lakeLevel + shore * 0.64;
   float height = mix(bank, land, smoothstep(1.0, 11.0, shore));
-  return clamp(int(floor(height)), 0, 48);
+  return clamp(int(floor(height)), 0, min(48, CellsHigh - 2));
 }
 
 uchar terrainMaterial(float2 p, int height, int depth) {

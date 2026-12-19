@@ -2,7 +2,7 @@
 #include "rendering/renderer.hpp"
 #include "simulation/atmosphere.hpp"
 
-bool LakeRayQueue::initialize(MTL::Device* device, MTL::Library* library) {
+bool LakeRayQueue::initialize(MTL::Device* device, const GridLibrary& library) {
   pipeline_ = makeComputePipeline(device, library, Stage::LakeRays, "shadeLakeHits");
   const uint32_t initial[] = {0, 0, 1, 1};
   header_ = makeLabeledBuffer(device, "Water / Hit count and indirect dispatch grid",
@@ -39,7 +39,7 @@ void LakeRayQueue::shade(MTL::CommandBuffer* command, const Scene& scene, MTL::T
   encoder->setComputePipelineState(pipeline_.get());
   scene.atmosphere.bindLakeRays(encoder);
   auto eyeGrid = (scene.camera.eye - scene.world.min) *
-                 (float(CellsAcross) / (scene.world.max.x - scene.world.min.x));
+                 (float(scene.settings.grid.width) / (scene.world.max.x - scene.world.min.x));
   encoder->setBytes(&eyeGrid, sizeof(eyeGrid), 4);
   encoder->setBytes(&scene.settings.weather, sizeof(WeatherParameters), BufferParameters);
   encoder->setBuffer(hits_.get(), 0, BufferLakeHits);
