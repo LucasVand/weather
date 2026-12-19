@@ -35,9 +35,10 @@ bool Application::initialize(SDL_MetalView view) {
 
 bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   auto& weather = settings_.weather;
-  const bool lightingChanged = settings_.mode == SimulationMode::Weather &&
-                               (weather.hour != lastHour_ || weather.extinction != lastExtinction_);
-  if (!settings_.reset && !count && !lightingChanged)
+  const bool volumeChanged = settings_.mode == SimulationMode::Weather &&
+                             (weather.hour != lastHour_ || weather.extinction != lastExtinction_ ||
+                              weather.waterScale != lastWaterScale_);
+  if (!settings_.reset && !count && !volumeChanged)
     return true;
   auto compute = queue_->commandBuffer();
   if (settings_.mode == SimulationMode::Dye) {
@@ -56,6 +57,7 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
     relight = true;
     lastHour_ = weather.hour;
     lastExtinction_ = weather.extinction;
+    lastWaterScale_ = weather.waterScale;
   }
   if (count)
     perf_.submit(compute, perf_.solver, count);

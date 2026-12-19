@@ -1,4 +1,4 @@
-template <bool skipEmpty>
+template <bool weatherOnly>
 fragment float4
 renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)]],
               constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
@@ -8,7 +8,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
               device const uchar* occupied [[buffer(BufferOccupancy)]],
               texture3d<float> volume [[texture(0)]],
               texture2d<half, access::read> terrainHit [[texture(1)]]) {
-  if (w.view > 0)
+  if (!weatherOnly && w.view > 0)
     return renderSlice(in, w, field, pressure, ground, budget);
   float3 dir = normalize(in.ray);
   float3 inv = copysign(1 / max(abs(dir), float3(1e-8)), dir);
@@ -53,8 +53,8 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
   // Sparse overlays are transparent at zero. Preserve water-material cells:
   // the cloud and rain views still draw the lake surface there.
   int visibleMask = 0;
-  if (skipEmpty)
-    visibleMask = FilteredAir | LiquidBlock;
+  if (weatherOnly)
+    visibleMask = FilteredAir | VisibleLiquidBlock;
   else if (w.overlay == 9)
     visibleMask = LiquidBlock;
   else if (w.minimum >= 0 && w.maximum > w.minimum) {
@@ -64,8 +64,8 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
       visibleMask = RainBlock | WaterMaterialBlock;
   }
   while (distance < end - entry && all(cell >= 0) && all(cell < dims) &&
-         (w.overlay || trans > 0.01)) {
-    int flags = visibleMask ? blockFlags(occupied, cell, 2) : (FilteredAir | LiquidBlock);
+         ((!weatherOnly && w.overlay) || trans > 0.01)) {
+    int flags = visibleMask ? blockFlags(occupied, cell, 2) : (FilteredAir | VisibleLiquidBlock);
     if (visibleMask && !(flags & visibleMask)) {
       int level = emptyLevel<6>(occupied, cell, visibleMask);
       BlockExit jump = blockExit(level, cell, step, crossing, stride);
@@ -86,6 +86,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
     int3 p = cell;
     float3 entryNormal = normal;
     distance = next;
+    float bottomExit = crossing.y;
     bool3 crossed = crossing <= next;
     normal = select(float3(0), -sign(dir), crossed);
     cell += select(int3(0), step, crossed);
@@ -96,7 +97,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
     // Half-precision linear depth can round just inside the solid.
     if (ground[i] && ground[i] != Water)
       break;
-    if (w.overlay && (ground[i] != Water || w.overlay == 9)) {
+    if (!weatherOnly && w.overlay && (ground[i] != Water || w.overlay == 9)) {
       float4 sample;
       if (w.overlay == 9) {
         float t = saturate(liquid[i] / w.maximum);
@@ -109,16 +110,17 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
       trans *= 1 - alpha;
       continue;
     }
-    float2 wet = (flags & LiquidBlock) ? waterInterval(p, begin, next, gridStart, dir, inv,
-                                                       cellWidth, w.waterScale, liquid, ground)
-                                       : float2(next);
-    float waterStart = wet.x, waterEnd = wet.y;
-    float wetLength = waterEnd - waterStart;
+    float wetLength = (flags & VisibleLiquidBlock)
+                          ? waterLength(p, begin, next, bottomExit, gridStart, dir, inv, cellWidth,
+                                        w.waterScale, liquid, ground)
+                          : 0;
+    float waterStart = dir.y < 0 && wetLength < length ? next - wetLength : begin;
     float airLength = length - wetLength;
     float3 cloud =
         (flags & FilteredAir) ? volume.sample(linearFilter, uv, level(0)).xyz : float3(0);
     float alpha = 1 - exp(-cloud.x * airLength / cellWidth);
-    if (wetLength > 0 || trans < 0.6)
+    // A thin film should not cut off the entire atmospheric path.
+    if (wetLength * dx >= 0.03f * cellWidth || trans < 0.6f)
       hazeEnd = min(hazeEnd, begin);
     float3 lighting = diffuse + direct * phase * cloud.y;
     lighting = mix(lighting, float3(0.28, 0.42, 0.57) * light, saturate(cloud.z * 4));
@@ -162,7 +164,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
       color += trans * (1 - transmission) * scatter * (diffuse + 0.65 * direct * shadow);
       trans *= transmission;
     }
-    submerged = wetLength > 0 && waterEnd == next;
+    submerged = wetLength > 0 && (dir.y <= 0 || wetLength >= length);
     if (dir.y > 0) {
       color += trans * alpha * lighting;
       trans *= 1 - alpha;
@@ -181,7 +183,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
   }
   // Integrate low-altitude haze separately so voxel skipping remains valid.
   // The background sky already includes its own atmospheric path.
-  if (!w.overlay && trans < 1 && hazeEnd > 0) {
+  if ((weatherOnly || !w.overlay) && trans < 1 && hazeEnd > 0) {
     color = integrateHaze(start, dir, hazeEnd, cellWidth, lower, upper, sun, diffuse, direct,
                           volume, color, trans);
   }

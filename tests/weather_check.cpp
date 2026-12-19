@@ -36,15 +36,19 @@ static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
   auto liquid = buffer("Hierarchy test / Liquid", cells * sizeof(float));
   auto field = buffer("Hierarchy test / Air parcels", cells * 32);
   auto nodes = buffer("Hierarchy test / Occupancy readback", hierarchy.nodes()->length());
-  struct Marker { int x, y, z, flag; };
+  struct Marker { int x, y, z, flag; float mm = 0; };
   const Marker markers[] = {{0, 0, 0, SolidBlock},
-                            {CellsAcross - 1, CellsHigh - 1, CellsAcross - 1, LiquidBlock},
+                            {CellsAcross - 1, CellsHigh - 1, CellsAcross - 1, LiquidBlock, 1e-6f},
+                            {24, 2, 12, LiquidBlock | VisibleLiquidBlock, 1.0f},
+                            {32, 3, 12, SolidBlock},
+                            {32, 4, 12, LiquidBlock | VisibleLiquidBlock, 0.001f},
+                            {40, 4, 12, LiquidBlock, 0.001f},
                             {4, 4, 4, CloudBlock}, {12, 7, 1, RainBlock},
                             {8, 0, 4, WaterMaterialBlock}};
   for (auto m : markers) {
     int i = m.x + CellsAcross * (m.y + CellsHigh * m.z);
-    if (m.flag == LiquidBlock)
-      static_cast<float*>(liquid->contents())[i] = 0.01f;
+    if (m.flag & LiquidBlock)
+      static_cast<float*>(liquid->contents())[i] = m.mm;
     else if (m.flag == CloudBlock || m.flag == RainBlock)
       static_cast<float*>(field->contents())[8 * i + (m.flag == CloudBlock ? 6 : 7)] = 0.001f;
     else
@@ -53,7 +57,7 @@ static void checkHierarchy(MTL::Library* library, MTL::CommandQueue* queue) {
 
   auto command = queue->commandBuffer();
   auto encoder = command->computeCommandEncoder();
-  hierarchy.build(encoder, field.get(), ground.get(), liquid.get());
+  hierarchy.build(encoder, field.get(), ground.get(), liquid.get(), 100.0f);
   encoder->endEncoding();
   auto copy = command->blitCommandEncoder();
   copy->copyFromBuffer(hierarchy.nodes(), 0, nodes.get(), 0, nodes->length());

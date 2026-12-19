@@ -18,6 +18,7 @@ enum BlockFlags {
   RainBlock = 8,
   FilteredAir = 16,
   WaterMaterialBlock = 32,
+  VisibleLiquidBlock = 64,
   ShadowCasters = SolidBlock | WaterMaterialBlock | CloudBlock | RainBlock
 };
 
@@ -48,6 +49,7 @@ enum WeatherBuffer {
   BufferRemainder = 16,
   BufferOccupancy = 17,
   BufferLevel = 18,
+  BufferWaterScale = 19,
 };
 
 struct WeatherParameters {

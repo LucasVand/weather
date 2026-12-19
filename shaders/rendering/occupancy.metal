@@ -11,19 +11,40 @@ inline uchar blockFlags(device const uchar* nodes, int3 cell, int level) {
   return nodes[nodeIndex(cell >> level, level)];
 }
 
+// Millimetres after visual scaling. Preserve exact liquid for diagnostics.
+// Only supported water uses height exaggeration, including in paused views.
+constant float visibleDepthMm = 0.01f;
+constant float fullLevel = 0.9999f;
+
+inline float displayDepth(int i, int below, float scale, device const float* liquid,
+                          device const uchar* ground) {
+  float depth = liquid[i];
+  if (depth * scale <= visibleDepthMm)
+    return 0;
+  bool lakeBelow = liquid[below] >= capacity * fullLevel;
+  if (lakeBelow && depth < capacity * 0.0001f)
+    return 0;
+  float mm = depth * ((ground[below] || lakeBelow) ? scale : 1.0f);
+  return mm > visibleDepthMm ? mm : 0;
+}
+
 kernel void markVolume(device const Parcel* field [[buffer(BufferInput)]],
                        device const uchar* ground [[buffer(BufferTerrain)]],
                        device const float* liquid [[buffer(BufferLiquid)]],
+                       constant float& scale [[buffer(BufferWaterScale)]],
                        device uchar* nodes [[buffer(BufferOccupancy)]],
                        uint3 tid [[thread_position_in_grid]]) {
   int flags = 0;
   for (int j = 0; j < 8; ++j) {
-    int i = at(2 * int3(tid) + int3(j & 1, (j >> 1) & 1, j >> 2));
+    int3 p = 2 * int3(tid) + int3(j & 1, (j >> 1) & 1, j >> 2);
+    int i = at(p);
     uchar m = ground[i];
     if (m)
       flags |= m == Water ? WaterMaterialBlock : SolidBlock;
     if (liquid[i] > 0)
       flags |= LiquidBlock;
+    if (displayDepth(i, at(p - int3(0, 1, 0)), scale, liquid, ground) > 0)
+      flags |= VisibleLiquidBlock;
     if (!m) {
       float2 wet = field[i].water.zw;
       if (wet.x > 0)

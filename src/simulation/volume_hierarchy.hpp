@@ -24,9 +24,10 @@ public:
   MTL::Buffer* nodes() const { return nodes_.get(); }
 
   void build(MTL::ComputeCommandEncoder* encoder, MTL::Buffer* field, MTL::Buffer* ground,
-             MTL::Buffer* liquid) const {
+             MTL::Buffer* liquid, float waterScale) const {
     encoder->setBuffer(field, 0, BufferInput);
     encoder->setBuffer(ground, 0, BufferTerrain);
+    encoder->setBytes(&waterScale, sizeof(waterScale), BufferWaterScale);
     encoder->setBuffer(liquid, 0, BufferLiquid);
     encoder->setBuffer(nodes(), 0, BufferOccupancy);
     for (int level = 1; (CellsHigh >> level) > 0; ++level) {

@@ -25,7 +25,7 @@ public:
       projectAndMoveWater();
     }
     // Time of day and extinction affect lighting only.
-    if (settings.reset || steps)
+    if (settings.reset || steps || simulation.hierarchyWaterScale_ != w.waterScale)
       buildHierarchy();
     prepareVolume();
     if (!simulation.measurement_)
@@ -176,7 +176,8 @@ private:
   void buildHierarchy() {
     begin(Stage::Occupancy);
     simulation.hierarchy_.build(encoder, simulation.field_.get(), simulation.terrain_.get(),
-                                simulation.liquid_.get());
+                                simulation.liquid_.get(), w.waterScale);
+    simulation.hierarchyWaterScale_ = w.waterScale;
   }
   void prepareVolume() {
     begin(Stage::Illumination);

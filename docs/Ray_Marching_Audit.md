@@ -64,3 +64,18 @@ Of 369,362 positive liquid cells, only 44,062 exceeded 0.000001 mm, 9,569 exceed
 - **Acoustic pressure** in `simulation/acoustics.metal` walks individual cells and accumulates positive and negative signal. Weather occupancy is unrelated. Only consider a separate pressure deviation mask if this mode is costly. Skipping exactly neutral regions must still respect solid hits and path length. Opacity alone cannot terminate the ray safely because later samples can change the color ratio.
 
 The secondary paths beyond the weather draw probes are source-level recommendations. Validate changes separately with Release GPU timestamps for the affected pass and unsampled whole draws, then compare moving cameras and a running solver. No Release register spill count was measured.
+
+## Results after implementing the first three changes
+
+The weather shader now specializes away field and slice handling. A separate occupancy bit tracks drawable liquid above 0.01 mm after supported-water scaling. The exact positive-liquid bit still drives the diagnostic overlay. A water segment ends haze at a path length of 3 cm, matching the distance at which thin-film reflection reaches full strength. The solver retains all water.
+
+Two alternating runs using the measurement setup above gave these median GPU draw times. Both shaders used the updated hierarchy, with the original shader reading only the original flags. This comparison excludes hierarchy construction and simulation costs.
+
+| Scene | Original ms | Updated ms |
+|---|---:|---:|
+| Start | 1.18 / 1.20 | 1.26 / 1.21 |
+| Start zoom | 3.45 / 3.39 | 3.51 / 3.47 |
+| Wet | 9.67 / 9.78 | 5.90 / 5.69 |
+| Wet zoom | 39.20 / 39.64 | 21.18 / 21.32 |
+
+The starting zoom image had 19 pixels differing by more than two RGB levels. In wet zoom, the revised haze and water treatment changed 256,667 pixels by more than two levels. The mean absolute channel difference was 0.83 out of 255 with a maximum of 61. The lake appeared smoother in the comparison. These were still views, with no temporal stability measurements.

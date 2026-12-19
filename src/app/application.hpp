@@ -27,7 +27,7 @@ private:
   SettingsWindow controls_;
   Performance perf_;
 
-  float lastHour_ = -1, lastExtinction_ = -1;
+  float lastHour_ = -1, lastExtinction_ = -1, lastWaterScale_ = -1;
   int shownOverlay_ = 0;
   bool handleInput(float seconds);
   void updateTitle();

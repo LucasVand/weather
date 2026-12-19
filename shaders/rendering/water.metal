@@ -41,9 +41,6 @@ WaterHit traceShore(float3 origin, float3 ray, device const uchar* ground,
   return {t, normal, cell, Air};
 }
 
-// Render-only tolerance of 1 cm at the current cell scale.
-constant float fullLevel = 0.9999;
-
 // Bilinear surface height between wet cell centres. Exclude dry banks,
 // solids and falling droplets so they cannot pull a pool down at its edge.
 float poolHeight(int3 p, float2 location, device const float* liquid, device const uchar* ground,
@@ -58,10 +55,11 @@ float poolHeight(int3 p, float2 location, device const float* liquid, device con
     if (any(q < 0) || any(q >= dims))
       continue;
     int j = at(q), below = at(q - int3(0, 1, 0));
-    if (liquid[j] <= 0 || (!ground[below] && liquid[below] < capacity * fullLevel))
+    float depth = displayDepth(j, below, scale, liquid, ground);
+    if (depth <= 0 || (!ground[below] && liquid[below] < capacity * fullLevel))
       continue;
     float2 w = select(1 - f, f, offset != 0);
-    float fill = saturate(liquid[j] * scale / capacity);
+    float fill = saturate(depth / capacity);
     sum += w.x * w.y * (fill >= fullLevel ? 1.0 : fill);
     weight += w.x * w.y;
   }
@@ -101,42 +99,31 @@ float3 lakeSurface(float3 point, float3 dir, float shadow, float3 sun, float3 di
   return mix(transmitted, mirror, fresnel);
 }
 
-// Intersection distances along the camera ray, in world units.
-float2 waterInterval(int3 p, float begin, float next, float3 gridStart, float3 dir, float3 inv,
-                     float cellWidth, float waterScale, device const float* liquid,
-                     device const uchar* ground) {
+// Clip the wet length before adding it to an absolute ray distance. For
+// descending rays the DDA already knows the bottom face, including after
+// block jumps. Recomputing it from the origin can turn dry cells into films.
+float waterLength(int3 p, float begin, float next, float bottomExit, float3 gridStart,
+                     float3 dir, float3 inv, float cellWidth, float waterScale,
+                     device const float* liquid, device const uchar* ground) {
   int i = at(p);
-  // Intersect the ray interval with the liquid slab at the bottom of
-  // this voxel. Only supported pools receive visual height exaggeration.
-  float waterStart = next, waterEnd = next;
-  if (liquid[i] > 0) {
-    int below = at(p - int3(0, 1, 0));
-    bool lakeBelow = liquid[below] >= capacity * fullLevel;
-    bool supported = ground[below] || lakeBelow;
-    float fill = saturate(liquid[i] * (supported ? waterScale : 1.0) / capacity);
-    // A film over a full cell belongs to the same lake. Avoid a
-    // second interface that would hide the refracted surface below.
-    if (lakeBelow && liquid[i] < capacity * 0.0001)
-      fill = 0;
-    if (fill >= fullLevel) {
-      // Reuse exact DDA boundaries instead of recomputing the plane.
-      waterStart = begin;
-    } else if (fill > 0) {
-      float baseY = (float(p.y) - gridStart.y) * cellWidth;
-      float hit = clamp((baseY + fill * cellWidth) * inv.y, begin, next);
-      if (supported && liquid[i] >= 0.01 * capacity) {
-        float2 location = gridStart.xz + dir.xz * (hit / cellWidth);
-        fill = poolHeight(p, location, liquid, ground, waterScale);
-        hit = clamp((baseY + fill * cellWidth) * inv.y, begin, next);
-      }
-      if (dir.y < 0)
-        waterStart = hit;
-      else if (dir.y > 0) {
-        waterStart = begin;
-        waterEnd = hit;
-      } else if (baseY + fill * cellWidth > 0)
-        waterStart = begin;
-    }
+  int below = at(p - int3(0, 1, 0));
+  float depth = displayDepth(i, below, waterScale, liquid, ground);
+  if (depth <= 0)
+    return 0;
+  float fill = saturate(depth / capacity);
+  if (fill >= fullLevel)
+    return next - begin;
+
+  float baseY = (float(p.y) - gridStart.y) * cellWidth;
+  if (liquid[i] >= 0.01 * capacity && (ground[below] || liquid[below] >= capacity * fullLevel)) {
+    float hit = clamp((baseY + fill * cellWidth) * inv.y, begin, next);
+    float2 location = gridStart.xz + dir.xz * (hit / cellWidth);
+    fill = poolHeight(p, location, liquid, ground, waterScale);
   }
-  return float2(waterStart, waterEnd);
+  float thickness = fill * cellWidth;
+  if (dir.y == 0)
+    return thickness + baseY > 0 ? next - begin : 0;
+  float span = thickness * abs(inv.y);
+  float gap = dir.y < 0 ? bottomExit - next : begin - baseY * inv.y;
+  return clamp(span - max(gap, 0.0f), 0.0f, next - begin);
 }

@@ -15,6 +15,7 @@ class Atmosphere {
   Pipeline restrict_, relax_, correct_;
   Buffer coarseRhs_, correction_, coarseNext_;
   VolumeHierarchy hierarchy_;
+  float hierarchyWaterScale_ = -1;
   Pipeline initialize_, transport_, divergence_, jacobi_, jacobiPair_, project_, light_, measure_,
       dye_;
   Buffer field_, temporary_, terrain_, pressure_, scratch_, divergenceField_, budget_;
