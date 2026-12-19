@@ -14,7 +14,9 @@ class Atmosphere {
   using Buffer = NS::SharedPtr<MTL::Buffer>;
   Pipeline liquidFaces_, moveLiquid_;
   LiquidTiles liquidTiles_;
-  Pipeline buildWalls_, buildLayers_;
+  Pipeline buildWalls_, buildLayers_, buildCirculation_;
+  Buffer circulation_;
+  float cachedDepth_ = -1, cachedCenter_ = -1;
   Buffer walls_, heightAboveGround_, layers_, surfaceTemperature_;
   Buffer liquid_, flux_, remainder_;
   Pipeline restrict_, relax_, correct_;

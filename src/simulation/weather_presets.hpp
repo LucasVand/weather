@@ -39,7 +39,8 @@ struct Scenario {
 
   bool matches(const SimulationSettings& settings) const {
     const auto& w = settings.weather;
-    return w.shearHeight == shearHeight &&
+    return w.circulationSeconds == defaults.weather.circulationSeconds &&
+           w.shearHeight == shearHeight &&
            (shearHeight == 0 || (w.upperWind == upperWind && w.upperFrom == upperFrom)) &&
            w.wind == wind && w.windFrom == from && w.turbulence == turbulence &&
            w.convergence == inflow && w.convergenceCenter == 50 &&
@@ -58,6 +59,7 @@ struct Scenario {
     w.wind = wind;
     w.windFrom = from;
     w.turbulence = turbulence;
+    w.circulationSeconds = defaults.weather.circulationSeconds;
     w.convergence = inflow;
     w.convergenceCenter = 50;
     w.convergenceDepth = inflowDepth(settings.grid);
@@ -79,8 +81,8 @@ inline constexpr Scenario scenarios[] = {
      {77, 89, 92, 70, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20}, standard, 8},
     {"Elevated cloud layer", "A humid layer at 4-5 km favors elevated clouds over lower, drier air.",
      {75, 70, 65, 85, 96, 95, 60, 40, 30, 25, 20, 20, 20, 20}, standard, 5, 270, 0, 4, 3000, false, 64},
-    {"Converging rain band", "Opposing winds lift air beneath a moist layer at 3-4 km. Winds strengthen aloft.",
-     {65, 67, 78, 96, 90, 60, 35, 23, 21, 20, 20, 20, 20, 20},
-     standard, 2, 270, 0.2f, 10, 3800, true, 32, 10, 245, 5000},
+    {"Converging rain band", "North and south winds meet below a moist layer. Westerlies carry showers along the band.",
+     {68, 70, 78, 90, 50, 30, 25, 23, 21, 20, 20, 20, 20, 20},
+     standard, 2, 270, 0.2f, 7, 5000, true, 32, 8, 270, 5000},
 };
 }

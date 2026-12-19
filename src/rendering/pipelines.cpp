@@ -56,7 +56,7 @@ bool Renderer::initialize(MTL::Device* device, const GridLibrary& library, MTL::
          makePipeline(Stage::Haze, "skyVertex", "weatherHaze", true) &&
          makePipeline(Stage::Fields, "skyVertex", "weatherFields", true) &&
          makePipeline(Stage::Slice, "sliceVertex", "weatherFields") &&
-         makePipeline(Stage::Wind, "windVector", "boundsFragment") &&
+         makePipeline(Stage::Wind, "windArrow", "windFragment") &&
          makePipeline(Stage::Terrain, "terrainVertex", "terrainFragment", false, true) &&
          makePipeline(Stage::UI, "uiVertex", "uiFragment", true);
 }

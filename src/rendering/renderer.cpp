@@ -48,7 +48,12 @@ void drawLines(MTL::RenderCommandEncoder* encoder, const Scene& scene, Stage sta
   NS::UInteger vertices = 0;
   if (stage == Stage::Wind) {
     scene.atmosphere.bindWind(encoder);
-    vertices = 8 * 4 * 8 * 6;
+    const auto& s = scene.settings;
+    const int axis = s.weather.convergenceZ && !s.weather.flat ? 2 : 0;
+    WindArrowOptions arrows{s.windSamples, s.windLayer, s.singleWindLayer ? 1 : 4,
+                            s.windColors ? axis : -1};
+    encoder->setVertexBytes(&arrows, sizeof(arrows), 4);
+    vertices = arrows.samples * arrows.layers * arrows.samples * 6;
   } else if (stage == Stage::Grid) {
     const auto& size = scene.air.size;
     const auto nodes = size + 1;
@@ -196,7 +201,7 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
   drawVolume(sceneEncoder, scene, surface);
   if (!settings.isSlice()) {
     if (settings.activeOverlay() == 2)
-      drawLines(begin(Stage::Wind), scene, Stage::Wind);
+      drawLines(begin(Stage::Wind), scene, Stage::Wind, surface);
     if (scene.toolbar.showGrid)
       drawLines(begin(Stage::Grid), scene, Stage::Grid, surface);
     drawLines(begin(Stage::Bounds), scene, Stage::Bounds, surface);

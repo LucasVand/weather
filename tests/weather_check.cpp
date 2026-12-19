@@ -113,6 +113,39 @@ static void checkWeatherPresets() {
   }
 }
 
+// The unit circulation must conserve volume before terrain projection, even
+// across the periodic seam and at depths between grid faces.
+static void checkCirculation(const GridLibrary& library, MTL::CommandQueue* queue) {
+  auto pipeline = makeComputePipeline(queue->device(), library, Stage::Transport, "buildCirculation");
+  require(pipeline.get(), "Circulation pipeline failed");
+  const auto [width, height] = library.grid;
+  auto buffer = makeLabeledBuffer(queue->device(), "Test / Unit circulation",
+                                  width * height * 2 * sizeof(float), MTL::ResourceStorageModeShared);
+  WeatherParameters w{};
+  w.convergenceCenter = 31.25f;
+  w.convergenceDepth = 2575;
+  auto command = queue->commandBuffer();
+  auto encoder = command->computeCommandEncoder();
+  encoder->setComputePipelineState(pipeline.get());
+  encoder->setBytes(&w, sizeof(w), BufferParameters);
+  encoder->setBuffer(buffer.get(), 0, BufferCirculation);
+  encoder->dispatchThreads(MTL::Size(width, height, 1), MTL::Size(16, 8, 1));
+  encoder->endEncoding();
+  finish(command);
+  const auto field = static_cast<const float*>(buffer->contents());
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      int i = 2 * (x + width * y);
+      int left = 2 * ((x + width - 1) % width + width * y);
+      float below = y ? field[i + 1 - 2 * width] : 0;
+      float flux = field[i] - field[left] + field[i + 1] - below;
+      require(std::abs(flux) < 1e-5f, "Unbalanced circulation flux");
+      if (y >= 26)
+        require(field[i] == 0 && field[i + 1] == 0, "Circulation above selected depth");
+    }
+  }
+}
+
 // A small flat world isolates the humidity profile, wind spin-up and surface
 // energy from mountain lift. At noon the elevated blocker shades (8, 1, 8).
 static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
@@ -219,6 +252,11 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
     };
     require(parcel(0)[2 * axis] > 0 && parcel(32)[2 * axis] < 0,
             "Wind did not converge on the configured axis");
+    auto upper = [&](int pos) {
+      return data + 8 * (axis ? index(32, 12, pos) : index(pos, 12, 32));
+    };
+    require(upper(0)[2 * axis] < 0 && upper(32)[2 * axis] > 0,
+            "Upper flow must return away from the meeting line");
     require(parcel(16)[1] > 0 && parcel(48)[1] < 0,
             "Convergence should lift air at the selected position with compensating descent");
   }
@@ -750,6 +788,7 @@ int main(int argc, char** argv) try {
   checkTerrainFile(air, queue.get());
   checkHierarchy(shaders, queue.get());
   checkWeatherPresets();
+  checkCirculation(shaders, queue.get());
   checkConditions(library.get(), queue.get());
   checkDiagnostics(air, queue.get());
   checkSunMap(air, queue.get());

@@ -89,16 +89,22 @@ enum WeatherBuffer {
   BufferTiles = 25,
   BufferDispatch = 26,
   BufferHeightAboveGround = 27,
+  BufferCirculation = 28,
 };
 
 // One temperature and RH pair per kilometre, including a knot above the 12.8 km lid.
 enum { ProfileLevels = 14 };
+
+struct WindArrowOptions {
+  int samples, layer, layers, colorAxis;
+};
 
 struct WeatherParameters {
   float humidity[ProfileLevels];
   float temperature[ProfileLevels]; // Active reference profile in Celsius.
   float turbulence, convergence, convergenceCenter, convergenceDepth;
   int convergenceZ;
+  float circulationSeconds, surfaceDrag;
   float surfaceScale, evaporationScale, wind, windFrom;
   float upperWind, upperFrom, shearHeight;
   float mixing, entrainment, cooling;

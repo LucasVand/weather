@@ -78,3 +78,9 @@ fragment float4 gridFragment(GridVertex in [[stage_in]],
   clipWireframe(in.position, terrain);
   return float4(0.06, 0.13, 0.19, in.opacity);
 }
+
+fragment float4 windFragment(WindVertex in [[stage_in]],
+                             texture2d<half, access::read> terrain [[texture(1)]]) {
+  clipWireframe(in.position, terrain);
+  return float4(in.color, 1);
+}

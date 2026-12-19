@@ -41,15 +41,17 @@ Choose **Simulation → Conditions → Weather preset**, then **Apply and reset*
 | Elevated cloud layer | Clouds near a humid layer at 4–5 km, available on grids at least 64 cells tall |
 | Converging rain band | Moist inflow from north and south with showers near the meeting line |
 
-The [presets](src/simulation/weather_presets.hpp) configure air and wind without seeding cloud water. Terrain and elapsed time affect the outcome. Default starts at 68% relative humidity at the world floor. Converging rain band starts at 65%, with the moistest air at 3–4 km. Low stratus retains its humid surface layer. There is no minimum cloud height.
+The [presets](src/simulation/weather_presets.hpp) configure air and wind without seeding cloud water. Terrain and elapsed time affect the outcome. Default starts at 68% relative humidity at the world floor. Converging rain band starts at 68%, reaching 90% at 3 km. Low stratus retains its humid surface layer. There is no minimum cloud height.
 
 ### Wind and surface controls
 
 - **Thermal turbulence** adds repeatable warm and cool patches below 1.5 km at reset. During play it varies the surface exchange rate smoothly over space and time. Buoyancy generates motion. This approximation adds no water or clouds.
-- **Wind convergence** sets peak inflow on each side of a meeting line. East-west winds meet at a percentage measured from the west, north-south winds from the south. Inflow fades to zero at the chosen height above the world floor. Set depth above the terrain of interest. The flow spreads half a world away across the periodic boundary. Background wind adds to this flow and can overwhelm it. In 2D the axis is always east-west.
-- Set both amplitudes to zero to disable the extra forcing. Reset to clear any existing perturbations.
+- **Wind convergence** sets the target peak inflow on either side of a meeting line. East-west winds meet at a percentage from the west, north-south winds from the south. In 2D the axis is always east-west. Below half the selected depth the air moves inward. It rises near the line, returns outward in the upper half and descends half a domain away. Set depth above twice the terrain height to leave room for inflow.
+- **Response time** controls how quickly the cross-band and vertical velocities approach this circulation. Shorter times give stronger forcing. Setting inflow to zero disables it. The [stream function](shaders/simulation/forcing.metal) is sampled on grid corners, then differenced onto faces. The cached two-component table rebuilds when the grid, depth or centre changes. Terrain, buoyancy and pressure can redirect the actual flow.
+- **Wind shear** blends the horizontal background wind vectors from the floor to the upper altitude. The rain band uses westerlies of 2 m/s at the floor and 8 m/s at 5 km, parallel to the band. It targets 7 m/s peak inflow, 5 km circulation depth and a 60 s response. Along-band wind adjusts over 180 s.
+- **Surface drag** in Parameters slows horizontal flow at ground-contact cells. It uses the surface material's exchange coefficient and local speed. Set it to zero to disable friction.
 
-**Wind shear** in Conditions blends the horizontal velocity vectors from the world floor to a chosen altitude. Above it, the upper wind holds steady. The rain band uses 2 m/s from 270° at the floor and 10 m/s from 245° at 5 km. Convergence is added separately.
+To inspect the rain band, select **Simulation → View → Wind speed**, enable **Single arrow layer** and compare layer 16 (1.65 km) with layer 48 (4.85 km) on a grid at least 64 layers tall. Cyan arrows indicate northward flow and orange arrows southward for a north-south circulation. For east-west circulation the same colors indicate eastward and westward. White indicates a small component on the selected axis. The volume colors still show total speed throughout the world.
 
 **Simulation → Parameters** provides three live multipliers. Zero disables each process independently.
 
@@ -57,7 +59,7 @@ The [presets](src/simulation/weather_presets.hpp) configure air and wind without
 - **Cloud entrainment** exchanges heat and moisture across cloud gradients, especially near updrafts. Diluted droplets can evaporate during the next saturation adjustment.
 - **Air cooling** approximates longwave losses at 1.5 K per simulated day in clear air with up to 18 K/day extra at exposed cloud tops. The model estimates shielding from the parcel above. This is a simplified cooling rate, independent of the rendering settings.
 
-Wind direction is the bearing the air comes from, clockwise from north (+Z). A wind from 270° blows east (+X). Air starts calm and approaches the target speed with a three-minute relaxation time while the pressure solver redirects it around terrain. The 2D cross-section uses only the east-west component.
+Wind direction is the bearing the air comes from, clockwise from north (+Z). A wind from 270° blows east (+X). Air starts calm and the pressure solver redirects flow around terrain. The 2D cross-section uses only the east-west component.
 
 **Simulation → Parameters** controls surface energy and evaporation. The [surface model](shaders/simulation/surface.metal) tracks temperature separately from the air. It accounts for material albedo, thermal capacity, wetness, evaporation, wind, radiative cooling and heat exchange with the air and underlying ground. Direct sunlight uses the previous lighting update, including cloud and terrain shadows. Steps batched together share that shadow field. Coefficients are illustrative and snow does not melt.
 

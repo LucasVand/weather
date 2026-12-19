@@ -63,7 +63,8 @@ float3 transportWater(device const Parcel* field, int3 p) {
   return q * max(0.0, 1 - outgoing * field[i].outflow) + incoming;
 }
 
-kernel void transport(device float* surface [[buffer(BufferSurfaceTemperature)]],
+kernel void transport(device const float2* circulation [[buffer(BufferCirculation)]],
+                      device float* surface [[buffer(BufferSurfaceTemperature)]],
                       texture3d<float, access::read> volume [[texture(0)]],
                       device const AirLayer* layers [[buffer(BufferLayers)]],
                       device const uchar* walls [[buffer(BufferWalls)]],
@@ -97,6 +98,11 @@ kernel void transport(device float* surface [[buffer(BufferSurfaceTemperature)]]
     uchar below = ground[bed];
     int source = below == Water && liquid[i] == 0 ? bed : i;
     bool covered = p.y + 1 < dims.y && liquid[at(p + int3(0, 1, 0))] > 0;
+    // Bulk momentum flux into the surface, using material roughness and local wind.
+    if (mask & FloorWall) {
+      float drag = mix(thermal[below].exchange, thermal[Water].exchange, saturate(liquid[i] / 100));
+      a.flow.xz /= 1 + w.surfaceDrag * dt * drag * length(speed.xz) / dx;
+    }
     float skin = surface[i];
     // Modulate the exchange rate, keeping opposite energy transfers paired.
     float gust = w.turbulence > 0 ? 1 + 0.3 * w.turbulence * thermalPattern(p, w) : 1;
@@ -119,15 +125,7 @@ kernel void transport(device float* surface [[buffer(BufferSurfaceTemperature)]]
   float rain = max(0.0, a.water.z - w.threshold) * saturate(dt * w.conversion);
   a.water.z -= rain;
   a.water.w += rain;
-  // Meteorological bearing (from), clockwise from +Z north. Relax over
-  // three minutes so terrain can redirect the wind before it reaches full speed.
-  float2 target = windVector(w.wind, w.windFrom);
-  if (w.shearHeight > 0)
-    target = mix(target, windVector(w.upperWind, w.upperFrom),
-                 saturate((p.y + 0.5) * dx / w.shearHeight));
-  if (w.convergence > 0 && (p.y + 0.5) * dx < w.convergenceDepth)
-    target += convergingWind(p, w);
-  a.flow.xz += (target - a.flow.xz) * (1 - exp(-dt / 180.0));
+  a.flow = forcedWind(a.flow, p, circulation, w);
   // Virtual-temperature buoyancy relative to the undisturbed moist profile.
   float referenceVapour = layer.referenceVapour;
   float buoyancy = (a.water.x - layer.temperature) / layer.temperature +

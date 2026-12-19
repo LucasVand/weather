@@ -20,6 +20,8 @@ struct SimulationSettings {
                             .convergenceCenter = 50,
                             .convergenceDepth = 1500,
                             .convergenceZ = 0,
+                            .circulationSeconds = 60,
+                            .surfaceDrag = 1,
                             .surfaceScale = 1,
                             .evaporationScale = 1,
                             .wind = 5,
@@ -48,6 +50,10 @@ struct SimulationSettings {
   SimulationMode mode = SimulationMode::Weather;
   char diagnostics[256] = {};
   bool multigrid = false;
+  int windSamples = 8;
+  int windLayer = 16;
+  bool singleWindLayer = false;
+  bool windColors = true;
   int iterations = 16;
   float solarSpeed = 1;
   int stepsPerFrame = 1;

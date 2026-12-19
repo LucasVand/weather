@@ -113,12 +113,21 @@ private:
   }
   void transport() {
     begin(Stage::Transport);
+    encoder->setBuffer(simulation.circulation_.get(), 0, BufferCirculation);
     w.time += float(StepSeconds);
     if (w.cycle)
       w.hour = std::fmod(w.hour + settings.solarSpeed * float(StepSeconds) / 3600.0f, 24.0f);
     encoder->setBytes(&w, sizeof(w), BufferParameters);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
     encoder->setBuffer(simulation.temporary_.get(), 0, BufferOutput);
+    // The unit field is shared across the band. Strength and axis are applied at lookup.
+    if (w.convergence > 0 && (w.convergenceDepth != simulation.cachedDepth_ ||
+                              w.convergenceCenter != simulation.cachedCenter_)) {
+      encoder->setComputePipelineState(simulation.buildCirculation_.get());
+      encoder->dispatchThreads(MTL::Size(grid.width, grid.height, 1), MTL::Size(16, 8, 1));
+      simulation.cachedDepth_ = w.convergenceDepth;
+      simulation.cachedCenter_ = w.convergenceCenter;
+    }
     dispatch(simulation.transport_);
   }
 

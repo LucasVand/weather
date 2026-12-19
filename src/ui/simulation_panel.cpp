@@ -29,8 +29,23 @@ void drawWeatherView(SimulationSettings& settings) {
     }
     if (w.overlay) {
       ImGui::SliderFloat("Overlay opacity", &w.opacity, 0.05f, 1, "%.2f", clamp);
-      if (w.overlay == 2)
-        ImGui::TextUnformatted("Arrows sample wind direction throughout the volume.");
+      if (w.overlay == 2) {
+        ImGui::SliderInt("Arrows per side", &settings.windSamples, 4, 24, "%d", clamp);
+        ImGui::Checkbox("Single arrow layer", &settings.singleWindLayer);
+        if (settings.singleWindLayer) {
+          ImGui::SliderInt("Arrow layer", &settings.windLayer, 0, settings.grid.height - 1, "%d", clamp);
+          ImGui::Text("Altitude %.2f km above floor", (settings.windLayer + 0.5) / double(CellsPerKm));
+        }
+        ImGui::Checkbox("Color arrows by direction", &settings.windColors);
+        if (settings.windColors) {
+          const bool ns = w.convergenceZ && !w.flat;
+          ImGui::TextColored({0.2f, 0.9f, 1, 1}, ns ? "Northward" : "Eastward");
+          ImGui::SameLine();
+          ImGui::TextColored({1, 0.55f, 0.15f, 1}, ns ? "Southward" : "Westward");
+          ImGui::SameLine();
+          ImGui::TextUnformatted("White near zero");
+        }
+      }
     }
     ImGui::SliderFloat("Water height (visual)", &w.waterScale, 1, 20000, "%.0fx",
                        clamp | ImGuiSliderFlags_Logarithmic);
@@ -102,8 +117,9 @@ void drawWind(SimulationSettings& settings) {
                      &w.convergenceCenter, 0, 100, "%.0f%%", clamp);
   ImGui::SliderFloat("Depth", &w.convergenceDepth, 300, settings.grid.height * CellMetres,
                      "%.0f m", clamp);
-  ImGui::TextWrapped("Inflow fades with height above the world floor. Set background speed "
-                     "below inflow for opposing winds.");
+  ImGui::SliderFloat("Response time", &w.circulationSeconds, 15, 300, "%.0f s", clamp);
+  ImGui::TextWrapped("Air flows inward below half depth and outward above it. Shorter "
+                     "response times drive the circulation more strongly.");
   ImGui::EndDisabled();
 
   ImGui::SeparatorText("Thermal turbulence");
@@ -202,6 +218,7 @@ void drawConditions(SimulationSettings& settings) {
 void drawForcing(SimulationSettings& settings) {
   auto& w = settings.weather;
   ImGui::SeparatorText("Forcing");
+  ImGui::SliderFloat("Surface drag", &w.surfaceDrag, 0, 3, "%.2fx", clamp);
   ImGui::SliderFloat("Surface energy", &w.surfaceScale, 0, 2, "%.2fx", clamp);
   ImGui::SliderFloat("Evaporation", &w.evaporationScale, 0, 3, "%.2fx", clamp);
   ImGui::SliderFloat("Boundary mixing", &w.mixing, 0, 2, "%.2fx", clamp);

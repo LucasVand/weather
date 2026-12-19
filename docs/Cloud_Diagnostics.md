@@ -61,3 +61,15 @@ The cloud layer rises in this case, but the drier lower atmosphere and revised f
 On the same generated 128³ grid, the wind overlay samples four heights above the world floor. At 1.65 km, 52 of 64 sample positions were air. After one minute, 22 had southward flow. After one hour, only four did. At that hour the mean northward component was +1.74 m/s in the southern half and +1.23 m/s in the northern half. At 4.85, 8.05 and 11.25 km all 192 samples had northward flow. These counts use centred parcel velocities at the arrow positions before camera occlusion.
 
 The prescribed opposing flow is a target relaxed over 180 seconds, tapering to zero at 3.8 km. It does not guarantee sustained head-on flow after pressure correction and transport. Speed colours alone cannot distinguish directions. A height-selectable arrow layer would make the lower flow easier to inspect.
+
+## Rain band with a stream-function circulation
+
+On the same generated 128³ grid, the updated preset produced the following mean northward velocities at the original arrow sample positions after 1,800 steps. Negative values indicate southward motion.
+
+| Altitude | Southern half | Northern half |
+|---|---:|---:|
+| 1.65 km | +1.76 m/s | −2.09 m/s |
+| 2.45 km | +0.74 m/s | −0.83 m/s |
+| 4.85 km | −2.69 m/s | +2.70 m/s |
+
+The lower flow converged and the upper flow returned outward. Averaged across air cells within 750 m of the centre line at 2.45 km, uplift was 1.73 m/s at 15 minutes and 0.08 m/s at one hour. A circulation target does not guarantee a persistent updraft at every point. At one hour the median cloud base was 2,150 m above local terrain, 68.52% of columns contained cloud and mean accumulated surface rainfall was 1.34 mm. This run used 30-step batches and changed both the forcing and the initial humidity profile.

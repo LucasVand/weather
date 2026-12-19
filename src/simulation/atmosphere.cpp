@@ -40,6 +40,11 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   liquid_ = buffer("Water / Liquid depth per cell", 4);
   remainder_ = buffer("Water / Liquid rounding remainder", 4);
   flux_ = buffer("Water / Face flux", 16);
+  buildCirculation_ = makeComputePipeline(device, library, Stage::Transport, "buildCirculation");
+  circulation_ = makeLabeledBuffer(device, "Wind / Cross-band and vertical unit velocities",
+                                   grid_.width * grid_.height * 2 * sizeof(float),
+                                   MTL::ResourceStorageModePrivate);
+  cachedDepth_ = -1;
   buildWalls_ = makeComputePipeline(device, library, Stage::Initialize, "buildWalls");
   buildLayers_ = makeComputePipeline(device, library, Stage::Initialize, "buildLayers");
   surfaceTemperature_ = buffer("Weather / Surface skin temperature (K)", 4);
@@ -65,7 +70,8 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   desc->setPixelFormat(MTL::PixelFormatR16Float);
   transmissionGrid_ = texture("Lighting / Local sun transmission");
   shadowMap_ = texture("Lighting / Sun-aligned volumetric shadow map");
-  return surfaceTemperature_ && buildWalls_ && buildLayers_ && walls_ && heightAboveGround_ && layers_ &&
+  return buildCirculation_ && circulation_ &&
+         surfaceTemperature_ && buildWalls_ && buildLayers_ && walls_ && heightAboveGround_ && layers_ &&
          liquidTiles_.initialize(device, library) && transmission_ && sunMap_ &&
          transmissionGrid_ && shadowMap_ &&
          liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
