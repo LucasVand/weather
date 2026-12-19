@@ -318,23 +318,6 @@ void profiles(Form& f, Interface* ui, SimulationSettings* s) {
     f.slider(@"Humidity (%)", w->humidity[level], 0, 100, 0, @"Relative humidity at this height. At 100% the air is saturated.");
     f.slider(@"Temperature (°C)", s->startingTemperature[level], -80, 45, 1, @"Initial air temperature and buoyancy reference at this level.");
   }
-  if (w->loadedTerrain) return;
-  f.section(@"Generated terrain");
-  f.note(@"Changing these options immediately restarts the simulation.");
-  f.check(@"2D cross-section", w->flat, @"Limit movement to the east–west and vertical axes.", ^(bool v) {
-    w->flat = v;
-    ui->panels[MacMenu::Wind].dirty = true;
-    s->reset = true;
-  });
-  f.check(@"Start with full basin", w->fullBasin, @"Fill the basin on reset instead of starting with shallow surface water.", ^(bool v) {
-    w->fullBasin = v;
-    ui->panels[MacMenu::Profiles].dirty = true;
-    w->waterScale = v ? 1 : 10000;
-    s->reset = true;
-  });
-  if (!w->fullBasin)
-    f.number(@"Slope water (mm)", 0, 20, 2, @"Water depth initially distributed on slopes.",
-             ^{ return double(w->initialWater); }, ^(double v) { w->initialWater = v; s->reset = true; });
 }
 
 void physics(Form& f, SimulationSettings* s) {
