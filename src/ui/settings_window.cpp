@@ -85,13 +85,19 @@ void drawWeatherView(SimulationSettings& settings) {
 void drawInitialConditions(SimulationSettings& settings) {
   auto& w = settings.weather;
   ImGui::SeparatorText("Initial conditions (restart on change)");
+  if (w.loadedTerrain)
+    ImGui::TextDisabled("Terrain and full water cells come from the file.");
+  ImGui::BeginDisabled(w.loadedTerrain);
   bool flat = w.flat;
   if (ImGui::Checkbox("2D cross-section", &flat)) {
     w.flat = flat;
     settings.reset = true;
   }
+  ImGui::EndDisabled();
   if (ImGui::SliderFloat("Humidity fraction", &w.humidity, 0, 1, "%.2f", clamp))
     settings.reset = true;
+  if (w.loadedTerrain)
+    return;
   bool fullBasin = w.fullBasin;
   if (ImGui::Checkbox("Start with full basin", &fullBasin)) {
     w.fullBasin = fullBasin;

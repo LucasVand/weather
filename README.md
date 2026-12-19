@@ -21,6 +21,12 @@ The app starts paused. Press Space to play or pause, Right Arrow to step and R t
 
 Each build directory contains a clangd `compile_commands.json` and the precompiled `sky.metallib`. Run `ctest --preset release` or `ctest --preset debug` for the solver regression suite and a one-frame render. The tests require Metal and the render test opens a window.
 
+## Terrain files
+
+Use **Terrain → Save terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Load terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Restore generated terrain** returns to the procedural world.
+
+Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. The file must match the current grid dimensions and contain both air and solid ground.
+
 ## Where to make changes
 
 | Area | Starting point |

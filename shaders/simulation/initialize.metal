@@ -10,16 +10,25 @@ kernel void initializeWeather(device Parcel* output [[buffer(BufferOutput)]],
   int3 p = int3(tid);
   int i = at(p);
   float3 q = float3(p) + 0.5;
-  float2 point = float2(q.x, w.flat ? CellsAcross * 0.5 : q.z);
-  int height = surfaceHeight(point);
-  int depth = height - p.y;
-  ground[i] = terrainMaterial(point, height, depth);
-  if (w.fullBasin)
-    liquid[i] = depth < 0 && p.y <= lakeLevel ? capacity : 0;
-  else
-    liquid[i] = depth == -1 && height >= lakeLevel && height < lakeLevel + 4 ? w.initialWater : 0;
-  if (liquid[i] >= capacity)
-    ground[i] = Water;
+  bool blockedEast;
+  if (w.loadedTerrain) {
+    // The imported grid is immutable, so adjacent cells are safe to read here.
+    liquid[i] = ground[i] == Water ? capacity : 0;
+    blockedEast = ground[at(p + int3(1, 0, 0))] != Air;
+  } else {
+    float2 point = float2(q.x, w.flat ? CellsAcross * 0.5 : q.z);
+    int height = surfaceHeight(point);
+    int depth = height - p.y;
+    ground[i] = terrainMaterial(point, height, depth);
+    if (w.fullBasin)
+      liquid[i] = depth < 0 && p.y <= lakeLevel ? capacity : 0;
+    else
+      liquid[i] = depth == -1 && height >= lakeLevel && height < lakeLevel + 4 ? w.initialWater : 0;
+    if (liquid[i] >= capacity)
+      ground[i] = Water;
+    float east = fmod(q.x + 1, float(CellsAcross));
+    blockedEast = p.y <= surfaceHeight(float2(east, point.y)) || (w.fullBasin && p.y <= lakeLevel);
+  }
   remainder[i] = 0;
   pressure[i] = 0;
   divergence[i] = 0;
@@ -28,8 +37,7 @@ kernel void initializeWeather(device Parcel* output [[buffer(BufferOutput)]],
   float t = ambient(y);
   float vapour = saturation(t, y) * w.humidity;
   Parcel parcel = {float3(w.wind, 0, 0), float4(t, vapour, 0, 0)};
-  float east = fmod(q.x + 1, float(CellsAcross));
-  if (p.y <= surfaceHeight(float2(east, point.y)) || (w.fullBasin && p.y <= lakeLevel))
+  if (blockedEast)
     parcel.flow.x = 0;
   if (ground[i])
     parcel = Parcel{float3(0), float4(0)};

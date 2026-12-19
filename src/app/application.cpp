@@ -78,6 +78,7 @@ int Application::run(bool singleFrame) {
     if (!handleInput(float(eventStart - lastInput) * 1e-9f))
       return 0;
     lastInput = eventStart;
+    terrainMenu();
     toolbar_.frame(settings_);
     if (settings_.openSettings) {
       controls_.show();

@@ -1,6 +1,10 @@
 #include "simulation/air_simulation.hpp"
 #include "simulation/atmosphere.hpp"
 #include "simulation/volume_hierarchy.hpp"
+#include "simulation/terrain_file.hpp"
+#include <filesystem>
+#include <fstream>
+#include <unistd.h>
 #include <stdexcept>
 #include <cstring>
 #include <numeric>
@@ -230,6 +234,49 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
   std::puts("GPU stage counts and profiled solver comparison passed");
 }
 
+static void checkTerrainFile(Atmosphere& air, MTL::CommandQueue* queue) {
+  SimulationSettings settings;
+  auto reset = [&] {
+    auto command = queue->commandBuffer();
+    air.update(command, settings, 0);
+    finish(command);
+    air.collect(settings);
+  };
+  reset();
+  const double liquid = settings.metrics.liquid;
+  auto bytes = static_cast<const uint8_t*>(air.terrain()->contents());
+  std::vector<uint8_t> original(bytes, bytes + TerrainFile::cells);
+  auto edited = original;
+  edited.back() = 3; // A rock at the ceiling distinguishes import from regeneration.
+  std::string dir = (std::filesystem::temp_directory_path() / "weather-XXXXXX").string();
+  require(mkdtemp(dir.data()), "Could not create terrain test directory");
+  auto path = dir + "/terrain.gz";
+  require(TerrainFile::save(path, edited).empty(), "Terrain save failed");
+  std::ifstream file(path, std::ios::binary);
+  require(file.get() == 0x1f && file.get() == 0x8b, "Missing gzip signature");
+  file.close();
+  std::vector<uint8_t> loaded;
+  require(TerrainFile::load(path, loaded).empty() && loaded == edited, "Terrain round trip failed");
+  require(air.installTerrain(loaded), "Terrain upload failed");
+  settings.weather.loadedTerrain = true;
+  settings.weather.fullBasin = false;
+  reset();
+  reset();
+  require(!std::memcmp(air.terrain()->contents(), edited.data(), edited.size()),
+          "Reset overwrote imported terrain");
+  require(liquid > 0 && settings.metrics.liquid == liquid, "Imported lake volume changed");
+  std::filesystem::resize_file(path, std::filesystem::file_size(path) - 4);
+  require(!TerrainFile::load(path, loaded).empty() && loaded == edited,
+          "Truncated gzip changed terrain");
+  settings.weather.loadedTerrain = false;
+  settings.weather.fullBasin = true;
+  reset();
+  require(!std::memcmp(air.terrain()->contents(), original.data(), original.size()),
+          "Could not restore generated terrain");
+  std::filesystem::remove(path);
+  std::filesystem::remove(dir);
+}
+
 static void checkAcoustic(MTL::Library* library, MTL::CommandQueue* queue) {
   AirSimulation air;
   require(air.initialize(queue->device(), library, {16, 8, 16}), "Acoustic setup failed");
@@ -387,6 +434,7 @@ int main() try {
   require(library.get(), "Could not load Metal library");
   Atmosphere air;
   require(air.initialize(device.get(), library.get()), "Atmosphere initialization failed");
+  checkTerrainFile(air, queue.get());
   checkHierarchy(library.get(), queue.get());
   checkSunMap(air, queue.get());
   checkPerformanceWindow();

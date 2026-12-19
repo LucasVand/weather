@@ -5,6 +5,7 @@
 #include "ui/settings_window.hpp"
 #include "ui/toolbar.hpp"
 #include <QuartzCore/QuartzCore.hpp>
+#include <future>
 
 class Application {
 public:
@@ -26,6 +27,8 @@ private:
   Toolbar toolbar_;
   SettingsWindow controls_;
   Performance perf_;
+  std::future<std::string> terrainPath_;
+  void terrainMenu();
 
   float lastHour_ = -1, lastExtinction_ = -1, lastWaterScale_ = -1;
   bool handleInput(float seconds);

@@ -6,6 +6,8 @@
 class Toolbar {
 public:
   bool sampleGpu() const { return showStats_ && gpuSampling_; }
+  enum class TerrainAction { None, Load, Save, Generated };
+  TerrainAction terrainAction = TerrainAction::None;
   bool paused = true;
   bool showGrid = false;
   bool initialize(SDL_Window* window, MTL::Device* device);

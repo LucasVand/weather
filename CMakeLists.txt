@@ -5,6 +5,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     message(FATAL_ERROR "Weather requires macOS and Metal")
 endif()
 
+find_package(ZLIB REQUIRED)
 include(cmake/Dependencies.cmake)
 include(cmake/Shaders.cmake)
 
@@ -12,12 +13,13 @@ add_library(weather_core STATIC
     src/gpu/performance.cpp
     src/simulation/air_simulation.cpp
     src/simulation/atmosphere.cpp
+    src/simulation/terrain_file.cpp
     src/simulation/weather_step.cpp)
 target_compile_features(weather_core PUBLIC cxx_std_20)
 target_include_directories(weather_core PUBLIC src)
 target_include_directories(weather_core SYSTEM PUBLIC "${metal_cpp_SOURCE_DIR}")
 target_compile_definitions(weather_core PUBLIC WEATHER_SHADER_LIBRARY="${shader_library}")
-target_link_libraries(weather_core PUBLIC "-framework Metal" "-framework QuartzCore" "-framework Foundation")
+target_link_libraries(weather_core PUBLIC ZLIB::ZLIB "-framework Metal" "-framework QuartzCore" "-framework Foundation")
 add_dependencies(weather_core weather_shaders)
 
 add_executable(weather
@@ -25,6 +27,7 @@ add_executable(weather
     src/gpu/metal.cpp
     src/app/application.cpp
     src/app/input.cpp
+    src/app/terrain_menu.cpp
     src/rendering/lake_ray_queue.cpp
     src/rendering/pipelines.cpp
     src/rendering/renderer.cpp

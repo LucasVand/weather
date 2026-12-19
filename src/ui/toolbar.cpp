@@ -74,6 +74,24 @@ void Toolbar::frame(SimulationSettings& settings) {
   if (ImGui::Button("Settings"))
     settings.openSettings = true;
   ImGui::SameLine();
+  ImGui::BeginDisabled(terrainAction != TerrainAction::None);
+  if (ImGui::Button("Terrain"))
+    ImGui::OpenPopup("Terrain files");
+  if (ImGui::BeginPopup("Terrain files")) {
+    ImGui::TextDisabled(settings.weather.loadedTerrain ? "Loaded terrain" : "Generated terrain");
+    if (ImGui::MenuItem("Load terrain..."))
+      terrainAction = TerrainAction::Load;
+    if (ImGui::MenuItem("Save terrain...", nullptr, false,
+                        settings.mode == SimulationMode::Weather && !settings.reset))
+      terrainAction = TerrainAction::Save;
+    if (ImGui::MenuItem("Restore generated terrain", nullptr, false, settings.weather.loadedTerrain))
+      terrainAction = TerrainAction::Generated;
+    ImGui::Separator();
+    ImGui::TextDisabled("Loading restarts weather and pauses.");
+    ImGui::EndPopup();
+  }
+  ImGui::EndDisabled();
+  ImGui::SameLine();
   if (ImGui::Button("View"))
     ImGui::OpenPopup("Views");
   if (ImGui::BeginPopup("Views")) {

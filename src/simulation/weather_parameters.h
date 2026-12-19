@@ -3,6 +3,7 @@
 // Shared by Metal and the host. X and Z are horizontal, Y is altitude.
 enum WeatherScale {
   WaterMaterial = 4,
+  TerrainMaterialCount = 8,
   PressureTile = 8,
   CellMetres = 100,
   StepSeconds = 2,
@@ -75,7 +76,7 @@ struct WeatherParameters {
   int overlay;
   float opacity, minimum, maximum;
   float initialWater, waterScale;
-  int fullBasin;
+  int fullBasin, loadedTerrain;
 };
 
 // The last three words of the queue header are Metal indirect dispatch arguments.

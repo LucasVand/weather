@@ -65,6 +65,18 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
          temporary_ && terrain_ && pressure_ && scratch_ && divergenceField_ && budget_ && volume_;
 }
 
+bool Atmosphere::installTerrain(std::span<const uint8_t> ids) {
+  if (ids.size() != cells)
+    return false;
+  // In-flight draws may still reference the old grid.
+  auto grid = makeLabeledBuffer(terrain_->device(), "Weather / Imported terrain material IDs",
+                                ids.data(), ids.size(), MTL::ResourceStorageModeShared);
+  if (!grid)
+    return false;
+  terrain_ = std::move(grid);
+  return true;
+}
+
 void Atmosphere::collect(SimulationSettings& settings) {
   if (!measurement_ || measurement_->status() < MTL::CommandBufferStatusCompleted)
     return;

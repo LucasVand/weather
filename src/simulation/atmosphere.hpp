@@ -4,6 +4,7 @@
 #include "simulation/volume_hierarchy.hpp"
 #include <Metal/Metal.hpp>
 #include <cmath>
+#include <span>
 #include <cstdio>
 
 class Atmosphere {
@@ -34,6 +35,7 @@ public:
   void update(MTL::CommandBuffer* command, SimulationSettings& settings, int steps,
               StageProfiler* profile = nullptr);
 
+  bool installTerrain(std::span<const uint8_t> ids);
   MTL::Buffer* terrain() const { return terrain_.get(); }
   MTL::Texture* volume() const { return volume_.get(); }
 
