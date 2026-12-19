@@ -146,7 +146,8 @@ struct Interface {
                                  seconds/60%60,seconds%60] : @"Pulse";
     if (![time isEqual:clock.stringValue]) clock.stringValue = time;
   }
-  int terrain = 0, preset = 0, grid = 0, suggestion = 0;
+  int terrain = 0, preset = 0, suggestion = 0;
+  GridSize defaultGrid{};
   GridSize previousGrid{};
   bool wasWeather = true, wasLoaded = false;
   bool background = false;
@@ -165,7 +166,8 @@ struct Interface {
 
 void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
   auto* panel = &ui->panels[MacMenu::Terrain];
-  auto environments = [NSMutableArray arrayWithObject:@"Current terrain"];
+  enum { Current, Default, FirstMap };
+  auto environments = [NSMutableArray arrayWithObjects:@"Current terrain", @"Default terrain", nil];
   for (auto& e : TerrainFile::environments)
     [environments addObject:str(e.label)];
   auto presets = [NSMutableArray array];
@@ -179,7 +181,7 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
       @"Choose a starting point. You can change either part before loading.", ^(int i) {
     ui->suggestion = i;
     if (!i) return;
-    constexpr int terrains[] = {0,1,4,5,7}, weather[] = {0,1,4,6,5};
+    constexpr int terrains[] = {Current, FirstMap, FirstMap+3, FirstMap+4, FirstMap+6}, weather[] = {0,1,4,6,5};
     ui->terrain = terrains[i];
     ui->preset = weather[i];
     panel->dirty = true;
@@ -189,11 +191,35 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
     auto item = [suggestions itemAtIndex:i];
     item.image = [NSImage imageWithSystemSymbolName:icons[i] accessibilityDescription:nil];
   }
-  f.choice(@"Terrain", environments, ui->terrain, @"Keep your current map or load a bundled environment.", ^(int i) {
+  f.choice(@"Terrain", environments, ui->terrain, @"Keep this map, resize the default terrain, or load a bundled environment.", ^(int i) {
     ui->suggestion = 0;
+    if (i == Default && ui->terrain != Default)
+      ui->defaultGrid = s->grid;
     ui->terrain = i;
     panel->dirty = true;
   });
+  GridSize grid = s->grid;
+  if (ui->terrain == Default) {
+    grid = ui->defaultGrid;
+    auto names = [NSMutableArray array];
+    std::vector<GridSize> sizes;
+    int selected = 0;
+    for (int width : {64, 128, 256}) {
+      for (int height : {32, 64, 128}) {
+        GridSize size{width, height};
+        if (!size.supported()) continue;
+        if (size == grid) selected = int(sizes.size());
+        sizes.push_back(size);
+        [names addObject:[NSString stringWithFormat:@"%d × %d × %d", width, width, height]];
+      }
+    }
+    f.choice(@"Grid size", names, selected, @"Width, depth and height in 100-meter cells.", ^(int i) {
+      ui->defaultGrid = sizes.at(i);
+      panel->dirty = true;
+    });
+  } else if (ui->terrain >= FirstMap) {
+    grid = GridSize{std::atoi(TerrainFile::environments[ui->terrain - FirstMap].label)};
+  }
   f.choice(@"Weather", presets, ui->preset, @"Sets starting profiles, background wind and convergence.", ^(int i) {
     ui->suggestion = 0;
     ui->preset = i;
@@ -201,19 +227,22 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
   });
   auto& scenario = WeatherPresets::scenarios[ui->preset];
   f.note(str(scenario.description), 42);
-  int width = ui->terrain ? std::atoi(TerrainFile::environments[ui->terrain-1].label) : s->grid.width;
-  int height = ui->terrain ? GridSize{width}.height : s->grid.height;
-  bool valid = height >= scenario.minimumLayers;
+  bool valid = grid.height >= scenario.minimumLayers;
   f.note(valid ? [NSString stringWithFormat:@"%d × %d × %d cells  ·  %.1f km high%@",
-      width,width,height,height/double(CellsPerKm),width==256 ? @"  ·  Higher GPU load" : @""]
+      grid.width, grid.width, grid.height, grid.height/double(CellsPerKm), grid.width==256 ? @"  ·  Higher GPU load" : @""]
       : @"This preset needs at least 64 vertical layers. Select a taller map.", 32);
   auto apply = f.button(ui->terrain ? @"Load Scene" : @"Apply Weather and Restart",
       @"Replace the current simulation and pause at the beginning. Press Space in the main window to play.", ^{
     if (toolbar->terrainAction != Toolbar::TerrainAction::None) return;
-    if (ui->terrain) {
-      toolbar->environmentPath = TerrainFile::environments[ui->terrain-1].path();
+    if (ui->terrain != Current) {
       toolbar->scenePreset = ui->preset;
-      toolbar->terrainAction = Toolbar::TerrainAction::Load;
+      if (ui->terrain == Default) {
+        toolbar->generatedGrid = ui->defaultGrid;
+        toolbar->terrainAction = Toolbar::TerrainAction::Generated;
+      } else {
+        toolbar->environmentPath = TerrainFile::environments[ui->terrain - FirstMap].path();
+        toolbar->terrainAction = Toolbar::TerrainAction::Load;
+      }
     } else {
       WeatherPresets::scenarios[ui->preset].apply(*s);
       s->selectMode(SimulationMode::Weather);
@@ -226,25 +255,8 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
   }, true);
   apply.enabled = valid;
   f.note(@"Replaces the current weather and starts paused. Press Space in the main window to play.");
-
-  f.section(@"Generate a new terrain");
-  auto names = [NSMutableArray array];
-  std::vector<GridSize> grids;
-  for (int w : {64,128,256}) for (int h : {32,64,128}) {
-    if (!GridSize{w,h}.supported()) continue;
-    grids.push_back({w,h});
-    [names addObject:[NSString stringWithFormat:@"%d × %d × %d",w,w,h]];
-    if (!ui->grid && s->grid == grids.back()) ui->grid = int(grids.size());
-  }
-  f.choice(@"Grid size", names, ui->grid-1, @"Width, depth and height in 100-meter cells.",
-           ^(int i) { ui->grid = i+1; });
-  f.button(@"Generate Terrain", @"Replace the map with procedural terrain using the current weather settings.", ^{
-    if (toolbar->terrainAction != Toolbar::TerrainAction::None) return;
-    toolbar->generatedGrid = grids.at(ui->grid-1);
-    toolbar->terrainAction = Toolbar::TerrainAction::Generated;
-    ui->invalidate();
-    [panel->window orderOut:nil];
-  });
+  // Leave room for the size picker without resizing the window on selection.
+  if (ui->terrain != Default) f.y += 33;
 }
 
 void wind(Form& f, Interface* ui, SimulationSettings* s) {

@@ -80,7 +80,7 @@ Water up to 10 mm deep on land darkens the top face and adds a view-dependent sk
 
 ## Terrain files
 
-Use **File → Save Terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **File → Choose Scene… → Generate Terrain** creates a procedural world at the selected size. Both actions restart the simulation paused.
+Use **File → Save Terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. To use the generated world, open **File → Choose Scene…**, select **Default terrain**, choose a **Grid size** and **Weather** preset, then click **Load Scene**. Both actions restart the simulation paused.
 
 Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. Files must contain both air and solid ground. Loading uses the exact stored dimensions and material IDs. Unsupported sizes are rejected before replacing the current map.
 
