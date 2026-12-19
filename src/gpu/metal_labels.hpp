@@ -13,6 +13,7 @@ enum class Stage {
   Relax,
   Correct,
   Projection,
+  LiquidTiles,
   Faces,
   Liquid,
   Acoustic,
@@ -80,6 +81,8 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Pressure / Apply coarse correction");
   case Stage::Projection:
     return metalLabel("Atmosphere / Project velocity and settle rain");
+  case Stage::LiquidTiles:
+    return metalLabel("Liquid / Identify and compact active tiles");
   case Stage::Faces:
     return metalLabel("Liquid / Compute face transfers");
   case Stage::Liquid:

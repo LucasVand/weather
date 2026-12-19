@@ -1,52 +1,12 @@
-#include "ui/settings_window.hpp"
+#include "ui/toolbar.hpp"
 #include "ui/overlays.hpp"
 #include <imgui.h>
-#include <imgui_impl_sdl3.h>
-#include <imgui_impl_sdlrenderer3.h>
-
-void SettingsWindow::show() {
-  if (!window_) {
-    if (!SDL_CreateWindowAndRenderer("Simulation Settings", 440, 620, SDL_WINDOW_HIGH_PIXEL_DENSITY,
-                                     &window_, &renderer_)) {
-      SDL_Log("Opening settings failed: %s", SDL_GetError());
-      return;
-    }
-    IMGUI_CHECKVERSION();
-    context_ = ImGui::CreateContext();
-    ImGui::SetCurrentContext(context_);
-    auto& io = ImGui::GetIO();
-    io.IniFilename = nullptr;
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    ImGui_ImplSDL3_InitForSDLRenderer(window_, renderer_);
-    ImGui_ImplSDLRenderer3_Init(renderer_);
-  }
-  SDL_ShowWindow(window_);
-  SDL_RaiseWindow(window_);
-  visible_ = true;
-}
-
-bool SettingsWindow::handle(const SDL_Event& event) {
-  if (!window_ || SDL_GetWindowFromEvent(&event) != window_)
-    return false;
-  ImGui::SetCurrentContext(context_);
-  ImGui_ImplSDL3_ProcessEvent(&event);
-  if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-    SDL_HideWindow(window_);
-    visible_ = false;
-  }
-  return true;
-}
+#include <algorithm>
 
 namespace {
 constexpr auto clamp = ImGuiSliderFlags_AlwaysClamp;
 void drawWeatherView(SimulationSettings& settings) {
   auto& w = settings.weather;
-  ImGui::Text("Elapsed %.0f s   |   %d m cells   |   %d s step", w.time, CellMetres, StepSeconds);
-  ImGui::Text("%.1f x %.1f km, %.1f km high   |   Ticks every 1 km",
-              settings.grid.width * CellMetres / 1000.0, settings.grid.width * CellMetres / 1000.0,
-              settings.grid.height * CellMetres / 1000.0);
-  ImGui::TextUnformatted(settings.diagnostics);
-  ImGui::SeparatorText("View");
   static constexpr const char* modes[] = {
       "Cloud volume", "Velocity XYZ",      "Pressure",
       "Divergence",   "Relative humidity", "Cloud water",      "Temperature anomaly",
@@ -139,18 +99,21 @@ void drawRainAndPressure(SimulationSettings& settings) {
 
 } // namespace
 
-void SettingsWindow::draw(SimulationSettings& settings) {
-  if (!visible_)
+void Toolbar::simulationPanel(SimulationSettings& settings) {
+  auto display = ImGui::GetIO().DisplaySize;
+  ImGui::SetNextWindowPos({10, 64}, ImGuiCond_Appearing);
+  ImGui::SetNextWindowSize({std::min(450.f, display.x - 20), std::min(440.f, display.y - 74)},
+                           ImGuiCond_Appearing);
+  if (!ImGui::Begin("Simulation", &showSimulation_)) {
+    ImGui::End();
     return;
-  ImGui::SetCurrentContext(context_);
-  ImGui_ImplSDLRenderer3_NewFrame();
-  ImGui_ImplSDL3_NewFrame();
-  ImGui::NewFrame();
-  ImGui::SetNextWindowPos({0, 0});
-  ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {18, 14});
-  ImGui::Begin("Controls", nullptr,
-               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+  }
+  const auto grid = settings.grid;
+  ImGui::Text("%s   |   %d x %d x %d   |   %d cells", paused ? "Paused" : "Running",
+              grid.width, grid.width, grid.height, grid.cells());
+  const double km = double(CellMetres) / 1000.0;
+  ImGui::Text("%.1f x %.1f x %.1f km   |   %d m cells", grid.width * km, grid.width * km,
+              grid.height * km, CellMetres);
   auto modeButton = [&](const char* title, SimulationMode mode) {
     if (ImGui::RadioButton(title, settings.mode == mode))
       settings.selectMode(mode);
@@ -170,29 +133,25 @@ void SettingsWindow::draw(SimulationSettings& settings) {
     }
     ImGui::SliderFloat("Pressure gain", &settings.pressureGain, 6, 24, "%.1f", clamp);
   } else {
-    drawWeatherView(settings);
-    drawInitialConditions(settings);
-    drawForcing(settings);
-    drawRainAndPressure(settings);
+    ImGui::Text("Elapsed %.0f s   |   %d s per step", settings.weather.time, StepSeconds);
+    ImGui::Text("%s   |   %d pressure iterations",
+                settings.multigrid ? "Two-level" : "Jacobi", settings.iterations);
+    ImGui::SeparatorText("Diagnostics");
+    ImGui::Checkbox("Run diagnostics", &settings.diagnosticsEnabled);
+    if (settings.diagnosticsEnabled) {
+      ImGui::SameLine();
+      ImGui::TextDisabled("Up to 2 samples/s");
+      ImGui::TextUnformatted(settings.diagnostics[0] ? settings.diagnostics : "Sampling...");
+      ImGui::TextDisabled("Drift since first sample or reset");
+    }
+    if (ImGui::CollapsingHeader("View"))
+      drawWeatherView(settings);
+    if (ImGui::CollapsingHeader("Parameters")) {
+      drawInitialConditions(settings);
+      drawForcing(settings);
+      drawRainAndPressure(settings);
+    }
   }
   ImGui::PopItemWidth();
   ImGui::End();
-  ImGui::PopStyleVar();
-  ImGui::Render();
-  auto scale = ImGui::GetIO().DisplayFramebufferScale;
-  SDL_SetRenderScale(renderer_, scale.x, scale.y);
-  SDL_RenderClear(renderer_);
-  ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer_);
-  SDL_RenderPresent(renderer_);
-}
-
-SettingsWindow::~SettingsWindow() {
-  if (!window_)
-    return;
-  ImGui::SetCurrentContext(context_);
-  ImGui_ImplSDLRenderer3_Shutdown();
-  ImGui_ImplSDL3_Shutdown();
-  ImGui::DestroyContext();
-  SDL_DestroyRenderer(renderer_);
-  SDL_DestroyWindow(window_);
 }

@@ -2,7 +2,6 @@
 #include "rendering/renderer.hpp"
 #include "simulation/air_simulation.hpp"
 #include "simulation/atmosphere.hpp"
-#include "ui/settings_window.hpp"
 #include "ui/toolbar.hpp"
 #include <QuartzCore/QuartzCore.hpp>
 #include <future>
@@ -26,7 +25,6 @@ private:
   AirSimulation acoustic_;
   SimulationSettings settings_;
   Toolbar toolbar_;
-  SettingsWindow controls_;
   Performance perf_;
   std::future<std::string> terrainPath_;
   bool configureGrid(GridSize grid, std::span<const uint8_t> terrain = {});

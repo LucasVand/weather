@@ -40,7 +40,12 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   budget_ = buffer("Water / Evaporation and precipitation totals", 8);
   liquid_ = buffer("Water / Liquid depth per cell", 4);
   remainder_ = buffer("Water / Liquid rounding remainder", 4);
-  flux_ = buffer("Water / Face flux and pressure wall flags", 16);
+  flux_ = buffer("Water / Face flux", 16);
+  buildWalls_ = makeComputePipeline(device, library, Stage::Initialize, "buildWalls");
+  buildLayers_ = makeComputePipeline(device, library, Stage::Initialize, "buildLayers");
+  walls_ = buffer("Weather / Terrain boundary masks", 1);
+  layers_ = makeLabeledBuffer(device, "Weather / Reference atmosphere by altitude",
+                              grid_.height * 3 * sizeof(float), MTL::ResourceStorageModePrivate);
   auto desc = NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
   desc->setTextureType(MTL::TextureType3D);
   desc->setWidth(grid_.width);
@@ -59,7 +64,8 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   desc->setPixelFormat(MTL::PixelFormatR16Float);
   transmissionGrid_ = texture("Lighting / Local sun transmission");
   shadowMap_ = texture("Lighting / Sun-aligned volumetric shadow map");
-  return transmission_ && sunMap_ && transmissionGrid_ && shadowMap_ &&
+  return buildWalls_ && buildLayers_ && walls_ && layers_ && liquidTiles_.initialize(device, library) &&
+         transmission_ && sunMap_ && transmissionGrid_ && shadowMap_ &&
          moistureOutflow_ && liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
          restrict_ && relax_ && correct_ && coarseRhs_ && correction_ && coarseNext_ && measure_ &&
          totals_ && initialize_ && transport_ && divergence_ &&
@@ -77,6 +83,33 @@ bool Atmosphere::installTerrain(std::span<const uint8_t> ids) {
     return false;
   terrain_ = std::move(grid);
   return true;
+}
+
+bool Atmosphere::diagnosticsDue(SimulationSettings& settings, int steps, uint64_t nowMs) {
+  if (settings.reset || !settings.diagnosticsEnabled || settings.mode != SimulationMode::Weather) {
+    if (nextDiagnostics_ || measurement_ || hasBaseline_)
+      clearDiagnostics(settings);
+    nextDiagnostics_ = 0;
+    diagnosticsDirty_ = false;
+    if (!settings.diagnosticsEnabled || settings.mode != SimulationMode::Weather)
+      return false;
+  }
+
+  // A newly enabled panel needs a sample even while paused. Keep a pending
+  // change until it has been measured, including the final step before pause.
+  diagnosticsDirty_ |= steps > 0 || !nextDiagnostics_;
+  if (!diagnosticsDirty_ || measurement_ || nowMs < nextDiagnostics_)
+    return false;
+  nextDiagnostics_ = nowMs + 500;
+  diagnosticsDirty_ = settings.reset && steps > 0; // Reset samples precede stepping.
+  return true;
+}
+
+void Atmosphere::clearDiagnostics(SimulationSettings& settings) {
+  measurement_.reset();
+  hasBaseline_ = false;
+  settings.metrics = {};
+  settings.diagnostics[0] = 0;
 }
 
 void Atmosphere::collect(SimulationSettings& settings) {
@@ -98,8 +131,10 @@ void Atmosphere::collect(SimulationSettings& settings) {
     basinWater += basin[4 * i] + basin[4 * i + 1] * basin[4 * i + 2];
     basinCells += basin[4 * i + 1];
   }
-  if (baseline_)
+  if (!hasBaseline_) {
     initialWater_ = sums[0] + sums[7];
+    hasBaseline_ = true;
+  }
   const double area = grid_.width * grid_.width;
   settings.metrics = {sums[0] / area,
                       sums[3] / area,

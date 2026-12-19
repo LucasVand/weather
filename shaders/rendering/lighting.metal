@@ -26,20 +26,21 @@ inline SunSweep sunSweep(float3 sun) {
           x ? dims.yz : dims.xz, x ? dims.x : dims.y};
 }
 
-inline float opticalDepth(float4 water, float height, float coefficient) {
-  float density = 101325 * exp(-height / 8500) / (287 * max(water.x, 180.0));
+inline float opticalDepth(float4 water, float pressure, float coefficient) {
+  float density = pressure / (287 * max(water.x, 180.0));
   return coefficient * dx * density * (water.z + 0.025 * water.w);
 }
 
 // Precompute transmittance across each slab. Filtering transmittance gives
 // partial coverage at hard silhouettes without smearing the accumulated map.
-kernel void sunTransmission(device const Parcel* field [[buffer(BufferInput)]],
+kernel void sunTransmission(device const AirLayer* layers [[buffer(BufferLayers)]],
+                            device const Parcel* field [[buffer(BufferInput)]],
                             device const uchar* ground [[buffer(BufferTerrain)]],
                             constant WeatherParameters& w [[buffer(BufferParameters)]],
                             texture3d<half, access::write> local [[texture(1)]],
                             uint3 tid [[thread_position_in_grid]]) {
   int i = at(int3(tid));
-  float tau = opticalDepth(field[i].water, (tid.y + 0.5) * dx, w.extinction);
+  float tau = opticalDepth(field[i].water, layers[tid.y].pressure, w.extinction);
   float t = ground[i] ? 0 : exp(-tau * sunSweep(sunshine(w.hour)).path);
   local.write(half4(t), tid);
 }
@@ -80,7 +81,8 @@ kernel void traceSunMap(constant WeatherParameters& w [[buffer(BufferParameters)
 
 // Undo the fractional shear once per receiver. Clouds, water, terrain and
 // atmospheric scattering share this world-space result for the entire frame.
-kernel void illuminate(device const Parcel* field [[buffer(BufferInput)]],
+kernel void illuminate(device const AirLayer* layers [[buffer(BufferLayers)]],
+                       device const Parcel* field [[buffer(BufferInput)]],
                        device const uchar* ground [[buffer(BufferTerrain)]],
                        constant WeatherParameters& w [[buffer(BufferParameters)]],
                        texture3d<half> shadow [[texture(2)]],
@@ -104,6 +106,6 @@ kernel void illuminate(device const Parcel* field [[buffer(BufferInput)]],
     light = shadow.sample(linearFilter, (float3(p) + 0.5f - delta) / float3(dims), level(0)).x;
   }
   float4 air = field[i].water;
-  float tau = opticalDepth(air, (tid.y + 0.5) * dx, w.extinction);
+  float tau = opticalDepth(air, layers[tid.y].pressure, w.extinction);
   volume.write(float4(tau, light, air.w * 1000, 0), tid);
 }

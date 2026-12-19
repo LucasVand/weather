@@ -62,7 +62,8 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   const bool volumeChanged = settings_.mode == SimulationMode::Weather &&
                              (weather.hour != lastHour_ || weather.extinction != lastExtinction_ ||
                               weather.waterScale != lastWaterScale_);
-  if (!settings_.reset && !count && !volumeChanged)
+  const bool sample = atmosphere_.diagnosticsDue(settings_, count, SDL_GetTicks());
+  if (!settings_.reset && !count && !volumeChanged && !sample)
     return true;
   auto compute = queue_->commandBuffer();
   if (settings_.mode == SimulationMode::Acoustic) {
@@ -74,9 +75,15 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
     for (int i = 0; i < count; ++i)
       acoustic_.step(compute, profile);
   } else {
+    if (!count && !settings_.reset && !volumeChanged) {
+      compute->setLabel(metalLabel("Weather / Sample paused simulation"));
+      atmosphere_.sampleDiagnostics(compute, settings_, profile);
+      compute->commit();
+      return true;
+    }
     const char* label = count ? "Weather / Advance simulation" : "Weather / Refresh lighting";
     compute->setLabel(metalLabel(settings_.reset ? "Weather / Reset world" : label));
-    atmosphere_.update(compute, settings_, count, profile);
+    atmosphere_.update(compute, settings_, count, profile, sample);
     relight = true;
     lastHour_ = weather.hour;
     lastExtinction_ = weather.extinction;
@@ -108,11 +115,6 @@ int Application::run(bool singleFrame) {
     lastInput = eventStart;
     terrainMenu();
     toolbar_.frame(settings_, camera_);
-    if (settings_.openSettings) {
-      controls_.show();
-      settings_.openSettings = false;
-    }
-    controls_.draw(settings_);
     const auto waitStart = SDL_GetTicksNS();
     perf_.events.record((waitStart - eventStart) * 1e-6);
     auto drawable = layer_->nextDrawable();

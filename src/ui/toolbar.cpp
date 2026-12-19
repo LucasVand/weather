@@ -73,8 +73,8 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
   if (ImGui::Button("Performance"))
     showStats_ = !showStats_;
   ImGui::SameLine();
-  if (ImGui::Button("Settings"))
-    settings.openSettings = true;
+  if (ImGui::Button("Simulation"))
+    showSimulation_ = !showSimulation_;
   ImGui::SameLine();
   ImGui::BeginDisabled(terrainAction != TerrainAction::None);
   if (ImGui::Button("Terrain"))
@@ -144,6 +144,8 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
   if (ImGui::Button(paused ? "Play" : "Pause", {64, 0}))
     paused = !paused;
   ImGui::End();
+  if (showSimulation_)
+    simulationPanel(settings);
   if (int overlay = settings.activeOverlay())
     drawOverlayLegend(overlays[overlay]);
   if (settings.reset) {

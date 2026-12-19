@@ -27,15 +27,15 @@ Parcel sampleAir(device const Parcel* field, device const uchar* ground, float3 
   return Parcel{sum.flow / weight, sum.water / weight};
 }
 
-void equilibrate(thread float4& air, float height) {
-  float deficit = saturation(air.x, height) - air.y;
+void equilibrate(thread float4& air, float pressure) {
+  float deficit = saturationAtPressure(air.x, pressure) - air.y;
   if (deficit >= 0 && air.z + air.w == 0)
     return;
   float lo = -min(air.z + air.w, max(deficit, 0.0));
   float hi = min(air.y, max(-deficit, 0.0));
   for (int k = 0; k < 12; k++) {
     float mid = 0.5 * (lo + hi);
-    if (air.y - mid > saturation(air.x + latent * mid, height))
+    if (air.y - mid > saturationAtPressure(air.x + latent * mid, pressure))
       lo = mid;
     else
       hi = mid;
@@ -77,7 +77,9 @@ float3 transportWater(device const Parcel* field, device const float* scale, int
   return q * max(0.0, 1 - outgoing * scale[i]) + incoming;
 }
 
-kernel void transport(device const Parcel* old [[buffer(BufferInput)]],
+kernel void transport(device const AirLayer* layers [[buffer(BufferLayers)]],
+                      device const uchar* walls [[buffer(BufferWalls)]],
+                      device const Parcel* old [[buffer(BufferInput)]],
                       device Parcel* out [[buffer(BufferOutput)]],
                       device const uchar* ground [[buffer(BufferTerrain)]],
                       constant WeatherParameters& w [[buffer(BufferParameters)]],
@@ -96,7 +98,7 @@ kernel void transport(device const Parcel* old [[buffer(BufferInput)]],
   float3 departure = float3(p) - speed * (dt / dx);
   Parcel a = sampleAir(old, ground, departure, p);
   a.water.yzw = transportWater(old, scale, p);
-  float y = (p.y + 0.5) * dx;
+  AirLayer layer = layers[p.y];
   int bed = at(p - int3(0, 1, 0));
   uchar below = ground[bed];
   int sourceCell = below == Water && liquid[i] == 0 ? bed : i;
@@ -113,7 +115,7 @@ kernel void transport(device const Parcel* old [[buffer(BufferInput)]],
     }
     // Bulk moisture transfer falls to zero as surface air saturates.
     // At 30 mg/kg/s the exchange timescale is about 330 s.
-    float deficit = max(saturation(a.water.x, y) - a.water.y, 0.0);
+    float deficit = max(saturationAtPressure(a.water.x, layer.pressure) - a.water.y, 0.0);
     float exchange = w.moisture * sun * max(patch, wet) / 0.01;
     bool covered = p.y + 1 < dims.y && liquid[at(p + int3(0, 1, 0))] > 0;
     float evaporated =
@@ -123,21 +125,22 @@ kernel void transport(device const Parcel* old [[buffer(BufferInput)]],
     a.water.y += source;
     budget[i].x += source * dx;
   }
-  equilibrate(a.water, y);
+  equilibrate(a.water, layer.pressure);
   float rain = max(0.0, a.water.z - w.threshold) * saturate(dt * w.conversion);
   a.water.z -= rain;
   a.water.w += rain;
   a.flow.x += (w.wind - a.flow.x) * 0.003;
   // Virtual-temperature buoyancy relative to the undisturbed moist profile.
-  float referenceVapour = w.humidity * saturation(ambient(y), y);
-  float buoyancy = (a.water.x - ambient(y)) / ambient(y) + 0.61 * (a.water.y - referenceVapour);
+  float referenceVapour = w.humidity * layer.saturation;
+  float buoyancy = (a.water.x - layer.temperature) / layer.temperature +
+                   0.61 * (a.water.y - referenceVapour);
   a.flow.y += 9.81 * dt * (buoyancy - a.water.z - a.water.w);
   a.flow.xyz = clamp(a.flow.xyz, -35.0, 35.0);
-  if (ground[at(p + int3(1, 0, 0))])
+  if (walls[i] & EastWall)
     a.flow.x = 0;
-  if (p.y == CellsHigh - 1 || ground[at(p + int3(0, 1, 0))])
+  if (p.y == CellsHigh - 1 || (walls[i] & CeilingWall))
     a.flow.y = 0;
-  if (w.flat || ground[at(p + int3(0, 0, 1))])
+  if (w.flat || (walls[i] & PositiveZWall))
     a.flow.z = 0;
   out[i] = a;
 }

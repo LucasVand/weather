@@ -83,6 +83,11 @@ enum WeatherBuffer {
   BufferWaterScale = 19,
   BufferLakeHits = 20,
   BufferLakeQueue = 21,
+  BufferWalls = 22,
+  BufferLayers = 23,
+  BufferWet = 24,
+  BufferTiles = 25,
+  BufferDispatch = 26,
 };
 
 struct WeatherParameters {

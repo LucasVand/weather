@@ -3,7 +3,7 @@
 bool Application::handleInput(float seconds) {
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
-    if (controls_.handle(event) || toolbar_.handle(event))
+    if (toolbar_.handle(event))
       continue;
     if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
       return false;

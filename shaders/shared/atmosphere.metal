@@ -16,10 +16,23 @@ int gridIndex(int3 p, int width, int height) {
 int at(int3 p) { return gridIndex(p, CellsAcross, CellsHigh); }
 
 float ambient(float y) { return 288.15 - 0.0065 * y; }
-float saturation(float t, float y) {
+// Two bits per axis, negative face first. The seventh bit marks a solid cell.
+enum WallMask {
+  EastWall = 1 << 1, FloorWall = 1 << 2, CeilingWall = 1 << 3,
+  PositiveZWall = 1 << 5, SolidCell = 1 << 6
+};
+
+struct AirLayer {
+  float temperature, pressure, saturation;
+};
+float airPressure(float y) { return 101325 * exp(-y / 8500); }
+float saturationAtPressure(float t, float pressure) {
   float c = clamp(t - 273.15, -80.0, 45.0);
   float es = 610.94 * exp(17.625 * c / (c + 243.04));
-  return 0.622 * es / (101325 * exp(-y / 8500) - es);
+  return 0.622 * es / (pressure - es);
+}
+float saturation(float t, float y) {
+  return saturationAtPressure(t, airPressure(y));
 }
 float3 centered(device const Parcel* field, int3 p) {
   return 0.5 * (field[at(p)].flow.xyz + float3(field[at(p - int3(1, 0, 0))].flow.x,

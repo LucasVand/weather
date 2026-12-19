@@ -33,7 +33,7 @@ add_executable(weather
     src/rendering/pipelines.cpp
     src/rendering/renderer.cpp
     src/rendering/terrain_mesh.cpp
-    src/ui/settings_window.cpp
+    src/ui/simulation_panel.cpp
     src/ui/overlays.cpp
     src/ui/toolbar.cpp
     src/ui/performance_panel.cpp)

@@ -17,9 +17,13 @@ public:
       : simulation(owner), grid(owner.grid_), command(buffer), settings(options), w(options.weather),
         profile(profiler) {}
 
-  void encode(int steps) {
-    if (settings.reset)
+  void encode(int steps, bool sample) {
+    if (settings.reset) {
+      simulation.clearDiagnostics(settings);
       reset();
+      if (sample)
+        measure();
+    }
     for (int i = 0; i < steps; ++i) {
       transport();
       solvePressure();
@@ -29,14 +33,23 @@ public:
     if (settings.reset || steps || simulation.hierarchyWaterScale_ != w.waterScale)
       buildHierarchy();
     prepareVolume();
-    if (!simulation.measurement_)
-      measure(false);
+    if (sample && !simulation.measurement_)
+      measure();
+    finish();
+  }
+
+  void diagnosticsOnly() {
+    measure();
+    finish();
+  }
+
+private:
+  void finish() {
     if (!profile)
       encoder->popDebugGroup();
     encoder->endEncoding();
   }
 
-private:
   // Sampled frames require a fresh set of bindings at each timestamp boundary.
   void begin(Stage stage, unsigned calls = 1) {
     if (encoder && !profile) {
@@ -51,6 +64,8 @@ private:
                               : metalLabel("Weather / Simulation and volume preparation"));
     if (!profile)
       encoder->pushDebugGroup(stageLabel(stage));
+    encoder->setBuffer(simulation.walls_.get(), 0, BufferWalls);
+    encoder->setBuffer(simulation.layers_.get(), 0, BufferLayers);
     encoder->setBuffer(simulation.terrain_.get(), 0, BufferTerrain);
     encoder->setBuffer(simulation.divergenceField_.get(), 0, BufferDivergence);
     encoder->setBuffer(simulation.budget_.get(), 0, BufferWaterBudget);
@@ -69,22 +84,23 @@ private:
     encoder->setBuffer(simulation.pressure_.get(), 0, BufferPressure);
     encoder->dispatchThreads(MTL::Size(grid.width, grid.height, grid.width), MTL::Size(8, 4, 4));
   }
-  void measure(bool baseline) {
+  void measure() {
     begin(Stage::Diagnostics);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
     encoder->setBuffer(simulation.totals_.get(), 0, BufferColumnTotals);
     encoder->setComputePipelineState(simulation.measure_.get());
     encoder->dispatchThreads(MTL::Size(grid.width, grid.width, 1), MTL::Size(8, 8, 1));
     simulation.measurement_ = NS::RetainPtr(command);
-    simulation.baseline_ = baseline;
   }
   void reset() {
     w.time = 0;
     begin(Stage::Initialize);
     encoder->setBytes(&w, sizeof(w), BufferParameters);
     encoder->setBuffer(simulation.field_.get(), 0, BufferOutput);
+    encoder->setComputePipelineState(simulation.buildLayers_.get());
+    encoder->dispatchThreads(MTL::Size(grid.height, 1, 1), MTL::Size(32, 1, 1));
     dispatch(simulation.initialize_);
-    measure(true);
+    dispatch(simulation.buildWalls_);
   }
   void transport() {
     begin(Stage::Outflow);
@@ -168,10 +184,12 @@ private:
     // The pressure scratch buffer is free until the next pressure solve.
     encoder->setBuffer(simulation.scratch_.get(), 0, BufferDeposits);
     dispatch(simulation.project_);
+    begin(Stage::LiquidTiles);
+    simulation.liquidTiles_.build(encoder);
     begin(Stage::Faces);
-    dispatch(simulation.liquidFaces_);
+    simulation.liquidTiles_.dispatch(encoder, simulation.liquidFaces_.get());
     begin(Stage::Liquid);
-    dispatch(simulation.moveLiquid_);
+    simulation.liquidTiles_.dispatch(encoder, simulation.moveLiquid_.get());
   }
   void buildHierarchy() {
     begin(Stage::Occupancy);
@@ -203,6 +221,12 @@ private:
 };
 
 void Atmosphere::update(MTL::CommandBuffer* command, SimulationSettings& settings, int steps,
-                        StageProfiler* profile) {
-  Update(*this, command, settings, profile).encode(steps);
+                        StageProfiler* profile, bool sample) {
+  Update(*this, command, settings, profile).encode(steps, sample && settings.diagnosticsEnabled);
+}
+
+void Atmosphere::sampleDiagnostics(MTL::CommandBuffer* command, SimulationSettings& settings,
+                                   StageProfiler* profile) {
+  if (settings.diagnosticsEnabled && !measurement_)
+    Update(*this, command, settings, profile).diagnosticsOnly();
 }

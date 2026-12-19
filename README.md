@@ -19,6 +19,8 @@ Use `--no-focus` to open the window without taking keyboard focus. For a single 
 
 The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit, scroll to zoom and press Home to reset the camera. Choose **Camera → Free Fly** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Home restores the default orbit view.
 
+Open **Simulation** for grid dimensions, elapsed time, solver controls and view options. **Run diagnostics** is off by default. It samples the water budget and velocity divergence up to twice per second and only refreshes a paused simulation when needed. Water drift uses the first sample after enabling diagnostics or resetting the world as its baseline.
+
 Each build directory contains a clangd `compile_commands.json` and the precompiled `sky.metallib`. Run `ctest --preset release` or `ctest --preset debug` for the solver regression suite and a one-frame render. The tests require Metal and the render test opens a window.
 
 ## Terrain files

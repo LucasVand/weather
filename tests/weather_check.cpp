@@ -91,6 +91,32 @@ static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue)
 }
 
 // Read sunlight from the same RGBA16Float texture sampled by the renderer.
+static void checkDiagnostics(Atmosphere& air, MTL::CommandQueue* queue) {
+  SimulationSettings settings;
+  require(!air.diagnosticsDue(settings, 0, 0), "Diagnostics must default to off");
+  auto reset = queue->commandBuffer();
+  air.update(reset, settings, 0);
+  finish(reset);
+  air.collect(settings);
+  require(!settings.diagnostics[0], "Disabled diagnostics emitted a sample");
+
+  settings.reset = false;
+  settings.diagnosticsEnabled = true;
+  require(air.diagnosticsDue(settings, 0, 100), "Missing paused initial sample");
+  auto sample = queue->commandBuffer();
+  air.sampleDiagnostics(sample, settings, nullptr);
+  finish(sample);
+  air.collect(settings);
+  require(settings.metrics.liquid > 0 && settings.metrics.drift == 0,
+          "Paused sample did not establish a baseline");
+  require(!air.diagnosticsDue(settings, 0, 600), "Repeated unchanged paused sample");
+  require(air.diagnosticsDue(settings, 1, 601) && !air.diagnosticsDue(settings, 1, 1100) &&
+              air.diagnosticsDue(settings, 0, 1101), "Incorrect diagnostics interval");
+  settings.diagnosticsEnabled = false;
+  require(!air.diagnosticsDue(settings, 1, 2000) && !settings.diagnostics[0],
+          "Disabling diagnostics retained stale data");
+}
+
 static void checkSunMap(Atmosphere& air, MTL::CommandQueue* queue) {
   SimulationSettings settings;
   auto reset = queue->commandBuffer();
@@ -203,7 +229,7 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
   if (!profiler.available())
     return;
   auto run = [&](StageProfiler* profile) {
-    SimulationSettings settings;
+    SimulationSettings settings{.diagnosticsEnabled = true};
     settings.multigrid = true;
     settings.iterations = 15;
     auto reset = queue->commandBuffer();
@@ -224,7 +250,8 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
   auto reference = run(nullptr);
   auto sampled = run(profiler.begin(true));
   profiler.collect();
-  require(profiler.times[size_t(Stage::Jacobi)].samples == 30 &&
+  require(profiler.times[size_t(Stage::LiquidTiles)].samples == 2 &&
+              profiler.times[size_t(Stage::Jacobi)].samples == 30 &&
               profiler.times[size_t(Stage::PressureSolve)].samples == 2 &&
               profiler.times[size_t(Stage::Illumination)].samples == 1 &&
               profiler.times[size_t(Stage::Diagnostics)].mean() > 0,
@@ -237,7 +264,7 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
 }
 
 static void checkTerrainFile(Atmosphere& air, MTL::CommandQueue* queue) {
-  SimulationSettings settings;
+  SimulationSettings settings{.diagnosticsEnabled = true};
   auto reset = [&] {
     auto command = queue->commandBuffer();
     air.update(command, settings, 0);
@@ -321,6 +348,10 @@ static void checkLiquid(const GridLibrary& library, MTL::CommandQueue* queue) {
   std::fill_n(solid, cells, 0);
   std::fill_n(rain, cells, 0.0f);
   const int source = cells / 2 + 10 * library.grid.width + 30;
+  // Poison skipped flux, then cross both periodic seams and rain into a dry tile.
+  std::fill_n(static_cast<float*>(flux->contents()), cells * 4, 999.0f);
+  water[0] = 10;
+  rain[cells - 1 - 10 * library.grid.width] = 3;
   water[source] = 100;
   solid[source + 1] = 1;
   rain[source + 10] = 2;
@@ -334,26 +365,32 @@ static void checkLiquid(const GridLibrary& library, MTL::CommandQueue* queue) {
   encoder->setBuffer(flux.get(), 0, BufferFlux);
   encoder->setBuffer(deposits.get(), 0, BufferDeposits);
   encoder->setBuffer(remainder.get(), 0, BufferRemainder);
+  LiquidTiles tiles;
+  require(tiles.initialize(queue->device(), library), "Liquid tile setup failed");
+  tiles.build(encoder);
   for (auto stage : {Stage::Faces, Stage::Liquid}) {
     auto pipeline = makeComputePipeline(device, library, stage,
                                         stage == Stage::Faces ? "liquidFaces" : "moveLiquid");
     require(pipeline.get(), "Liquid pipeline failed");
-    encoder->setComputePipelineState(pipeline.get());
-    encoder->dispatchThreads(MTL::Size(library.grid.width, library.grid.height, library.grid.width), MTL::Size(8, 4, 4));
+    tiles.dispatch(encoder, pipeline.get());
   }
   encoder->endEncoding();
   finish(command);
+  require(water[library.grid.width - 1] > 0 &&
+              water[cells - library.grid.width * library.grid.height] > 0,
+          "Water failed to cross wrapped tile faces");
+  require(water[cells - 1 - 10 * library.grid.width] == 3, "Isolated rain deposit lost");
   require(water[source - library.grid.width] > water[source - 1] && water[source - 1] > 0,
           "Gravity or spreading failed");
   require(water[source + 1] == 0 && water[source + 10] == 2, "Wall or rain deposit failed");
   require(water[source + 20 + library.grid.width] > 0, "Pressure failed to lift excess liquid");
   require(*std::min_element(water, water + cells) >= 0, "Negative liquid");
-  require(std::abs(std::accumulate(water, water + cells, 0.0) - 110102) < 0.01,
+  require(std::abs(std::accumulate(water, water + cells, 0.0) - 110115) < 0.01,
           "Liquid mass changed");
 }
 
 static void replay(Atmosphere& air, MTL::CommandQueue* queue, bool multigrid) {
-  SimulationSettings settings;
+  SimulationSettings settings{.diagnosticsEnabled = true};
   settings.multigrid = multigrid;
   auto reset = queue->commandBuffer();
   reset->setLabel(metalLabel("Weather replay / Reset basin"));
@@ -386,7 +423,7 @@ static void replay(Atmosphere& air, MTL::CommandQueue* queue, bool multigrid) {
 }
 
 static void checkDryStart(Atmosphere& air, MTL::CommandQueue* queue) {
-  SimulationSettings settings;
+  SimulationSettings settings{.diagnosticsEnabled = true};
   settings.weather.fullBasin = 0;
   settings.weather.initialWater = 0;
   settings.weather.humidity = 1;
@@ -410,7 +447,7 @@ static void checkDryStart(Atmosphere& air, MTL::CommandQueue* queue) {
 }
 
 static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float humidity, bool heat) {
-  SimulationSettings settings;
+  SimulationSettings settings{.diagnosticsEnabled = true};
   settings.weather.fullBasin = 0;
   settings.weather.flat = 1;
   settings.weather.wind = 0;
@@ -446,7 +483,7 @@ static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue) {
     const auto& ids = map.ids;
     require(ids.size() == air.terrain()->length(), "Incorrect GPU grid allocation");
     require(air.installTerrain(ids), "Environment upload failed");
-    SimulationSettings settings;
+    SimulationSettings settings{.diagnosticsEnabled = true};
     settings.grid = map.grid;
     settings.weather.loadedTerrain = true;
     auto command = queue->commandBuffer();
@@ -495,6 +532,7 @@ int main(int argc, char** argv) try {
   require(air.initialize(device.get(), shaders), "Atmosphere initialization failed");
   checkTerrainFile(air, queue.get());
   checkHierarchy(shaders, queue.get());
+  checkDiagnostics(air, queue.get());
   checkSunMap(air, queue.get());
   checkPerformanceWindow();
   checkModes();

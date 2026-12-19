@@ -1,4 +1,12 @@
-kernel void initializeWeather(device Parcel* output [[buffer(BufferOutput)]],
+kernel void buildLayers(device AirLayer* layers [[buffer(BufferLayers)]],
+                        uint index [[thread_position_in_grid]]) {
+  float y = (index + 0.5) * dx;
+  float t = ambient(y), pressure = airPressure(y);
+  layers[index] = AirLayer{t, pressure, saturationAtPressure(t, pressure)};
+}
+
+kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayers)]],
+                              device Parcel* output [[buffer(BufferOutput)]],
                               device uchar* ground [[buffer(BufferTerrain)]],
                               constant WeatherParameters& w [[buffer(BufferParameters)]],
                               device float* pressure [[buffer(BufferPressure)]],
@@ -33,9 +41,8 @@ kernel void initializeWeather(device Parcel* output [[buffer(BufferOutput)]],
   pressure[i] = 0;
   divergence[i] = 0;
   budget[i] = 0;
-  float y = q.y * dx;
-  float t = ambient(y);
-  float vapour = saturation(t, y) * w.humidity;
+  float t = layers[p.y].temperature;
+  float vapour = layers[p.y].saturation * w.humidity;
   Parcel parcel = {float3(w.wind, 0, 0), float4(t, vapour, 0, 0)};
   if (blockedEast)
     parcel.flow.x = 0;

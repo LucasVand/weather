@@ -25,6 +25,8 @@ public:
 private:
   struct ImGuiContext* context_ = nullptr;
   NS::SharedPtr<MTL::Texture> atlas_;
+  bool showSimulation_ = false;
+  void simulationPanel(SimulationSettings& settings);
   bool showStats_ = false;
   bool gpuSampling_ = true;
   void performancePanel();

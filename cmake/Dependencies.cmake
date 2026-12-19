@@ -14,8 +14,7 @@ add_library(weather_ui STATIC
     ${imgui_SOURCE_DIR}/imgui_draw.cpp
     ${imgui_SOURCE_DIR}/imgui_tables.cpp
     ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp)
 target_include_directories(weather_ui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_compile_features(weather_ui PRIVATE cxx_std_20)
 target_link_libraries(weather_ui PUBLIC SDL3::SDL3)

@@ -37,7 +37,7 @@ struct SimulationSettings {
   int stepsPerFrame = 1;
   float pulseAmplitude = 0.10f;
   float pressureGain = 12;
-  bool openSettings = false;
+  bool diagnosticsEnabled = false;
   bool reset = true;
   bool stepOnce = false;
 

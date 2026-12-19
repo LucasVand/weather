@@ -161,6 +161,7 @@ void Toolbar::performancePanel() {
         stage(Stage::Relax, "  Coarse solve (12)", true);
         stage(Stage::Correct, "  Apply correction", true);
         stage(Stage::Projection, "Projection and rain");
+        stage(Stage::LiquidTiles, "Active liquid tiles");
         stage(Stage::Faces, "Liquid transfers");
         stage(Stage::Liquid, "Liquid movement");
         stage(Stage::SunTransmission, "Sun transmission");

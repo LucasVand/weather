@@ -1,5 +1,6 @@
 #pragma once
 #include "gpu/performance.hpp"
+#include "simulation/liquid_tiles.hpp"
 #include "simulation/simulation_settings.hpp"
 #include "simulation/volume_hierarchy.hpp"
 #include <Metal/Metal.hpp>
@@ -12,6 +13,9 @@ class Atmosphere {
   using Pipeline = NS::SharedPtr<MTL::ComputePipelineState>;
   using Buffer = NS::SharedPtr<MTL::Buffer>;
   Pipeline moistureOutflow_, liquidFaces_, moveLiquid_;
+  LiquidTiles liquidTiles_;
+  Pipeline buildWalls_, buildLayers_;
+  Buffer walls_, layers_;
   Buffer liquid_, flux_, remainder_;
   Pipeline restrict_, relax_, correct_;
   Buffer coarseRhs_, correction_, coarseNext_;
@@ -23,7 +27,10 @@ class Atmosphere {
   Buffer totals_;
   NS::SharedPtr<MTL::CommandBuffer> measurement_;
   double initialWater_ = 0;
-  bool baseline_ = false;
+  bool hasBaseline_ = false;
+  uint64_t nextDiagnostics_ = 0;
+  bool diagnosticsDirty_ = false;
+  void clearDiagnostics(SimulationSettings& settings);
   NS::SharedPtr<MTL::Texture> volume_, transmissionGrid_, shadowMap_;
   GridSize grid_{};
 
@@ -32,8 +39,12 @@ public:
 
   void collect(SimulationSettings& settings);
 
+  bool diagnosticsDue(SimulationSettings& settings, int steps, uint64_t nowMs);
+  void sampleDiagnostics(MTL::CommandBuffer* command, SimulationSettings& settings,
+                         StageProfiler* profile);
+
   void update(MTL::CommandBuffer* command, SimulationSettings& settings, int steps,
-              StageProfiler* profile = nullptr);
+              StageProfiler* profile = nullptr, bool sample = true);
 
   GridSize grid() const { return grid_; }
   bool installTerrain(std::span<const uint8_t> ids);

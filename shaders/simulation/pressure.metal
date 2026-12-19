@@ -2,16 +2,12 @@ float divergenceAt(device const Parcel* field, int3 p) {
   float3 positive = field[at(p)].flow.xyz;
   return 2 * dot(positive - centered(field, p), float3(1)) / dx;
 }
-// Liquid flux is rebuilt after projection. Reuse its storage for wall flags
-// during pressure relaxation. Bits 0..5 flag -X,+X,-Y,+Y,-Z,+Z.
-constant uchar solidBit = 1 << 6;
-kernel void divergencePass(device const Parcel* field [[buffer(BufferInput)]],
-                           device const uchar* ground [[buffer(BufferTerrain)]],
-                           device float* div [[buffer(BufferDivergence)]],
-                           device uchar* walls [[buffer(BufferFlux)]],
-                           uint3 tid [[thread_position_in_grid]]) {
+// Terrain is immutable between resets. Bits 0..5 flag -X,+X,-Y,+Y,-Z,+Z.
+kernel void buildWalls(device const uchar* ground [[buffer(BufferTerrain)]],
+                       device uchar* walls [[buffer(BufferWalls)]],
+                       uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);
-  uchar mask = ground[at(p)] ? solidBit : 0;
+  uchar mask = ground[at(p)] ? SolidCell : 0;
   for (int axis = 0; axis < 3; ++axis) {
     int3 d = 0;
     d[axis] = 1;
@@ -21,31 +17,14 @@ kernel void divergencePass(device const Parcel* field [[buffer(BufferInput)]],
       mask |= 2 << (2 * axis);
   }
   walls[at(p)] = mask;
-  div[at(p)] = ground[at(p)] ? 0 : divergenceAt(field, p);
 }
 
-inline float jacobiValue(int3 p, device const uchar* ground, device const float* pressure,
-                         device const float* div) {
-  p.y = clamp(p.y, 0, CellsHigh - 1);
-  int i = at(p);
-  if (ground[i])
-    return 0;
-  float sum = 0;
-  for (int axis = 0; axis < 3; axis++) {
-    int3 delta = 0;
-    delta[axis] = 1;
-    int l = at(p - delta), r = at(p + delta);
-    sum += (ground[l] ? pressure[i] : pressure[l]) + (ground[r] ? pressure[i] : pressure[r]);
-  }
-  return (sum - dx * dx / dt * div[i]) / 6;
-}
-
-kernel void jacobi(device const uchar* ground [[buffer(BufferTerrain)]],
-                   device const float* pressure [[buffer(BufferPressure)]],
-                   device float* next [[buffer(BufferNextPressure)]],
-                   device const float* div [[buffer(BufferDivergence)]],
-                   uint3 tid [[thread_position_in_grid]]) {
-  next[at(int3(tid))] = jacobiValue(int3(tid), ground, pressure, div);
+kernel void divergencePass(device const Parcel* field [[buffer(BufferInput)]],
+                           device const uchar* walls [[buffer(BufferWalls)]],
+                           device float* div [[buffer(BufferDivergence)]],
+                           uint3 tid [[thread_position_in_grid]]) {
+  int3 p = int3(tid);
+  div[at(p)] = (walls[at(p)] & SolidCell) ? 0 : divergenceAt(field, p);
 }
 
 inline float maskedValue(int3 p, device const uchar* walls, device const float* pressure,
@@ -53,7 +32,7 @@ inline float maskedValue(int3 p, device const uchar* walls, device const float* 
   p.y = clamp(p.y, 0, CellsHigh - 1);
   int i = at(p);
   uchar mask = walls[i];
-  if (mask & solidBit)
+  if (mask & SolidCell)
     return 0;
   float sum = 0;
   for (int axis = 0; axis < 3; axis++) {
@@ -66,9 +45,17 @@ inline float maskedValue(int3 p, device const uchar* walls, device const float* 
   return (sum - dx * dx / dt * div[i]) / 6;
 }
 
+kernel void jacobi(device const uchar* walls [[buffer(BufferWalls)]],
+                   device const float* pressure [[buffer(BufferPressure)]],
+                   device float* next [[buffer(BufferNextPressure)]],
+                   device const float* div [[buffer(BufferDivergence)]],
+                   uint3 tid [[thread_position_in_grid]]) {
+  next[at(int3(tid))] = maskedValue(int3(tid), walls, pressure, div);
+}
+
 // Store the first iteration in a tile with one extra face on each side.
 // Halo values read the same immutable pressure input as the interior.
-kernel void jacobiPair(device const uchar* walls [[buffer(BufferFlux)]],
+kernel void jacobiPair(device const uchar* walls [[buffer(BufferWalls)]],
                        device const float* pressure [[buffer(BufferPressure)]],
                        device float* next [[buffer(BufferNextPressure)]],
                        device const float* div [[buffer(BufferDivergence)]],
@@ -94,7 +81,7 @@ kernel void jacobiPair(device const uchar* walls [[buffer(BufferFlux)]],
   threadgroup_barrier(mem_flags::mem_threadgroup);
   int i = at(p);
   uchar mask = walls[i];
-  if (mask & solidBit) {
+  if (mask & SolidCell) {
     next[i] = 0;
     return;
   }
@@ -109,7 +96,7 @@ kernel void jacobiPair(device const uchar* walls [[buffer(BufferFlux)]],
 
 kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
                         device Parcel* out [[buffer(BufferOutput)]],
-                        device const uchar* ground [[buffer(BufferTerrain)]],
+                        device const uchar* walls [[buffer(BufferWalls)]],
                         constant WeatherParameters& w [[buffer(BufferParameters)]],
                         device const float* pressure [[buffer(BufferPressure)]],
                         device float2* budget [[buffer(BufferWaterBudget)]],
@@ -119,14 +106,15 @@ kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
   int3 p = int3(tid);
   int i = at(p);
   deposits[i] = 0;
-  if (ground[i])
+  uchar mask = walls[i];
+  if (mask & SolidCell)
     return;
   Parcel a = field[i];
   for (int axis = 0; axis < 3; axis++) {
     int3 delta = 0;
     delta[axis] = 1;
     int n = at(p + delta);
-    if (ground[n] || n == i)
+    if ((mask & (2 << (2 * axis))) || n == i)
       a.flow[axis] = 0;
     else
       a.flow[axis] -= dt / dx * (pressure[n] - pressure[i]);
@@ -137,7 +125,7 @@ kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
   if (p.y < base + 600 / CellMetres && liquid[at(int3(p.x, base, p.z))] > 0.01) {
     for (int offset = -1; offset <= 1; offset += 2) {
       int j = at(p + int3(0, offset, 0));
-      if (ground[j])
+      if (mask & (offset < 0 ? FloorWall : CeilingWall))
         continue;
       float height = (p.y - base + 0.5 + 0.5 * offset) * dx;
       float wind = length(0.5 * (field[i].flow.xz + field[j].flow.xz));
@@ -150,7 +138,7 @@ kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
   }
   float settling = saturate(w.fallSpeed * dt / dx);
   float incoming = p.y == CellsHigh - 1 ? 0 : field[at(p + int3(0, 1, 0))].water.w;
-  if (ground[at(p - int3(0, 1, 0))]) {
+  if (mask & FloorWall) {
     float deposited = settling * a.water.w * dx;
     deposits[i] = deposited;
     budget[i].y += deposited;
