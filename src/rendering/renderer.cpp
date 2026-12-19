@@ -11,7 +11,7 @@ Stage sceneStage(const SimulationSettings& settings) {
     return Stage::Pressure;
   if (settings.isSlice())
     return Stage::Slice;
-  return settings.activeOverlay() ? Stage::Fields : Stage::Volume;
+  return settings.activeOverlay() ? Stage::Fields : Stage::Haze;
 }
 
 void fullscreen(MTL::RenderCommandEncoder* encoder, const OrbitCamera::Frame& camera) {
@@ -82,6 +82,60 @@ void Renderer::updateSky(MTL::CommandBuffer* command, float hour, StageProfiler*
   cachedHour_ = hour;
 }
 
+// Keep water and clouds in a single tile pass on Apple GPUs. When sampling,
+// store and reload both attachments to measure each draw independently.
+bool Renderer::drawWeatherLayers(MTL::CommandBuffer* command, MTL::Texture* surface,
+                                 const Scene& scene, StageProfiler* profile) {
+  auto w = surface->width(), h = surface->height();
+  if (!radiance_ || !limits_ || radiance_->width() != w || radiance_->height() != h) {
+    auto texture = [&](MTL::PixelFormat format, const char* label) {
+      auto desc = MTL::TextureDescriptor::texture2DDescriptor(format, w, h, false);
+      desc->setStorageMode(MTL::StorageModePrivate);
+      desc->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead);
+      auto result = NS::TransferPtr(surface->device()->newTexture(desc));
+      if (result)
+        result->setLabel(metalLabel(label));
+      return result;
+    };
+    radiance_ = texture(MTL::PixelFormatRGBA16Float, "Weather / Radiance and opacity");
+    limits_ = texture(MTL::PixelFormatRG16Float, "Weather / Cloud and haze distances");
+    if (!radiance_ || !limits_)
+      return false;
+  }
+  auto pass = MTL::RenderPassDescriptor::renderPassDescriptor();
+  auto color = pass->colorAttachments()->object(0);
+  auto depth = pass->colorAttachments()->object(1);
+  color->setTexture(radiance_.get());
+  depth->setTexture(limits_.get());
+  // The full-screen water shader also initializes rays that miss the box.
+  for (auto attachment : {color, depth}) {
+    attachment->setLoadAction(MTL::LoadActionDontCare);
+    attachment->setStoreAction(MTL::StoreActionStore);
+  }
+  MTL::RenderCommandEncoder* encoder = nullptr;
+  for (auto stage : {Stage::Water, Stage::Clouds}) {
+    if (profile)
+      profile->render(pass, stage);
+    if (!encoder) {
+      encoder = command->renderCommandEncoder(pass);
+      encoder->setLabel(profile ? stageLabel(stage) : metalLabel("Weather / Water and clouds"));
+    }
+    encoder->pushDebugGroup(stageLabel(stage));
+    encoder->setRenderPipelineState(pipelines_[size_t(stage)].get());
+    if (stage == Stage::Clouds)
+      scene.atmosphere.bindCloudMask(encoder);
+    drawVolume(encoder, scene, surface);
+    encoder->popDebugGroup();
+    if (profile || stage == Stage::Clouds) {
+      encoder->endEncoding();
+      encoder = nullptr;
+      color->setLoadAction(MTL::LoadActionLoad);
+      depth->setLoadAction(MTL::LoadActionLoad);
+    }
+  }
+  return true;
+}
+
 bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Scene& scene,
                     StageProfiler* profile) {
   const auto& settings = scene.settings;
@@ -97,6 +151,10 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
     if (!surface)
       return false;
   }
+
+  auto stage = sceneStage(settings);
+  if (stage == Stage::Haze && !drawWeatherLayers(command, surface, scene, profile))
+    return false;
 
   auto pass = MTL::RenderPassDescriptor::renderPassDescriptor();
   auto color = pass->colorAttachments()->object(0);
@@ -127,7 +185,12 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
   sky->setFragmentTexture(skyLut_.get(), 0);
   sky->setFragmentBytes(&hour, sizeof(hour), 0);
   fullscreen(sky, scene.camera);
-  drawVolume(begin(sceneStage(settings)), scene, surface);
+  auto sceneEncoder = begin(stage);
+  if (stage == Stage::Haze) {
+    sceneEncoder->setFragmentTexture(radiance_.get(), 2);
+    sceneEncoder->setFragmentTexture(limits_.get(), 3);
+  }
+  drawVolume(sceneEncoder, scene, surface);
   if (!settings.isSlice()) {
     if (settings.activeOverlay() == 2)
       drawLines(begin(Stage::Wind), scene, Stage::Wind);

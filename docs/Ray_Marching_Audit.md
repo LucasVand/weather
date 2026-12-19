@@ -94,3 +94,26 @@ Release GPU command timings in milliseconds at 10:00 solar time, with 20 measure
 | Wet | 0.98 | 1.25 | 21.77 | 20.96 |
 
 The map provides incoming sunlight for every air cell. It costs more to update on this grid, especially under clear skies. These short runs do not establish an overall frame rate gain or performance at larger grid sizes.
+
+## Separate water, cloud and haze draws
+
+The normal weather view uses three fragment pipelines. Water traces exact voxel boundaries, including partial pools, and produces premultiplied color, opacity, an opaque depth limit and a haze limit. The cloud draw uses the water result directly on the GPU tile. Haze integrates ten fixed samples and composites the result over the sky. The two offscreen attachments cost about 23.7 MiB at 1080p. They resize with the terrain target. Diagnostic overlays retain their separate path.
+
+Rain shares the filtered extinction and light lookup with clouds. Evaluating both along the same ray preserves their mutual attenuation. The cloud shader culls its triangle when the hierarchy roots are clear. In occupied air it evaluates four samples 0.75 cells apart per loop iteration, skips empty 8³ blocks and computes RGB lighting once after the march. This reduces branching frequency. Hardware SIMD utilization was not measured. Haze uses a density recurrence and skips direct-light lookups at night.
+
+### Measurements
+
+Release on Apple M1, 1920 × 1080 offscreen, six warmups, median of 20 serialized GPU draw commands per view. No simulation or presentation in the measured commands. Clear uses the reset scene. Wet starts at 95% humidity and advances 480 steps. Both were lit near 10:00 local solar time.
+
+| View | Combined shader (ms) | Split draws (ms) |
+|---|---:|---:|
+| Clear | 1.22 | 1.45 |
+| Clear zoom | 3.48 | 3.42 |
+| Wet | 5.63 | 2.59 |
+| Wet zoom | 21.26 | 8.20 |
+
+In wet zoom, one occupancy check per cloud sample took 10.20 ms for the whole draw. A uniform march without local skipping took 9.26 ms. Checking blocks every four samples took 8.22 ms in that experiment. Limiting the water hierarchy to 8³ or 4³ increased the draw to 9.66 and 12.37 ms respectively, so water retains its full hierarchy.
+
+With sampling enabled, the GPU stores and reloads the tile attachments between the water and cloud encoders for independent timestamps. Mean wet zoom times were 3.73 ms for water, 3.74 ms for clouds and rain, and 0.62 ms for haze and compositing. These timings include profiling overhead. All eight daytime and evening RGB frames matched between sampled and unsampled runs.
+
+The regular cloud step changes sample positions. Water and air are composited as layers, so thin transparent films mixed with clouds are approximate. Against the original renderer, the wet zoom image had a mean absolute RGB channel difference of 0.165 out of 255 and a maximum difference of 39. The clear views differed by at most one level. Check moving silhouettes and underwater views separately when changing the stepping or compositing rules.

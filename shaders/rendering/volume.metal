@@ -1,14 +1,22 @@
-template <bool weatherOnly>
-fragment float4
-renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)]],
-              constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
-              constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
-              device const float* pressure [[buffer(5)]], device const uchar* ground [[buffer(6)]],
-              device const float2* budget [[buffer(7)]], device const float* liquid [[buffer(12)]],
-              device const uchar* occupied [[buffer(BufferOccupancy)]],
-              texture3d<float> volume [[texture(0)]],
-              texture2d<half, access::read> terrainHit [[texture(1)]]) {
-  if (!weatherOnly && w.view > 0)
+// Premultiplied radiance and opacity, then upper bounds
+// for the air and haze integrals measured from the box entry in world units.
+struct WeatherLayer {
+  half4 radiance [[color(0)]];
+  half2 limits [[color(1)]];
+};
+
+template <bool waterOnly>
+inline float4 traceSurface(
+              WeatherRay in, device const Parcel* field,
+              constant WeatherParameters& w, constant float3& eye,
+              constant float3& lower, constant float3& upper,
+              device const float* pressure, device const uchar* ground,
+              device const float2* budget, device const float* liquid,
+              device const uchar* occupied,
+              texture3d<float> volume,
+              texture2d<half, access::read> terrainHit,
+              thread float2& limits) {
+  if (!waterOnly && w.view > 0)
     return renderSlice(in, w, field, pressure, ground, budget);
   float3 dir = normalize(in.ray);
   float3 inv = copysign(1 / max(abs(dir), float3(1e-8)), dir);
@@ -16,8 +24,10 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
   float3 nearFace = min(a, b), farFace = max(a, b);
   float entry = max(0.0, max(nearFace.x, max(nearFace.y, nearFace.z)));
   float end = min(farFace.x, min(farFace.y, farFace.z));
-  if (end <= entry)
-    discard_fragment();
+  if (end <= entry) {
+    limits = 0;
+    return float4(0, 0, 0, 1);
+  }
   float4 surface = float4(terrainHit.read(uint2(in.position.xy)));
   if (surface.a > 0)
     end = clamp(surface.a * length(in.ray), entry, end);
@@ -25,9 +35,6 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
   float daylight = smoothstep(0.0, 0.012, sun.y);
   float3 diffuse = ambientSky(sun.y);
   float3 direct = daylight * sqrt(solarTransmission(0.6, sun.y));
-  float3 light = diffuse + 0.65 * direct;
-  float phase = 0.64 + 0.52 * pow(saturate(dot(dir, sun)), 6.0);
-  constexpr sampler linearFilter(coord::normalized, address::clamp_to_edge, filter::linear);
   float3 color = 0;
   float trans = 1;
   float cellWidth = (upper.x - lower.x) / dims.x;
@@ -45,7 +52,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
   float distance = 0;
   bool submerged = false;
   float waterPath = 0;
-  float hazeEnd = end - entry;
+  limits = float2(end - entry);
   // XYZ stores the terminal lake hit. A negative shadow distinguishes a miss
   // from a fully shadowed surface.
   float4 lakeHit = float4(0, 0, 0, -1);
@@ -53,8 +60,8 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
   // Sparse overlays are transparent at zero. Preserve water-material cells:
   // the cloud and rain views still draw the lake surface there.
   int visibleMask = 0;
-  if (weatherOnly)
-    visibleMask = FilteredAir | VisibleLiquidBlock;
+  if (waterOnly)
+    visibleMask = VisibleLiquidBlock;
   else if (w.overlay == 9)
     visibleMask = LiquidBlock;
   else if (w.minimum >= 0 && w.maximum > w.minimum) {
@@ -64,8 +71,8 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
       visibleMask = RainBlock | WaterMaterialBlock;
   }
   while (distance < end - entry && all(cell >= 0) && all(cell < dims) &&
-         ((!weatherOnly && w.overlay) || trans > 0.01)) {
-    int flags = visibleMask ? blockFlags(occupied, cell, 2) : (FilteredAir | VisibleLiquidBlock);
+         ((!waterOnly && w.overlay) || trans > 0.01)) {
+    int flags = visibleMask ? blockFlags(occupied, cell, 2) : VisibleLiquidBlock;
     if (visibleMask && !(flags & visibleMask)) {
       int level = emptyLevel<6>(occupied, cell, visibleMask);
       BlockExit jump = blockExit(level, cell, step, crossing, stride);
@@ -81,8 +88,6 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
     float next = min(end - entry, min(crossing.x, min(crossing.y, crossing.z)));
     float begin = distance;
     float length = next - begin;
-    float3 pos = start + dir * (begin + 0.5 * length);
-    float3 uv = (pos - lower) / (upper - lower);
     int3 p = cell;
     float3 entryNormal = normal;
     distance = next;
@@ -97,7 +102,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
     // Half-precision linear depth can round just inside the solid.
     if (ground[i] && ground[i] != Water)
       break;
-    if (!weatherOnly && w.overlay && (ground[i] != Water || w.overlay == 9)) {
+    if (!waterOnly && w.overlay && (ground[i] != Water || w.overlay == 9)) {
       float4 sample;
       if (w.overlay == 9) {
         float t = saturate(liquid[i] / w.maximum);
@@ -115,21 +120,10 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
                                         w.waterScale, liquid, ground)
                           : 0;
     float waterStart = dir.y < 0 && wetLength < length ? next - wetLength : begin;
-    float airLength = length - wetLength;
-    float3 cloud =
-        (flags & FilteredAir) ? volume.sample(linearFilter, uv, level(0)).xyz : float3(0);
-    float alpha = 1 - exp(-cloud.x * airLength / cellWidth);
-    // A thin film should not cut off the entire atmospheric path.
-    if (wetLength * dx >= 0.03f * cellWidth || trans < 0.6f)
-      hazeEnd = min(hazeEnd, begin);
-    float3 lighting = diffuse + direct * phase * cloud.y;
-    lighting = mix(lighting, float3(0.28, 0.42, 0.57) * light, saturate(cloud.z * 4));
-    if (dir.y <= 0) {
-      color += trans * alpha * lighting;
-      trans *= 1 - alpha;
-    }
     if (wetLength > 0) {
       float metres = wetLength * dx / cellWidth;
+      if (metres >= 0.03f)
+        limits.y = min(limits.y, begin);
       // Sample above full lake cells, or in the air of a partially wet cell.
       int3 receiver = p;
       if (ground[i] == Water)
@@ -141,6 +135,7 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
         // Trace a single air-water interface across stacked liquid cells.
         // Thin films and cutaway sides still use the slab integration below.
         if (n.y > 0 && dir.y < 0 && liquid[i] >= 0.01 * capacity) {
+          limits.x = waterStart;
           lakeHit = float4(point, shadow);
           break;
         }
@@ -165,10 +160,8 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
       trans *= transmission;
     }
     submerged = wetLength > 0 && (dir.y <= 0 || wetLength >= length);
-    if (dir.y > 0) {
-      color += trans * alpha * lighting;
-      trans *= 1 - alpha;
-    }
+    if (trans <= 0.01f)
+      limits.x = next;
   }
   // Neighboring pixels can reach the lake on different iterations. Trace
   // their reflection and refraction rays together after the primary march.
@@ -181,22 +174,39 @@ renderWeather(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)
     color += trans * surface.rgb;
     trans = 0;
   }
-  // Integrate low-altitude haze separately so voxel skipping remains valid.
-  // The background sky already includes its own atmospheric path.
-  if ((weatherOnly || !w.overlay) && trans < 1 && hazeEnd > 0) {
-    color = integrateHaze(start, dir, hazeEnd, cellWidth, lower, upper, sun, diffuse, direct,
-                          volume, color, trans);
-  }
-  return float4(color / max(1 - trans, 1e-6), 1 - trans);
+  return float4(color, trans);
 }
-// Keep the standard weather pass independent of overlay settings.
-template [[host_name("weatherVolume")]] fragment float4
-renderWeather<true>(WeatherRay, device const Parcel*, constant WeatherParameters&, constant float3&,
-                    constant float3&, constant float3&, device const float*, device const uchar*,
-                    device const float2*, device const float*, device const uchar*,
-                    texture3d<float>, texture2d<half, access::read>);
-template [[host_name("weatherFields")]] fragment float4
-renderWeather<false>(WeatherRay, device const Parcel*, constant WeatherParameters&,
-                     constant float3&, constant float3&, constant float3&, device const float*,
-                     device const uchar*, device const float2*, device const float*,
-                     device const uchar*, texture3d<float>, texture2d<half, access::read>);
+
+fragment WeatherLayer weatherWater(
+              WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)]],
+              constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
+              constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
+              device const float* pressure [[buffer(5)]], device const uchar* ground [[buffer(6)]],
+              device const float2* budget [[buffer(7)]], device const float* liquid [[buffer(12)]],
+              device const uchar* occupied [[buffer(BufferOccupancy)]],
+              texture3d<float> volume [[texture(0)]],
+              texture2d<half, access::read> terrainHit [[texture(1)]]) {
+  float2 limits;
+  float4 layer = traceSurface<true>(in, field, w, eye, lower, upper, pressure, ground, budget,
+                                    liquid, occupied, volume, terrainHit, limits);
+  return {half4(half3(layer.rgb), half(1 - layer.a)), half2(limits)};
+}
+
+fragment float4 weatherFields(
+              WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)]],
+              constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
+              constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
+              device const float* pressure [[buffer(5)]], device const uchar* ground [[buffer(6)]],
+              device const float2* budget [[buffer(7)]], device const float* liquid [[buffer(12)]],
+              device const uchar* occupied [[buffer(BufferOccupancy)]],
+              texture3d<float> volume [[texture(0)]],
+              texture2d<half, access::read> terrainHit [[texture(1)]]) {
+  float2 limits;
+  float4 layer = traceSurface<false>(in, field, w, eye, lower, upper, pressure, ground, budget,
+                                    liquid, occupied, volume, terrainHit, limits);
+  if (w.view > 0)
+    return layer;
+  return float4(layer.rgb / max(1 - layer.a, 1e-6f), 1 - layer.a);
+}
+
+#include "clouds.metal"

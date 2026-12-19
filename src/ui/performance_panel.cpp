@@ -186,11 +186,13 @@ void Toolbar::performancePanel() {
           if (timing.samples)
             row(label, timing, frameMs);
         };
+        pass(Stage::SkyLut, "Sky lookup update");
         pass(Stage::Lighting, "Terrain lighting");
         pass(Stage::Terrain, "Terrain mesh");
-        pass(Stage::SkyLut, "Sky lookup update");
+        pass(Stage::Water, "Water and reflections");
+        pass(Stage::Clouds, "Clouds and rain");
         pass(Stage::Sky, "Sky and sun");
-        pass(Stage::Volume, "Clouds, water and haze");
+        pass(Stage::Haze, "Haze and composite");
         pass(Stage::Fields, "Volume overlay");
         pass(Stage::Slice, "Weather slice");
         pass(Stage::Pressure, "Pressure volume");

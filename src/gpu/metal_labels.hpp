@@ -25,7 +25,9 @@ enum class Stage {
   Lighting,
   Terrain,
   Sky,
-  Volume,
+  Water,
+  Clouds,
+  Haze,
   Fields,
   Slice,
   Pressure,
@@ -109,8 +111,12 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Sky / Sample sky and draw solar disc");
   case Stage::SkyLut:
     return metalLabel("Sky / Integrate atmospheric scattering LUT");
-  case Stage::Volume:
-    return metalLabel("Volume / Ray march clouds, water and haze");
+  case Stage::Water:
+    return metalLabel("Water / Trace liquid, reflections and refraction");
+  case Stage::Clouds:
+    return metalLabel("Atmosphere / Integrate cloud and rain extinction");
+  case Stage::Haze:
+    return metalLabel("Atmosphere / Shade haze and composite over sky");
   case Stage::Fields:
     return metalLabel("Overlay / Ray march weather field");
   case Stage::Slice:

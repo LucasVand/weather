@@ -28,6 +28,8 @@ private:
   using Pipeline = NS::SharedPtr<MTL::RenderPipelineState>;
   std::array<Pipeline, size_t(Stage::Count)> pipelines_;
   TerrainMesh mesh_;
+  NS::SharedPtr<MTL::Texture> radiance_, limits_;
+  bool drawWeatherLayers(MTL::CommandBuffer*, MTL::Texture*, const Scene&, StageProfiler*);
   NS::SharedPtr<MTL::ComputePipelineState> skyScattering_;
   NS::SharedPtr<MTL::Texture> skyLut_;
   float cachedHour_ = -1;
