@@ -1,3 +1,4 @@
+#include "simulation/weather_presets.hpp"
 #include "ui/toolbar.hpp"
 #include "ui/overlays.hpp"
 #include <imgui.h>
@@ -66,14 +67,6 @@ void drawInitialConditions(SimulationSettings& settings) {
     settings.reset = true;
 }
 
-void convectiveTemperature(SimulationSettings& settings) {
-  const SimulationSettings defaults;
-  std::copy_n(defaults.startingTemperature, ProfileLevels, settings.startingTemperature);
-  settings.startingTemperature[0] = 20;
-  settings.startingTemperature[1] = 9.8f;
-  settings.startingTemperature[2] = 2.5f;
-}
-
 void drawWind(SimulationSettings& settings) {
   auto& w = settings.weather;
   ImGui::SeparatorText("Background wind");
@@ -138,7 +131,7 @@ void drawProfiles(SimulationSettings& settings) {
   }
   ImGui::SameLine();
   if (ImGui::Button("Convective"))
-    convectiveTemperature(settings);
+    std::copy_n(WeatherPresets::convective.data(), ProfileLevels, settings.startingTemperature);
   const int top = (settings.grid.height + CellsPerKm - 1) / CellsPerKm;
   ImGui::TextDisabled("Grid top %.1f km", double(settings.grid.height) / double(CellsPerKm));
   if (ImGui::BeginTable("Profiles", 3)) {
@@ -163,24 +156,33 @@ void drawProfiles(SimulationSettings& settings) {
 }
 
 void drawConditions(SimulationSettings& settings) {
-  if (ImGui::Button("Scattered convection")) {
-    const SimulationSettings defaults;
-    convectiveTemperature(settings);
-    auto& w = settings.weather;
-    std::copy_n(defaults.weather.humidity, ProfileLevels, w.humidity);
-    w.wind = 0;
-    w.turbulence = 0.5f;
-    w.convergence = 3;
-    w.convergenceCenter = 50;
-    w.convergenceDepth = 1500;
-    w.convergenceZ = 0;
+  const WeatherPresets::Scenario* current = nullptr;
+  for (const auto& preset : WeatherPresets::scenarios)
+    if (preset.matches(settings))
+      current = &preset;
+
+  ImGui::SeparatorText("Weather preset");
+  ImGui::SetNextItemWidth(205);
+  if (ImGui::BeginCombo("##scenario", current ? current->name : "Custom")) {
+    for (const auto& preset : WeatherPresets::scenarios) {
+      const bool available = settings.grid.height >= preset.minimumLayers;
+      ImGui::BeginDisabled(!available);
+      if (ImGui::Selectable(preset.name, current == &preset)) {
+        preset.apply(settings);
+        current = &preset;
+      }
+      ImGui::EndDisabled();
+      if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", available ? preset.description : "Requires at least 64 layers.");
+    }
+    ImGui::EndCombo();
   }
-  if (ImGui::IsItemHovered())
-    ImGui::SetTooltip("Convective temperature, default humidity, calm background, "
-                      "0.5 C turbulence and 3 m/s inflow.");
   ImGui::SameLine();
   if (ImGui::Button("Apply and reset"))
     settings.reset = true;
+  if (current)
+    ImGui::TextWrapped("%s", current->description);
+  ImGui::TextWrapped("Wind changes live. Reset to start with both profiles.");
   drawWind(settings);
   drawProfiles(settings);
   drawInitialConditions(settings);

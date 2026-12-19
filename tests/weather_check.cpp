@@ -1,3 +1,4 @@
+#include "simulation/weather_presets.hpp"
 #include "simulation/air_simulation.hpp"
 #include "simulation/atmosphere.hpp"
 #include "simulation/volume_hierarchy.hpp"
@@ -91,6 +92,27 @@ static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue)
 }
 
 // Read sunlight from the same RGBA16Float texture sampled by the renderer.
+static void checkWeatherPresets() {
+  SimulationSettings settings;
+  settings.weather.loadedTerrain = 1;
+  settings.weather.hour = 16;
+  settings.weather.overlay = 3;
+  settings.reset = false;
+  require(WeatherPresets::scenarios[0].matches(settings), "Default preset drifted from startup");
+  for (const auto& scenario : WeatherPresets::scenarios) {
+    settings.weather.convergenceCenter = 15;
+    scenario.apply(settings);
+    require(scenario.matches(settings), "Weather preset did not restore its controls");
+    require(settings.weather.loadedTerrain && settings.weather.hour == 16 &&
+                settings.weather.overlay == 3 && !settings.reset,
+            "Preset changed terrain, time, display or reset state");
+    for (float rh : settings.weather.humidity)
+      require(rh >= 0 && rh <= 100, "Preset contains invalid humidity");
+    settings.startingTemperature[0] += 1;
+    require(!scenario.matches(settings), "Manual profile edits should show Custom");
+  }
+}
+
 // A small flat world isolates the humidity profile, wind spin-up and surface
 // energy from mountain lift. At noon the elevated blocker shades (8, 1, 8).
 static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
@@ -694,6 +716,7 @@ int main(int argc, char** argv) try {
   require(air.initialize(device.get(), shaders), "Atmosphere initialization failed");
   checkTerrainFile(air, queue.get());
   checkHierarchy(shaders, queue.get());
+  checkWeatherPresets();
   checkConditions(library.get(), queue.get());
   checkDiagnostics(air, queue.get());
   checkSunMap(air, queue.get());

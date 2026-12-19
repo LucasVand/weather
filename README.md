@@ -27,7 +27,23 @@ Each build directory contains a clangd `compile_commands.json` and the precompil
 
 In weather mode, open **Simulation → Conditions**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply and reset** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
 
-For a starting experiment choose **Scattered convection** and **Apply and reset**. This combines Convective temperature, Default humidity, 0.5 °C thermal turbulence, calm background wind and 3 m/s east-west inflow toward the middle of the map below 1,500 m. It leaves terrain, sunlight and surface settings alone. Wind and surface exchange changes are live.
+### Weather presets
+
+Choose **Simulation → Conditions → Weather preset**, then **Apply and reset** and resume playback. Wind and surface exchange respond immediately. A reset applies both starting profiles. Editing the preset controls shows **Custom**. Presets preserve terrain, time of day, surface and rain parameters, and view settings.
+
+| Preset | What to look for |
+| --- | --- |
+| Default | Moderate westerlies with drier air aloft |
+| Clear and dry | A clear-sky baseline with a light breeze |
+| Low stratus | Shallow patches beneath a temperature inversion |
+| Scattered convection | Isolated rising clouds, especially over low flat ground |
+| Mountain cap clouds | Cloud concentrated around ridges in moist westerly flow |
+| Elevated cloud layer | Clouds near a humid layer at 4–5 km, available on grids at least 64 cells tall |
+| Converging rain band | Moist inflow from north and south with showers near the meeting line |
+
+The [presets](src/simulation/weather_presets.hpp) configure air and wind without seeding cloud water. Terrain and elapsed time affect the outcome. For example, after an hour on a generated 64 × 64 × 64 world, low stratus reached 1.15 km and the elevated layer reached 5.05 km. Scattered convection produced little cloud there but reached 5.85 km over flat grassland.
+
+### Wind and surface controls
 
 - **Thermal turbulence** adds repeatable warm and cool patches below 1.5 km at reset. During play it varies the surface exchange rate smoothly over space and time. Buoyancy generates motion. This approximation adds no water or clouds.
 - **Wind convergence** sets peak inflow on each side of a meeting line. East-west winds meet at a percentage measured from the west, north-south winds from the south. Inflow fades to zero at the chosen height above the world floor. Set depth above the terrain of interest. The flow spreads half a world away across the periodic boundary. Background wind adds to this flow and can overwhelm it. In 2D the axis is always east-west.
