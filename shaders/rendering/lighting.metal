@@ -26,9 +26,9 @@ inline SunSweep sunSweep(float3 sun) {
           x ? dims.yz : dims.xz, x ? dims.x : dims.y};
 }
 
-inline float opticalDepth(float4 water, float pressure, float coefficient) {
+inline float2 opticalDepth(float4 water, float pressure, float coefficient) {
   float density = pressure / (287 * max(water.x, 180.0));
-  return coefficient * dx * density * (water.z + 0.025 * water.w);
+  return coefficient * dx * density * float2(water.z, 0.025 * water.w);
 }
 
 // Leaf flags cover 2x2x2 cells. Clear blocks transmit all incident light,
@@ -49,8 +49,8 @@ kernel void sunTransmission(device const uchar* nodes [[buffer(BufferOccupancy)]
   int i = at(int3(tid));
   float t = ground[i] ? 0 : 1;
   if (t > 0 && hasCondensate(nodes, int3(tid))) {
-    float tau = opticalDepth(field[i].water, layers[tid.y].pressure, w.extinction);
-    t = exp(-tau * sunSweep(sunshine(w.hour)).path);
+    float2 tau = opticalDepth(field[i].water, layers[tid.y].pressure, w.extinction);
+    t = exp(-(tau.x + tau.y) * sunSweep(sunshine(w.hour)).path);
   }
   local.write(half4(t), tid);
 }
@@ -121,6 +121,8 @@ kernel void illuminate(device const uchar* nodes [[buffer(BufferOccupancy)]],
     return;
   }
   float4 air = field[i].water;
-  float tau = opticalDepth(air, layers[tid.y].pressure, w.extinction);
-  volume.write(float4(tau, light, air.w * 1000, 0), tid);
+  float2 tau = opticalDepth(air, layers[tid.y].pressure, w.extinction);
+  // Keep full extinction for sunlight. The camera resolves part of the rain
+  // into streaks, leaving a lighter veil in the otherwise unused alpha channel.
+  volume.write(float4(tau.x, light, air.w * 1000, 0.16 * tau.y), tid);
 }

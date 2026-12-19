@@ -26,6 +26,7 @@ using namespace metal;
 #include "rendering/haze.metal"
 #include "rendering/lake_rays.metal"
 #include "rendering/volume.metal"
+#include "rendering/rain.metal"
 #include "rendering/clouds.metal"
 #include "rendering/sky.metal"
 #include "rendering/bounds.metal"

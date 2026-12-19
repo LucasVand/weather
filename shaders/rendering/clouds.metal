@@ -15,6 +15,7 @@ vertex WeatherRay cloudVertex(uint id [[vertex_id]], constant float3x3& basis [[
 // Fetch the water pass directly from tile memory. Only samples on the
 // camera side of an opaque hit contribute to this pixel.
 fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer surface,
+                                    device const Parcel* air [[buffer(0)]],
                                     constant WeatherParameters& w [[buffer(1)]],
                                     constant float3& eye [[buffer(2)]],
                                     constant float3& lower [[buffer(3)]],
@@ -23,6 +24,7 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
                                     texture3d<float> volume [[texture(0)]]) {
   float width = (upper.x - lower.x) / dims.x;
   float extent = float(surface.limits.x) / width;
+  float pixelAngle = length(dfdy(in.ray));
   if (extent <= 0)
     return surface;
   float3 dir = normalize(in.ray);
@@ -38,7 +40,9 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
   // ends exactly at the lake, terrain or box exit.
   constexpr float spacing = 0.75f;
   constexpr int blockLevel = 3;
-  float trans = 1, sunlight = 0, rain = 0;
+  // Crossfade the two curtain orientations near diagonal views.
+  float xWeight = smoothstep(-0.12, 0.12, abs(dir.x) - abs(dir.z));
+  float trans = 1, sunlight = 0, rain = 0, streaks = 0;
   float hazeEnd = float(surface.limits.y);
   for (float t = 0; t < extent && trans > 0.01f;) {
     float ds = min(spacing, extent - t);
@@ -53,18 +57,31 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
     }
     // A group of four samples shares the occupancy and termination checks.
     // Zero-length lanes beyond the surface contribute no optical depth.
+    float begin = t, peakRain = 0, front = trans;
 #pragma unroll
     for (int j = 0; j < 4; ++j) {
       float length = clamp(extent - t, 0.0f, spacing);
       float3 point = start + dir * (t + length * 0.5f);
-      float3 cloud = volume.sample(linearFilter, point / float3(dims), level(0)).xyz;
-      float weight = trans * (1 - exp(-cloud.x * length));
-      float wet = saturate(cloud.z * 4);
-      rain += weight * wet;
-      sunlight += weight * (1 - wet) * cloud.y;
+      float4 cloud = volume.sample(linearFilter, point / float3(dims), level(0));
+      float extinction = cloud.x + cloud.w;
+      float weight = trans * (1 - exp(-extinction * length));
+      float wet = weight * cloud.w / max(extinction, 1e-8);
+      peakRain = max(peakRain, cloud.z);
+      rain += wet;
+      sunlight += (weight - wet) * cloud.y;
       trans -= weight;
       hazeEnd = trans < 0.6f ? min(hazeEnd, (t + length) * width) : hazeEnd;
       t += spacing;
+    }
+    if (peakRain > 0.002) {
+      float pixelSize = pixelAngle * (entry / width + begin);
+      float end = min(t, extent);
+      float lines = 0;
+      if (xWeight > 0)
+        lines += xWeight * rainStreak(true, start, dir, begin, end, pixelSize, w, air, volume);
+      if (xWeight < 1)
+        lines += (1 - xWeight) * rainStreak(false, start, dir, begin, end, pixelSize, w, air, volume);
+      streaks += 0.5 * (front + trans) * lines;
     }
   }
 
@@ -75,8 +92,11 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
   float3 direct = directSunlight(sun.y);
   float phase = 0.64 + 0.52 * pow(saturate(dot(dir, sun)), 6.0);
   float3 color = (1 - trans - rain) * diffuse + sunlight * phase * direct;
-  color += rain * float3(0.28, 0.42, 0.57) * (diffuse + 0.65 * direct);
+  color += rain * float3(0.78, 0.83, 0.90) * (diffuse + 0.28 * direct);
   float4 behind = float4(surface.radiance);
   float4 combined = float4(color, 1 - trans) + trans * behind;
+  float opacity = 1 - exp(-1.6 * streaks);
+  float3 glint = float3(0.85, 0.93, 1.0) * (diffuse + 0.75 * direct);
+  combined = mix(combined, float4(glint, 1), opacity);
   return {half4(combined), half2(surface.limits.x, half(hazeEnd))};
 }
