@@ -55,3 +55,9 @@ A temporary Metal readback probe ran Converging rain band on generated 128 × 12
 | Rain reaching surface | 0.3629 mm | 0.0057 mm |
 
 The cloud layer rises in this case, but the drier lower atmosphere and revised forcing also leave much less rain at the surface. The lowest clouds can still touch terrain. These snapshots compare all changes together and do not establish a general cloud height or rain rate. The earlier fixed-lake-level assumption has been replaced with a distance from local ground cached on reset.
+
+## Rain band wind arrows at 66feb23
+
+On the same generated 128³ grid, the wind overlay samples four heights above the world floor. At 1.65 km, 52 of 64 sample positions were air. After one minute, 22 had southward flow. After one hour, only four did. At that hour the mean northward component was +1.74 m/s in the southern half and +1.23 m/s in the northern half. At 4.85, 8.05 and 11.25 km all 192 samples had northward flow. These counts use centred parcel velocities at the arrow positions before camera occlusion.
+
+The prescribed opposing flow is a target relaxed over 180 seconds, tapering to zero at 3.8 km. It does not guarantee sustained head-on flow after pressure correction and transport. Speed colours alone cannot distinguish directions. A height-selectable arrow layer would make the lower flow easier to inspect.
