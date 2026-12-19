@@ -106,14 +106,25 @@ kernel void transport(device float* surface [[buffer(BufferSurfaceTemperature)]]
     remainder[source] -= evaporated;
     budget[i].x += evaporated;
   }
+  // Approximate net longwave loss in K/day. Exposed cloud tops cool
+  // faster than clear air or the shielded interior of an optically thick deck.
+  float cloud = saturate(a.water.z * 2500);
+  float exposed = 0;
+  if (cloud > 0) {
+    float above = p.y + 1 < dims.y ? old[i + CellsAcross].water.z : 0;
+    exposed = cloud * exp(-5000 * above);
+  }
+  a.water.x -= w.cooling * (1.5 + 18 * exposed) * (dt / 86400);
   equilibrate(a.water, layer.pressure);
   float rain = max(0.0, a.water.z - w.threshold) * saturate(dt * w.conversion);
   a.water.z -= rain;
   a.water.w += rain;
   // Meteorological bearing (from), clockwise from +Z north. Relax over
   // three minutes so terrain can redirect the wind before it reaches full speed.
-  float angle = w.windFrom * (M_PI_F / 180);
-  float2 target = -w.wind * float2(sin(angle), cos(angle));
+  float2 target = windVector(w.wind, w.windFrom);
+  if (w.shearHeight > 0)
+    target = mix(target, windVector(w.upperWind, w.upperFrom),
+                 saturate((p.y + 0.5) * dx / w.shearHeight));
   if (w.convergence > 0 && (p.y + 0.5) * dx < w.convergenceDepth)
     target += convergingWind(p, w);
   a.flow.xz += (target - a.flow.xz) * (1 - exp(-dt / 180.0));

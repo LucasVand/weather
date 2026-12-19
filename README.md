@@ -41,13 +41,21 @@ Choose **Simulation → Conditions → Weather preset**, then **Apply and reset*
 | Elevated cloud layer | Clouds near a humid layer at 4–5 km, available on grids at least 64 cells tall |
 | Converging rain band | Moist inflow from north and south with showers near the meeting line |
 
-The [presets](src/simulation/weather_presets.hpp) configure air and wind without seeding cloud water. Terrain and elapsed time affect the outcome. For example, after an hour on a generated 64 × 64 × 64 world, low stratus reached 1.15 km and the elevated layer reached 5.05 km. Scattered convection produced little cloud there but reached 5.85 km over flat grassland.
+The [presets](src/simulation/weather_presets.hpp) configure air and wind without seeding cloud water. Terrain and elapsed time affect the outcome. Default starts at 68% relative humidity at the world floor. Converging rain band starts at 65%, with the moistest air at 3–4 km. Low stratus retains its humid surface layer. There is no minimum cloud height.
 
 ### Wind and surface controls
 
 - **Thermal turbulence** adds repeatable warm and cool patches below 1.5 km at reset. During play it varies the surface exchange rate smoothly over space and time. Buoyancy generates motion. This approximation adds no water or clouds.
 - **Wind convergence** sets peak inflow on each side of a meeting line. East-west winds meet at a percentage measured from the west, north-south winds from the south. Inflow fades to zero at the chosen height above the world floor. Set depth above the terrain of interest. The flow spreads half a world away across the periodic boundary. Background wind adds to this flow and can overwhelm it. In 2D the axis is always east-west.
 - Set both amplitudes to zero to disable the extra forcing. Reset to clear any existing perturbations.
+
+**Wind shear** in Conditions blends the horizontal velocity vectors from the world floor to a chosen altitude. Above it, the upper wind holds steady. The rain band uses 2 m/s from 270° at the floor and 10 m/s from 245° at 5 km. Convergence is added separately.
+
+**Simulation → Parameters** provides three live multipliers. Zero disables each process independently.
+
+- **Boundary mixing** exchanges heat, vapour and cloud droplets vertically within 1.2 km of local terrain or mapped water. Wind and unstable temperature gradients increase mixing. Ground height is cached at reset and does not track partial liquid levels.
+- **Cloud entrainment** exchanges heat and moisture across cloud gradients, especially near updrafts. Diluted droplets can evaporate during the next saturation adjustment.
+- **Air cooling** approximates longwave losses at 1.5 K per simulated day in clear air with up to 18 K/day extra at exposed cloud tops. The model estimates shielding from the parcel above. This is a simplified cooling rate, independent of the rendering settings.
 
 Wind direction is the bearing the air comes from, clockwise from north (+Z). A wind from 270° blows east (+X). Air starts calm and approaches the target speed with a three-minute relaxation time while the pressure solver redirects it around terrain. The 2D cross-section uses only the east-west component.
 

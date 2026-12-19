@@ -88,6 +88,7 @@ enum WeatherBuffer {
   BufferWet = 24,
   BufferTiles = 25,
   BufferDispatch = 26,
+  BufferHeightAboveGround = 27,
 };
 
 // One temperature and RH pair per kilometre, including a knot above the 12.8 km lid.
@@ -99,6 +100,8 @@ struct WeatherParameters {
   float turbulence, convergence, convergenceCenter, convergenceDepth;
   int convergenceZ;
   float surfaceScale, evaporationScale, wind, windFrom;
+  float upperWind, upperFrom, shearHeight;
+  float mixing, entrainment, cooling;
   float threshold, conversion, fallSpeed, hour;
   float extinction, slice, gain, time;
   int view, flat, cycle;

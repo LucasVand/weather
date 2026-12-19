@@ -20,3 +20,8 @@ float2 convergingWind(int3 p, constant WeatherParameters& w) {
   float speed = -w.convergence * sin(phase) * fade;
   return alongZ ? float2(0, speed) : float2(speed, 0);
 }
+
+float2 windVector(float speed, float bearing) {
+  float angle = bearing * (M_PI_F / 180);
+  return -speed * float2(sin(angle), cos(angle));
+}

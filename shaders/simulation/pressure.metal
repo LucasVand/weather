@@ -5,6 +5,7 @@ float divergenceAt(device const Parcel* field, int3 p) {
 // Terrain is immutable between resets. Bits 0..5 flag -X,+X,-Y,+Y,-Z,+Z.
 kernel void buildWalls(device const uchar* ground [[buffer(BufferTerrain)]],
                        device uchar* walls [[buffer(BufferWalls)]],
+                       device uchar* height [[buffer(BufferHeightAboveGround)]],
                        uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);
   uchar mask = ground[at(p)] ? SolidCell : 0;
@@ -28,6 +29,11 @@ kernel void buildWalls(device const uchar* ground [[buffer(BufferTerrain)]],
       mask |= OpenAir;
   }
   walls[at(p)] = mask;
+  // Count air cells below the parcel once, stopping above the mixing layer.
+  int h = 0;
+  while (h < min(p.y, mixingLayers) && !ground[at(p - int3(0, h + 1, 0))])
+    ++h;
+  height[at(p)] = uchar(h);
 }
 
 kernel void divergencePass(device const Parcel* field [[buffer(BufferInput)]],
@@ -111,7 +117,7 @@ kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
                         constant WeatherParameters& w [[buffer(BufferParameters)]],
                         device const float* pressure [[buffer(BufferPressure)]],
                         device float2* budget [[buffer(BufferWaterBudget)]],
-                        device const float* liquid [[buffer(BufferLiquid)]],
+                        device const uchar* height [[buffer(BufferHeightAboveGround)]],
                         device float* deposits [[buffer(BufferDeposits)]],
                         device atomic_uint* wet [[buffer(BufferWet)]],
                         device uint* args [[buffer(BufferDispatch)]],
@@ -151,23 +157,7 @@ kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
   negative = (positive + negative) - positive;
   float outgoing = dot(max(positive, 0.0) + max(-negative, 0.0), float3(dt / dx));
   a.outflow = (dt / dx) / max(1.0, outgoing);
-  // Turbulent exchange over water. Use the same diffusivity on both sides
-  // of each face so the vapour transferred out of one cell enters its neighbour.
-  int base = lakeLevel;
-  if (p.y < base + 600 / CellMetres && liquid[at(int3(p.x, base, p.z))] > 0.01) {
-    for (int offset = -1; offset <= 1; offset += 2) {
-      int j = at(p + int3(0, offset, 0));
-      if (mask & (offset < 0 ? FloorWall : CeilingWall))
-        continue;
-      float height = (p.y - base + 0.5 + 0.5 * offset) * dx;
-      float wind = length(0.5 * (field[i].flow.xz + field[j].flow.xz));
-      float diffusivity = min(60.0, 5.0 * wind) * saturate(1 - height / 600.0);
-      float fraction = min(0.25, diffusivity * dt / (dx * dx));
-      float2 delta = field[j].water.xy - field[i].water.xy;
-      delta.x += offset * dx * 0.0098; // Adjust for dry adiabatic displacement.
-      a.water.xy += fraction * delta;
-    }
-  }
+  a.water.xyz += mixAir(field, walls, height, p, w);
   float settling = saturate(w.fallSpeed * dt / dx);
   float incoming = p.y == CellsHigh - 1 ? 0 : field[at(p + int3(0, 1, 0))].water.w;
   if (mask & FloorWall) {

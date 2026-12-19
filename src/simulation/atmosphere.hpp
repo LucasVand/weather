@@ -15,7 +15,7 @@ class Atmosphere {
   Pipeline liquidFaces_, moveLiquid_;
   LiquidTiles liquidTiles_;
   Pipeline buildWalls_, buildLayers_;
-  Buffer walls_, layers_, surfaceTemperature_;
+  Buffer walls_, heightAboveGround_, layers_, surfaceTemperature_;
   Buffer liquid_, flux_, remainder_;
   Pipeline restrict_, relax_, correct_;
   Buffer coarseRhs_, correction_, coarseNext_;

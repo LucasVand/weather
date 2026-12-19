@@ -71,6 +71,7 @@ private:
     if (!profile)
       encoder->pushDebugGroup(stageLabel(stage));
     encoder->setBuffer(simulation.surfaceTemperature_.get(), 0, BufferSurfaceTemperature);
+    encoder->setBuffer(simulation.heightAboveGround_.get(), 0, BufferHeightAboveGround);
     encoder->setBuffer(simulation.walls_.get(), 0, BufferWalls);
     encoder->setBuffer(simulation.layers_.get(), 0, BufferLayers);
     encoder->setBuffer(simulation.terrain_.get(), 0, BufferTerrain);

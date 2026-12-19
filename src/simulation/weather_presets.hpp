@@ -29,12 +29,21 @@ struct Scenario {
   bool northSouth = false;
 
   int minimumLayers = 32;
+  float upperWind = 5;
+  float upperFrom = 270;
+  float shearHeight = 0;
+
+  float inflowDepth(GridSize grid) const {
+    return std::min(depth, float(grid.height * CellMetres));
+  }
 
   bool matches(const SimulationSettings& settings) const {
     const auto& w = settings.weather;
-    return w.wind == wind && w.windFrom == from && w.turbulence == turbulence &&
+    return w.shearHeight == shearHeight &&
+           (shearHeight == 0 || (w.upperWind == upperWind && w.upperFrom == upperFrom)) &&
+           w.wind == wind && w.windFrom == from && w.turbulence == turbulence &&
            w.convergence == inflow && w.convergenceCenter == 50 &&
-           w.convergenceDepth == depth && w.convergenceZ == northSouth &&
+           w.convergenceDepth == inflowDepth(settings.grid) && w.convergenceZ == northSouth &&
            std::equal(humidity.begin(), humidity.end(), w.humidity) &&
            std::equal(temperature.begin(), temperature.end(), settings.startingTemperature);
   }
@@ -43,12 +52,15 @@ struct Scenario {
     auto& w = settings.weather;
     std::copy(humidity.begin(), humidity.end(), w.humidity);
     std::copy(temperature.begin(), temperature.end(), settings.startingTemperature);
+    w.upperWind = upperWind;
+    w.upperFrom = upperFrom;
+    w.shearHeight = shearHeight;
     w.wind = wind;
     w.windFrom = from;
     w.turbulence = turbulence;
     w.convergence = inflow;
     w.convergenceCenter = 50;
-    w.convergenceDepth = std::min(depth, float(settings.grid.height * CellMetres));
+    w.convergenceDepth = inflowDepth(settings.grid);
     w.convergenceZ = northSouth;
   }
 };
@@ -62,13 +74,13 @@ inline constexpr Scenario scenarios[] = {
      {12, 5, 6, -2, -10, -17, -24, -30, -37, -43, -50, -56, -63, -69},
      1, 270, 0.15f, 3, 1200},
     {"Scattered convection", "Warm, turbulent air rises in patches. Best over low, flat ground.",
-     normal, convective, 0, 270, 0.5f, 3},
+     {78, 78, 70, 55, 35, 30, 25, 23, 21, 20, 20, 20, 20, 20}, convective, 0, 270, 0.5f, 3},
     {"Mountain cap clouds", "Moist westerlies rise over ridges. Best on mountainous terrain.",
      {77, 89, 92, 70, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20}, standard, 8},
     {"Elevated cloud layer", "A humid layer at 4-5 km favors elevated clouds over lower, drier air.",
      {75, 70, 65, 85, 96, 95, 60, 40, 30, 25, 20, 20, 20, 20}, standard, 5, 270, 0, 4, 3000, false, 64},
-    {"Converging rain band", "Opposing north and south winds lift moist air along an east-west band.",
-     {93, 93, 87, 73, 55, 40, 28, 23, 21, 20, 20, 20, 20, 20},
-     standard, 2, 270, 0.2f, 8, 2500, true},
+    {"Converging rain band", "Opposing winds lift air beneath a moist layer at 3-4 km. Winds strengthen aloft.",
+     {65, 67, 78, 96, 90, 60, 35, 23, 21, 20, 20, 20, 20, 20},
+     standard, 2, 270, 0.2f, 10, 3800, true, 32, 10, 245, 5000},
 };
 }

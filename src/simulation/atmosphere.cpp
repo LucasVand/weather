@@ -44,6 +44,7 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   buildLayers_ = makeComputePipeline(device, library, Stage::Initialize, "buildLayers");
   surfaceTemperature_ = buffer("Weather / Surface skin temperature (K)", 4);
   walls_ = buffer("Weather / Terrain boundary masks", 1);
+  heightAboveGround_ = buffer("Weather / Boundary layer height above ground (cells)", 1);
   layers_ = makeLabeledBuffer(device, "Weather / Reference atmosphere by altitude",
                               grid_.height * 3 * sizeof(float), MTL::ResourceStorageModePrivate);
   auto desc = NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
@@ -64,7 +65,7 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   desc->setPixelFormat(MTL::PixelFormatR16Float);
   transmissionGrid_ = texture("Lighting / Local sun transmission");
   shadowMap_ = texture("Lighting / Sun-aligned volumetric shadow map");
-  return surfaceTemperature_ && buildWalls_ && buildLayers_ && walls_ && layers_ &&
+  return surfaceTemperature_ && buildWalls_ && buildLayers_ && walls_ && heightAboveGround_ && layers_ &&
          liquidTiles_.initialize(device, library) && transmission_ && sunMap_ &&
          transmissionGrid_ && shadowMap_ &&
          liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&

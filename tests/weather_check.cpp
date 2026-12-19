@@ -172,6 +172,20 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   update(1);
   require(skin(32) < start, "Surface should cool at night after reset");
 
+  // Wind shear blends vectors rather than interpolating bearings through south.
+  w.windFrom = 90;
+  w.upperFrom = 270;
+  w.upperWind = w.wind;
+  w.shearHeight = 2000;
+  w.cooling = 1;
+  settings.reset = true;
+  update(0);
+  float beforeCooling = probe[4];
+  update(1);
+  require(probe[0] < 0 && data[8 * index(32, 25, 32)] > 0, "Wind reversal with height failed");
+  require(probe[4] < beforeCooling, "Clear air did not cool");
+  w.cooling = w.shearHeight = 0;
+
   // Remove the blocker and all surface forcing to isolate the air dynamics.
   std::fill(ids.begin(), ids.end(), 0);
   for (int z = 0; z < 64; ++z)
@@ -465,7 +479,7 @@ static void checkOutflow(const GridLibrary& library, MTL::CommandQueue* queue) {
   auto walls = buffer("Outflow test / Walls", 1);
   auto pressure = buffer("Outflow test / Pressure", 4);
   auto budget = buffer("Outflow test / Budget", 8);
-  auto liquid = buffer("Outflow test / Liquid", 4);
+  auto height = buffer("Outflow test / Height above ground", 1);
   auto deposits = buffer("Outflow test / Deposits", 4);
   const int stride[] = {1, grid.width, grid.width * grid.height};
   const int i = grid.cells() / 2 + grid.width * 8 + 8;
@@ -480,6 +494,13 @@ static void checkOutflow(const GridLibrary& library, MTL::CommandQueue* queue) {
   mask[i] = 1;
   mask[i - 1] = 1 << 6;
 
+  // Isolate cloud-edge mixing from vertical boundary mixing and advection.
+  const int cloud = i + 10;
+  const int humid = i + 20;
+  flow[8 * cloud + 6] = 0.001f;
+  flow[8 * humid + 5] = 0.005f;
+  flow[8 * humid] = 5;
+
   auto command = queue->commandBuffer();
   auto encoder = command->computeCommandEncoder();
   LiquidTiles tiles;
@@ -491,14 +512,26 @@ static void checkOutflow(const GridLibrary& library, MTL::CommandQueue* queue) {
   encoder->setBuffer(walls.get(), 0, BufferWalls);
   encoder->setBuffer(pressure.get(), 0, BufferPressure);
   encoder->setBuffer(budget.get(), 0, BufferWaterBudget);
-  encoder->setBuffer(liquid.get(), 0, BufferLiquid);
+  encoder->setBuffer(height.get(), 0, BufferHeightAboveGround);
   encoder->setBuffer(deposits.get(), 0, BufferDeposits);
   WeatherParameters weather{};
+  weather.mixing = weather.entrainment = 1;
   encoder->setBytes(&weather, sizeof(weather), BufferParameters);
   encoder->dispatchThreads(MTL::Size(grid.width, grid.height, grid.width), MTL::Size(8, 4, 4));
   encoder->endEncoding();
   finish(command);
   auto result = static_cast<const float*>(output->contents());
+  auto total = [&](int center, int component) {
+    float sum = result[8 * center + component];
+    for (int step : stride)
+      for (int sign : {-1, 1})
+        sum += result[8 * (center + sign * step) + component];
+    return sum;
+  };
+  require(result[8 * (cloud + 1) + 6] > 0 && std::abs(total(cloud, 6) - 0.001f) < 1e-8,
+          "Entrainment must spread and conserve cloud water");
+  require(result[8 * (humid + stride[1]) + 5] > 0 && std::abs(total(humid, 5) - 0.005f) < 1e-8,
+          "Boundary mixing must spread and conserve vapour");
   float outgoing = 0;
   for (int axis = 0; axis < 3; ++axis)
     outgoing += result[8 * i + axis] - result[8 * (i - stride[axis]) + axis];
@@ -637,7 +670,7 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
   settings.weather.wind = forced ? 5 : 0;
   std::fill_n(settings.weather.humidity, ProfileLevels, humidity * 100.f);
   if (!forced)
-    settings.weather.evaporationScale = settings.weather.surfaceScale = 0;
+    settings.weather.cooling = settings.weather.evaporationScale = settings.weather.surfaceScale = 0;
   // The wider generated valley needs one more batch for moist air to saturate.
   const int batches = forced && air.grid().width == 256 ? 7 : 6;
   for (int n = 0; n <= batches; ++n) {

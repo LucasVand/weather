@@ -42,3 +42,16 @@ These one-hour snapshots use the same cloud threshold as above, 16 pressure iter
 | 256-fjord-coast.gz | 43.36% | 0.42% | 3.43% |
 | 256-great-rift.gz | 43.74% | 0.60% | 5.17% |
 | 256-inland-sea.gz | 44.06% | 0.72% | 5.35% |
+
+## One-hour rain band comparison
+
+A temporary Metal readback probe ran Converging rain band on generated 128 × 128 × 128 terrain, starting at 10:00 with 16 pressure iterations. Each run advanced 1,800 two-second steps, updating lighting every 30 steps. For each cloudy column, the base is the centre of the lowest cell above 0.01 g/kg of cloud water, measured from the top of local terrain or mapped water. Rain is accumulated deposition averaged over the world.
+
+| After one hour | Original at 9a14efb | Drier surface, elevated moisture, shear and mixing |
+|---|---:|---:|
+| Median cloud base | 150 m | 1,650 m |
+| 10th–90th percentile | 50–950 m | 50–2,450 m |
+| Cloudy columns | 15.32% | 34.20% |
+| Rain reaching surface | 0.3629 mm | 0.0057 mm |
+
+The cloud layer rises in this case, but the drier lower atmosphere and revised forcing also leave much less rain at the surface. The lowest clouds can still touch terrain. These snapshots compare all changes together and do not establish a general cloud height or rain rate. The earlier fixed-lake-level assumption has been replaced with a distance from local ground cached on reset.

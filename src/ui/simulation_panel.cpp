@@ -79,6 +79,17 @@ void drawWind(SimulationSettings& settings) {
   ImGui::TextWrapped(w.flat ? "2D mode uses only the east-west component."
                             : "Wind adjusts gradually from calm and responds to live changes.");
 
+  bool shear = w.shearHeight > 0;
+  if (ImGui::Checkbox("Wind shear", &shear))
+    w.shearHeight = shear ? 5000 : 0;
+  if (shear) {
+    ImGui::SliderFloat("Upper speed", &w.upperWind, 0, 35, "%.1f m/s", clamp);
+    ImGui::SliderFloat("Upper wind from", &w.upperFrom, 0, 360, "%.0f deg", clamp);
+    ImGui::SliderFloat("Upper altitude", &w.shearHeight, 300, 12800, "%.0f m", clamp);
+    ImGui::TextWrapped("Wind blends from the surface vector to the upper vector, "
+                       "then stays constant above that altitude.");
+  }
+
   ImGui::SeparatorText("Wind convergence");
   ImGui::SliderFloat("Inflow", &w.convergence, 0, 12, "%.1f m/s", clamp);
   ImGui::BeginDisabled(w.convergence == 0);
@@ -193,6 +204,9 @@ void drawForcing(SimulationSettings& settings) {
   ImGui::SeparatorText("Forcing");
   ImGui::SliderFloat("Surface energy", &w.surfaceScale, 0, 2, "%.2fx", clamp);
   ImGui::SliderFloat("Evaporation", &w.evaporationScale, 0, 3, "%.2fx", clamp);
+  ImGui::SliderFloat("Boundary mixing", &w.mixing, 0, 2, "%.2fx", clamp);
+  ImGui::SliderFloat("Cloud entrainment", &w.entrainment, 0, 2, "%.2fx", clamp);
+  ImGui::SliderFloat("Air cooling", &w.cooling, 0, 2, "%.2fx", clamp);
   ImGui::SliderFloat("Local hour", &w.hour, 0, 24, "%.2f", clamp);
   bool cycle = w.cycle;
   if (ImGui::Checkbox("Day-night cycle", &cycle))

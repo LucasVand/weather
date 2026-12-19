@@ -13,6 +13,7 @@ using namespace metal;
 #include "simulation/initialize.metal"
 #include "simulation/surface.metal"
 #include "simulation/transport.metal"
+#include "simulation/mixing.metal"
 #include "simulation/pressure.metal"
 #include "simulation/diagnostics.metal"
 
