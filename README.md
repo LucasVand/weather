@@ -6,15 +6,18 @@ A macOS weather simulation built with C++20, SDL3, Metal-cpp and Dear ImGui. The
 
 Use CMake 3.24 or newer, SDL3 and an Xcode installation with the Metal compiler available through `xcrun`. CMake fetches Metal-cpp and Dear ImGui during configuration.
 
+Build both configurations side by side. Use Release for profiling and Debug for stepping through C++ and Metal shaders.
+
 ```sh
-cmake -S . -B build
-cmake --build build -j 4
-./build/weather
+cmake --preset release && cmake --build --preset release -j 4
+cmake --preset debug && cmake --build --preset debug -j 4
 ```
+
+Run `./build/release/weather` or `./build/debug/weather`. Debug disables optimization, generates matching `.dSYM` bundles beside the executables and embeds shader sources in the Metal library.
 
 The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit, scroll to zoom and press Home to reset the camera. F toggles free flight with WASD and Q/E.
 
-The build emits `build/compile_commands.json` and precompiles the Metal library into `build/sky.metallib`. Run `ctest --test-dir build --output-on-failure` for the solver regression suite and a one-frame render. The tests require Metal and the render test opens a window.
+Each build directory contains a clangd `compile_commands.json` and the precompiled `sky.metallib`. Run `ctest --preset release` or `ctest --preset debug` for the solver regression suite and a one-frame render. The tests require Metal and the render test opens a window.
 
 ## Where to make changes
 

@@ -27,14 +27,21 @@ target_compile_features(weather_ui PRIVATE cxx_std_20)
 target_link_libraries(weather_ui PUBLIC SDL3::SDL3)
 
 set(shader_library "${CMAKE_CURRENT_BINARY_DIR}/sky.metallib")
+set(metal_flags)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    list(APPEND metal_flags -O0 -g -frecord-sources)
+elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
+    list(APPEND metal_flags -O3)
+endif()
+
 add_custom_command(OUTPUT "${shader_library}"
-    COMMAND xcrun -sdk macosx metal -c "${CMAKE_CURRENT_SOURCE_DIR}/shaders/sky.metal" -o sky.air
-    COMMAND xcrun -sdk macosx metal -c "${CMAKE_CURRENT_SOURCE_DIR}/shaders/air.metal" -o air.air
+    COMMAND xcrun -sdk macosx metal ${metal_flags} -c "${CMAKE_CURRENT_SOURCE_DIR}/shaders/sky.metal" -o sky.air
+    COMMAND xcrun -sdk macosx metal ${metal_flags} -c "${CMAKE_CURRENT_SOURCE_DIR}/shaders/air.metal" -o air.air
     COMMAND xcrun -sdk macosx metallib sky.air air.air -o "${shader_library}"
     BYPRODUCTS sky.air air.air DEPENDS shaders/water.metal shaders/sun.metal shaders/sky.metal shaders/air.metal shaders/weather.metal shaders/terrain.metal shaders/liquid.metal src/weather_parameters.h VERBATIM)
 add_custom_target(weather_shaders DEPENDS "${shader_library}")
 add_executable(weather src/main.cpp src/settings_window.cpp src/toolbar.cpp)
-add_executable(weather_check EXCLUDE_FROM_ALL tests/weather_check.cpp)
+add_executable(weather_check tests/weather_check.cpp)
 target_include_directories(weather_check PRIVATE src)
 foreach(target weather weather_check)
     add_dependencies(${target} weather_shaders)
@@ -44,3 +51,19 @@ foreach(target weather weather_check)
     target_link_libraries(${target} PRIVATE "-framework Metal" "-framework QuartzCore" "-framework Foundation")
 endforeach()
 target_link_libraries(weather PRIVATE weather_ui SDL3::SDL3)
+
+enable_testing()
+add_test(NAME simulation COMMAND weather_check)
+add_test(NAME render_frame COMMAND weather --single-frame)
+
+# Collect DWARF from the executable and static libraries into portable macOS symbols.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    foreach(target weather_ui weather weather_check)
+        target_compile_options(${target} PRIVATE -O0 -g -fstandalone-debug)
+    endforeach()
+    foreach(target weather weather_check)
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND xcrun dsymutil "$<TARGET_FILE:${target}>" -o "$<TARGET_FILE:${target}>.dSYM"
+            VERBATIM)
+    endforeach()
+endif()
