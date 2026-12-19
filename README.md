@@ -25,7 +25,27 @@ Each build directory contains a clangd `compile_commands.json` and the precompil
 
 Use **Terrain → Save terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Load terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Restore generated terrain** returns to the procedural world.
 
-Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. The file must match the current grid dimensions and contain both air and solid ground.
+Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. Files must have 64 vertical layers, a square horizontal grid of 64, 128 or 256 cells per side, and both air and solid ground.
+
+### Included environments
+
+Choose **Terrain → Environments** to open any of the [nine gzip maps](terrain/). The number before each name is its original width.
+
+| Width | Native span | Maps |
+| --- | --- | --- |
+| 64 | 6.4 km | Coral Atoll, Mirror Crater, Mesa Springs |
+| 128 | 12.8 km | Glacier Pass, Braided Delta, Volcanic Isles |
+| 256 | 25.6 km | Fjord Coast, Great Rift, Inland Sea |
+
+The executable fixes the simulation grid at build time. Loading a different width fits the terrain to that grid by copying the nearest horizontal columns. Elevations stay unchanged. Small details may disappear when shrinking a map. Saving writes the active grid, so use a new filename to preserve the original.
+
+To run a larger domain with 100 m cells, build a separate executable. Substitute 64 for 256 to run the smaller domain.
+
+```sh
+cmake -S . -B build/weather-256 -DCMAKE_BUILD_TYPE=Release -DWEATHER_WIDTH=256
+cmake --build build/weather-256 -j 4
+./build/weather-256/weather
+```
 
 ## Where to make changes
 
@@ -59,4 +79,4 @@ See the [project audit](docs/Project_Audit.md) for allocation costs, rendering c
 - **Graphics:** register a pipeline in [pipelines.cpp](src/rendering/pipelines.cpp) and select its stage in the renderer. Add the corresponding label in `src/gpu/metal_labels.hpp` and timing row in `src/ui/performance_panel.cpp`.
 - **Tests:** add solver and mode checks to [weather_check.cpp](tests/weather_check.cpp). Check both pressure solvers when changing the pressure or transport path.
 
-The fine and coarse grids use horizontal bitmask wrapping. Grid width must be a power of two. The terrain layout and camera bounds are still tuned to the default domain.
+The fine and coarse grids use horizontal bitmask wrapping. Grid width must be a power of two. The generated terrain and camera bounds scale with the selected width.

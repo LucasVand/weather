@@ -7,7 +7,7 @@ enum WeatherScale {
   PressureTile = 8,
   CellMetres = 100,
   StepSeconds = 2,
-  CellsAcross = 128,
+  CellsAcross = WEATHER_WIDTH,
   CellsHigh = 64,
   CellsPerKm = 1000 / CellMetres
 };

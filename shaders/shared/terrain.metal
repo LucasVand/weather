@@ -21,6 +21,7 @@ float peak(float2 p, float2 center, float2 radii) {
 }
 
 int surfaceHeight(float2 p) {
+  p *= 128.0 / CellsAcross;
   float2 edge = min(p, 128.0 - p);
   float fade = smoothstep(1.0, 14.0, min(edge.x, edge.y));
   float detail = relief(p / 7.0) + 0.45 * relief(p / 3.0);

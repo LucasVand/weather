@@ -18,7 +18,7 @@ struct SimulationSettings {
                             .fallSpeed = 7,
                             .hour = 10,
                             .extinction = 35,
-                            .slice = 64,
+                            .slice = CellsAcross / 2,
                             .gain = 1,
                             .time = 0,
                             .view = 0,

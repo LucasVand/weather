@@ -67,7 +67,8 @@ vertex float4 windVector(uint id [[vertex_id]], constant float3* corners [[buffe
                          device const Parcel* field [[buffer(2)]],
                          device const uchar* terrain [[buffer(3)]]) {
   uint index = id / 6;
-  int3 p = int3(index % 8, (index / 8) % 4, index / 32) * 16 + 8;
+  int3 stride = dims / int3(8, 4, 8);
+  int3 p = int3(index % 8, (index / 8) % 4, index / 32) * stride + stride / 2;
   float3 wind = centered(field, p);
   if (terrain[at(p)] || length(wind) < 0.05)
     return float4(2, 2, 2, 1);

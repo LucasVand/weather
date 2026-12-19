@@ -1,4 +1,5 @@
 #include "ui/toolbar.hpp"
+#include "simulation/terrain_file.hpp"
 #include "ui/overlays.hpp"
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
@@ -79,6 +80,16 @@ void Toolbar::frame(SimulationSettings& settings) {
     ImGui::OpenPopup("Terrain files");
   if (ImGui::BeginPopup("Terrain files")) {
     ImGui::TextDisabled(settings.weather.loadedTerrain ? "Loaded terrain" : "Generated terrain");
+    if (ImGui::BeginMenu("Environments")) {
+      ImGui::TextDisabled("Fitted to %d x %d cells", CellsAcross, CellsAcross);
+      for (auto name : TerrainFile::environments) {
+        if (ImGui::MenuItem(name)) {
+          environmentPath = TerrainFile::environmentPath(name);
+          terrainAction = TerrainAction::Load;
+        }
+      }
+      ImGui::EndMenu();
+    }
     if (ImGui::MenuItem("Load terrain..."))
       terrainAction = TerrainAction::Load;
     if (ImGui::MenuItem("Save terrain...", nullptr, false,

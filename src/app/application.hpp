@@ -18,7 +18,8 @@ private:
   CA::MetalLayer* layer_ = nullptr;
   NS::SharedPtr<MTL::Device> device_;
   NS::SharedPtr<MTL::CommandQueue> queue_;
-  const WorldBounds world_{{-8, 0, -8}, {8, 8, 8}};
+  static constexpr float halfWidth = float(CellsAcross) / 16.f;
+  const WorldBounds world_{{-halfWidth, 0, -halfWidth}, {halfWidth, float(CellsHigh) / 8.f, halfWidth}};
   OrbitCamera camera_{world_.center(), world_.radius()};
   Renderer renderer_;
   Atmosphere atmosphere_;

@@ -2,6 +2,7 @@
 #include "simulation/terrain_file.hpp"
 #include <chrono>
 #include <memory>
+#include <utility>
 
 namespace {
 using Result = std::promise<std::string>;
@@ -26,7 +27,7 @@ void Application::terrainMenu() {
   if (action == Action::Generated) {
     weather.loadedTerrain = false;
   } else {
-    if (!terrainPath_.valid()) {
+    if (toolbar_.environmentPath.empty() && !terrainPath_.valid()) {
       static const SDL_DialogFileFilter filter{"Weather terrain (gzip)", "gz"};
       auto result = std::make_unique<Result>();
       terrainPath_ = result->get_future();
@@ -36,13 +37,15 @@ void Application::terrainMenu() {
         SDL_ShowOpenFileDialog(selectedFile, result.release(), window_, &filter, 1, nullptr, false);
       return;
     }
-    if (terrainPath_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+    if (terrainPath_.valid() &&
+        terrainPath_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
       return;
     const bool save = action == Action::Save;
     action = Action::None;
     std::string error;
     try {
-      const auto path = terrainPath_.get();
+      const auto path = terrainPath_.valid() ? terrainPath_.get()
+                                             : std::exchange(toolbar_.environmentPath, {});
       if (path.empty())
         return;
       auto grid = atmosphere_.terrain();

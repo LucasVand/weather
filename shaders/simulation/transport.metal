@@ -102,7 +102,8 @@ kernel void transport(device const Parcel* old [[buffer(BufferInput)]],
   int sourceCell = below == Water && liquid[i] == 0 ? bed : i;
   if (below || liquid[i] > 0) {
     // Sunlit meadow between the western lake and the high pass.
-    float2 offset = float2(p.x - 51, w.flat ? 0 : p.z - 39);
+    constexpr int2 meadow = int2(51 * CellsAcross / 128, 39 * CellsAcross / 128);
+    float2 offset = float2(p.x - meadow.x, w.flat ? 0 : p.z - meadow.y);
     float patch = exp(-dot(offset, offset) / 80);
     float sun = max(0.0, sunshine(w.hour).y);
     float wet = saturate(liquid[sourceCell] / 0.5);

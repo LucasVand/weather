@@ -134,10 +134,12 @@ static void checkSunMap(Atmosphere& air, MTL::CommandQueue* queue) {
   require(light(x, y - 2, z + 2) < 0.01f && light(x, y + 1, z - 1) > 0.99f,
           "Noon beam must travel down and toward positive Z");
   require(light(x, y - 1, 0) > 0.99f, "Sun shadow wrapped across the grid");
-  relight(6.0001f);
+  // Keep fractional beam displacement at the center constant across grid widths.
+  constexpr float horizonOffset = 0.0001f * 128 / width;
+  relight(6.f + horizonOffset);
   require(light(x - 2, y, z) < 0.01f && light(x + 2, y, z) > 0.99f,
           "Morning shadow must point west");
-  relight(17.9999f);
+  relight(18.f - horizonOffset);
   require(light(x - 2, y, z) > 0.99f && light(x + 2, y, z) < 0.01f,
           "Evening shadow must point east");
   relight(23);
@@ -412,7 +414,9 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
   settings.weather.humidity = humidity;
   if (!heat)
     settings.weather.moisture = settings.weather.heat = 0;
-  for (int n = 0; n <= 6; ++n) {
+  // The wider generated valley needs one more batch for moist air to saturate.
+  const int batches = heat && CellsAcross == 256 ? 7 : 6;
+  for (int n = 0; n <= batches; ++n) {
     auto command = queue->commandBuffer();
     command->setLabel(metalLabel("Convection test / Compare humidity"));
     air.update(command, settings, n == 0 ? 0 : 40);
@@ -423,7 +427,32 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
   return settings.metrics;
 }
 
-int main() try {
+static void checkEnvironments(Atmosphere& air, MTL::CommandQueue* queue) {
+  for (auto name : TerrainFile::environments) {
+    std::vector<uint8_t> ids;
+    auto error = TerrainFile::load(TerrainFile::environmentPath(name), ids);
+    if (!error.empty())
+      throw std::runtime_error(std::string(name) + ": " + error);
+    require(air.installTerrain(ids), "Environment upload failed");
+    SimulationSettings settings;
+    settings.weather.loadedTerrain = true;
+    auto command = queue->commandBuffer();
+    air.update(command, settings, 0);
+    finish(command);
+    air.collect(settings);
+    require(settings.metrics.liquid > 0, "Missing water in environment");
+    require(!std::memcmp(air.terrain()->contents(), ids.data(), ids.size()),
+            "Environment changed during reset");
+    settings.reset = false;
+    command = queue->commandBuffer();
+    air.update(command, settings, 1);
+    finish(command);
+    air.collect(settings);
+    require(std::isfinite(settings.metrics.after), "Invalid velocity after terrain load");
+  }
+}
+
+int main(int argc, char** argv) try {
   auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
   auto device = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
   require(device.get(), "Metal unavailable");
@@ -434,6 +463,10 @@ int main() try {
   require(library.get(), "Could not load Metal library");
   Atmosphere air;
   require(air.initialize(device.get(), library.get()), "Atmosphere initialization failed");
+  if (argc == 2 && std::strcmp(argv[1], "--environments") == 0) {
+    checkEnvironments(air, queue.get());
+    return 0;
+  }
   checkTerrainFile(air, queue.get());
   checkHierarchy(library.get(), queue.get());
   checkSunMap(air, queue.get());
