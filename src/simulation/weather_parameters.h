@@ -66,7 +66,6 @@ enum WeatherBuffer {
   BufferRemainder = 16,
   BufferOccupancy = 17,
   BufferLevel = 18,
-  BufferWaterScale = 19,
   BufferLakeHits = 20,
   BufferLakeQueue = 21,
   BufferWalls = 22,
@@ -99,7 +98,7 @@ struct WeatherParameters {
   int showClouds, cycle;
   int overlay;
   float opacity, minimum, maximum;
-  float initialWater, waterScale;
+  float initialWater;
   int fullBasin, loadedTerrain;
 };
 

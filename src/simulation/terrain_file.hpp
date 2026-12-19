@@ -11,23 +11,27 @@ struct Map {
   std::vector<uint8_t> ids;
 };
 
+inline constexpr GridSize presetGrids[] = {{64}, {128}, {256}};
+
 struct Environment {
   const char* label;
-  const char* filename;
+  const char* slug;
 
-  std::string path() const { return std::string(WEATHER_TERRAIN_DIR "/") + filename; }
+  std::string path(GridSize grid) const {
+    return std::string(WEATHER_TERRAIN_DIR "/") + std::to_string(grid.width) + "-" + slug + ".gz";
+  }
 };
 
 inline constexpr Environment environments[] = {
-    {"64 - Coral Atoll", "64-coral-atoll.gz"},
-    {"64 - Mirror Crater", "64-mirror-crater.gz"},
-    {"64 - Mesa Springs", "64-mesa-springs.gz"},
-    {"128 - Glacier Pass", "128-glacier-pass.gz"},
-    {"128 - Braided Delta", "128-braided-delta.gz"},
-    {"128 - Volcanic Isles", "128-volcanic-isles.gz"},
-    {"256 - Fjord Coast", "256-fjord-coast.gz"},
-    {"256 - Great Rift", "256-great-rift.gz"},
-    {"256 - Inland Sea", "256-inland-sea.gz"},
+    {"Coral Atoll", "coral-atoll"},
+    {"Mirror Crater", "mirror-crater"},
+    {"Mesa Springs", "mesa-springs"},
+    {"Glacier Pass", "glacier-pass"},
+    {"Braided Delta", "braided-delta"},
+    {"Volcanic Isles", "volcanic-isles"},
+    {"Fjord Coast", "fjord-coast"},
+    {"Great Rift", "great-rift"},
+    {"Inland Sea", "inland-sea"},
 };
 
 // Empty error string means success. Failed reads leave the destination untouched.

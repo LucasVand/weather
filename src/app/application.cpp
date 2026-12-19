@@ -59,8 +59,7 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
 
 bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   auto& weather = settings_.weather;
-  const bool volumeChanged = (weather.hour != lastHour_ || weather.extinction != lastExtinction_ ||
-                              weather.waterScale != lastWaterScale_);
+  const bool volumeChanged = (weather.hour != lastHour_ || weather.extinction != lastExtinction_);
   const bool sample = atmosphere_.diagnosticsDue(settings_, count, clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000);
   if (!settings_.reset && !count && !volumeChanged && !sample)
     return true;
@@ -77,7 +76,6 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   relight = true;
   lastHour_ = weather.hour;
   lastExtinction_ = weather.extinction;
-  lastWaterScale_ = weather.waterScale;
   compute->commit();
   if (relight && settings_.reset) {
     compute->waitUntilCompleted();

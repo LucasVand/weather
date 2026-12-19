@@ -33,6 +33,6 @@ private:
   bool configureGrid(GridSize grid, std::span<const uint8_t> terrain = {});
   void terrainMenu();
 
-  float lastHour_ = -1, lastExtinction_ = -1, lastWaterScale_ = -1;
+  float lastHour_ = -1, lastExtinction_ = -1;
   bool advance(int count, StageProfiler* profile, bool& relight);
 };

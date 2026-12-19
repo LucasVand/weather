@@ -48,6 +48,7 @@ int main(int argc, char** argv) {
       singleFrame |= std::string_view(argv[i]) == "--single-frame";
     }
     [NSApplication sharedApplication];
+    NSWindow.allowsAutomaticWindowTabbing = NO;
     [NSApp setActivationPolicy:noFocus ? NSApplicationActivationPolicyAccessory
                                       : NSApplicationActivationPolicyRegular];
     auto window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 960, 540)

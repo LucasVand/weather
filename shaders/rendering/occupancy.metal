@@ -11,31 +11,28 @@ inline uchar blockFlags(device const uchar* nodes, int3 cell, int level) {
   return nodes[nodeIndex(cell >> level, level)];
 }
 
-// Millimetres after visual scaling. Preserve exact liquid for diagnostics.
-// Only supported water uses height exaggeration, including in paused views.
+// Visibility thresholds affect rendering only.
 constant float visibleDepthMm = 0.01f;
-// A film on land changes the terrain finish before any visual height scaling.
+// A film on land changes the terrain finish.
 constant float filmDepthMm = 10.0f;
 constant float fullLevel = 0.9999f;
 
-inline float displayDepth(int i, int below, float scale, device const float* liquid,
+inline float displayDepth(int i, int below, device const float* liquid,
                           device const uchar* ground) {
   float depth = liquid[i];
-  if (depth * scale <= visibleDepthMm)
+  if (depth <= visibleDepthMm)
     return 0;
   if (ground[below] && ground[below] != Water && depth <= filmDepthMm)
     return 0;
   bool lakeBelow = liquid[below] >= capacity * fullLevel;
   if (lakeBelow && depth < capacity * 0.0001f)
     return 0;
-  float mm = depth * ((ground[below] || lakeBelow) ? scale : 1.0f);
-  return mm > visibleDepthMm ? mm : 0;
+  return depth;
 }
 
 kernel void markVolume(device const Parcel* field [[buffer(BufferInput)]],
                        device const uchar* ground [[buffer(BufferTerrain)]],
                        device const float* liquid [[buffer(BufferLiquid)]],
-                       constant float& scale [[buffer(BufferWaterScale)]],
                        device uchar* nodes [[buffer(BufferOccupancy)]],
                        uint3 tid [[thread_position_in_grid]]) {
   int flags = 0;
@@ -47,7 +44,7 @@ kernel void markVolume(device const Parcel* field [[buffer(BufferInput)]],
       flags |= m == Water ? WaterMaterialBlock : SolidBlock;
     if (liquid[i] > 0)
       flags |= LiquidBlock;
-    if (displayDepth(i, at(p - int3(0, 1, 0)), scale, liquid, ground) > 0)
+    if (displayDepth(i, at(p - int3(0, 1, 0)), liquid, ground) > 0)
       flags |= VisibleLiquidBlock;
     if (!m) {
       float2 wet = field[i].water.zw;

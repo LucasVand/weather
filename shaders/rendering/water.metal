@@ -43,8 +43,7 @@ WaterHit traceShore(float3 origin, float3 ray, device const uchar* ground,
 
 // Bilinear surface height between wet cell centres. Exclude dry banks,
 // solids and falling droplets so they cannot pull a pool down at its edge.
-float poolHeight(int3 p, float2 location, device const float* liquid, device const uchar* ground,
-                 float scale) {
+float poolHeight(int3 p, float2 location, device const float* liquid, device const uchar* ground) {
   float2 base = floor(location - 0.5);
   float2 f = location - 0.5 - base;
   float sum = 0, weight = 0;
@@ -55,7 +54,7 @@ float poolHeight(int3 p, float2 location, device const float* liquid, device con
     if (any(q < 0) || any(q >= dims))
       continue;
     int j = at(q), below = at(q - int3(0, 1, 0));
-    float depth = displayDepth(j, below, scale, liquid, ground);
+    float depth = displayDepth(j, below, liquid, ground);
     if (depth <= 0 || (!ground[below] && liquid[below] < capacity * fullLevel))
       continue;
     float2 w = select(1 - f, f, offset != 0);
@@ -103,11 +102,11 @@ float3 lakeSurface(float3 point, float3 dir, float shadow, float3 sun, float3 di
 // descending rays the DDA already knows the bottom face, including after
 // block jumps. Recomputing it from the origin can turn dry cells into films.
 float waterLength(int3 p, float begin, float next, float bottomExit, float3 gridStart,
-                     float3 dir, float3 inv, float cellWidth, float waterScale,
+                     float3 dir, float3 inv, float cellWidth,
                      device const float* liquid, device const uchar* ground) {
   int i = at(p);
   int below = at(p - int3(0, 1, 0));
-  float depth = displayDepth(i, below, waterScale, liquid, ground);
+  float depth = displayDepth(i, below, liquid, ground);
   if (depth <= 0)
     return 0;
   float fill = saturate(depth / capacity);
@@ -118,7 +117,7 @@ float waterLength(int3 p, float begin, float next, float bottomExit, float3 grid
   if (liquid[i] >= 0.01 * capacity && (ground[below] || liquid[below] >= capacity * fullLevel)) {
     float hit = clamp((baseY + fill * cellWidth) * inv.y, begin, next);
     float2 location = gridStart.xz + dir.xz * (hit / cellWidth);
-    fill = poolHeight(p, location, liquid, ground, waterScale);
+    fill = poolHeight(p, location, liquid, ground);
   }
   float thickness = fill * cellWidth;
   if (dir.y == 0)

@@ -63,7 +63,7 @@ static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue)
 
   auto command = queue->commandBuffer();
   auto encoder = command->computeCommandEncoder();
-  hierarchy.build(encoder, field.get(), ground.get(), liquid.get(), 100.0f);
+  hierarchy.build(encoder, field.get(), ground.get(), liquid.get());
   encoder->endEncoding();
   auto copy = command->blitCommandEncoder();
   copy->copyFromBuffer(hierarchy.nodes(), 0, nodes.get(), 0, nodes->length());
@@ -710,14 +710,14 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
   return settings.metrics;
 }
 
-static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue) {
+static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue, GridSize grid) {
   Atmosphere air;
   for (const auto& environment : TerrainFile::environments) {
     TerrainFile::Map map;
-    auto error = TerrainFile::load(environment.path(), map);
+    auto error = TerrainFile::load(environment.path(grid), map);
     if (!error.empty())
       throw std::runtime_error(std::string(environment.label) + ": " + error);
-    require(map.grid == GridSize{std::stoi(environment.label)}, "Environment was resized");
+    require(map.grid == grid, "Environment was resized");
     if (!air.terrain() || air.grid() != map.grid) {
       air = Atmosphere{};
       require(air.initialize(queue->device(), GridLibrary(library, map.grid)), "Resize failed");
@@ -755,7 +755,8 @@ int main(int argc, char** argv) try {
       NS::String::string(WEATHER_SHADER_LIBRARY, NS::UTF8StringEncoding), &error));
   require(library.get(), "Could not load Metal library");
   if (argc == 2 && std::strcmp(argv[1], "--environments") == 0) {
-    checkEnvironments(library.get(), queue.get());
+    for (auto grid : TerrainFile::presetGrids)
+      checkEnvironments(library.get(), queue.get(), grid);
     for (GridSize grid : {GridSize{64, 32}, GridSize{128, 128}, GridSize{256, 32}}) {
       auto iteration = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
       GridLibrary shaders(library.get(), grid);

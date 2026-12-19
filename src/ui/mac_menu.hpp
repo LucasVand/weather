@@ -31,6 +31,9 @@ inline constexpr Scene scenes[] = {
     {"High clouds over Fjord Coast", "cloud.fog", 6, 5},
     {"Low stratus over Mirror Crater", "cloud.fog", 1, 2},
     {"Summer thermals over Mesa Springs", "cloud.sun", 2, 3},
+    {"Showers over Volcanic Isles", "cloud.rain", 5, 6},
+    {"Thermals over Great Rift", "cloud.sun", 7, 3},
+    {"Fog over Inland Sea", "cloud.fog", 8, 2},
 };
 
 void install();

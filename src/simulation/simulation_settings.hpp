@@ -40,7 +40,6 @@ struct SimulationSettings {
                             .cycle = 1,
                             .opacity = 0.72f,
                             .initialWater = 2.0f,
-                            .waterScale = 1.0f,
                             .fullBasin = 1};
   char diagnostics[256] = {};
   bool multigrid = false;

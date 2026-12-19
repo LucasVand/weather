@@ -1,6 +1,7 @@
 #import <AppKit/AppKit.h>
 #include "ui/mac_menu.hpp"
 #include "simulation/weather_presets.hpp"
+#include "simulation/terrain_file.hpp"
 #include <deque>
 
 static std::deque<MacMenu::Command> pending;
@@ -27,8 +28,8 @@ static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
   auto submenu = [[NSMenu alloc] initWithTitle:title];
   submenu.autoenablesItems = NO;
   entry.submenu = submenu;
-  auto addPreset = [&](int index, const char* name, const char* symbol, int weather) {
-    auto item = [submenu addItemWithTitle:[NSString stringWithUTF8String:name]
+  auto addPreset = [&](NSMenu* group, int index, const char* name, const char* symbol, int weather) {
+    auto item = [group addItemWithTitle:[NSString stringWithUTF8String:name]
                                    action:@selector(dispatchWeatherCommand:) keyEquivalent:@""];
     item.target = target;
     item.tag = action;
@@ -40,11 +41,18 @@ static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
                             accessibilityDescription:nil];
   };
   if (action == ScenePreset) {
-    for (int i = 0; i < int(std::size(scenes)); ++i)
-      addPreset(i, scenes[i].name, scenes[i].symbol, scenes[i].weather);
+    int index = 0;
+    for (auto grid : TerrainFile::presetGrids) {
+      auto label = [NSString stringWithFormat:@"%d × %d × %d", grid.width, grid.width, grid.height];
+      auto group = [[NSMenu alloc] initWithTitle:label];
+      group.autoenablesItems = NO;
+      [submenu addItemWithTitle:label action:nil keyEquivalent:@""].submenu = group;
+      for (auto& scene : scenes)
+        addPreset(group, index++, scene.name, scene.symbol, scene.weather);
+    }
   } else {
     for (int i = 0; i < int(std::size(WeatherPresets::scenarios)); ++i)
-      addPreset(i, WeatherPresets::scenarios[i].name, nullptr, i);
+      addPreset(submenu, i, WeatherPresets::scenarios[i].name, nullptr, i);
   }
   return submenu;
 }
@@ -92,17 +100,7 @@ void install() {
   auto close = [file addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
   close.target = nil;
 
-  auto edit = menu(@"Edit", 2);
-  edit.autoenablesItems = YES;
-  [edit addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
-  [edit addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
-  [edit addItem:NSMenuItem.separatorItem];
-  [edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
-  [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
-  [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
-  [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
-
-  auto view = menu(@"View", 3);
+  auto view = menu(@"View", 2);
   add(view, Display, @"Inspect temperature, humidity and wind over the 3D scene, with or without clouds.", nil, @"7");
   add(view, Camera, @"Choose orbit or free flight and see movement controls.", nil, @"8");
   [view addItem:NSMenuItem.separatorItem];
@@ -113,7 +111,7 @@ void install() {
   auto fullscreen = [view addItemWithTitle:@"Enter Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
   fullscreen.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
 
-  auto sim = menu(@"Simulation", 4);
+  auto sim = menu(@"Simulation", 3);
   add(sim, Playback, @"Control the clock and steps per frame.", nil, @"1");
   add(sim, TogglePlay, @"Start or pause without losing the current state.", @"Play", @"p");
   add(sim, Step, @"Advance by one solver step while paused.", @"Step Forward", @".");
@@ -127,7 +125,7 @@ void install() {
 
   auto windows = NSApp.windowsMenu;
   if (!windows) {
-    windows = menu(@"Window", 5);
+    windows = menu(@"Window", 4);
     NSApp.windowsMenu = windows;
   }
   windows.autoenablesItems = YES;

@@ -36,7 +36,7 @@ public:
       projectAndMoveWater();
     }
     // A lighting-only refresh can reuse the existing volume hierarchy.
-    if (settings.reset || steps || simulation.hierarchyWaterScale_ != w.waterScale)
+    if (settings.reset || steps)
       buildHierarchy();
     prepareVolume();
     if (sample && !simulation.measurement_)
@@ -209,8 +209,7 @@ private:
   void buildHierarchy() {
     begin(Stage::Occupancy);
     simulation.hierarchy_.build(encoder, simulation.field_.get(), simulation.terrain_.get(),
-                                simulation.liquid_.get(), w.waterScale);
-    simulation.hierarchyWaterScale_ = w.waterScale;
+                                simulation.liquid_.get());
   }
   void prepareVolume() {
     // The equinox sun is above the horizon from 06:00 to 18:00.

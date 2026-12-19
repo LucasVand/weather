@@ -139,6 +139,7 @@ struct Interface {
     if (![time isEqual:clock.stringValue]) clock.stringValue = time;
   }
   enum { Current, Default, FirstMap };
+  int presetSize = 1;
   int terrain = Current, preset = 0, suggestion = 0;
 
   void suggest(int choice) {
@@ -164,7 +165,7 @@ struct Interface {
         toolbar->generatedGrid = defaultGrid;
         toolbar->terrainAction = Toolbar::TerrainAction::Generated;
       } else {
-        toolbar->environmentPath = TerrainFile::environments[terrain - FirstMap].path();
+        toolbar->environmentPath = TerrainFile::environments[terrain - FirstMap].path(TerrainFile::presetGrids[presetSize]);
         toolbar->terrainAction = Toolbar::TerrainAction::Load;
       }
     }
@@ -244,7 +245,14 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
       panel->dirty = true;
     });
   } else if (ui->terrain >= FirstMap) {
-    grid = GridSize{std::atoi(TerrainFile::environments[ui->terrain - FirstMap].label)};
+    grid = TerrainFile::presetGrids[ui->presetSize];
+    auto sizes = [NSMutableArray array];
+    for (auto size : TerrainFile::presetGrids)
+      [sizes addObject:[NSString stringWithFormat:@"%d × %d × %d", size.width, size.width, size.height]];
+    f.choice(@"Grid size", sizes, ui->presetSize, @"Choose the size of this landscape in 100-meter cells.", ^(int i) {
+      ui->presetSize = i;
+      panel->dirty = true;
+    });
   }
   f.choice(@"Weather", presets, ui->preset, @"Sets starting profiles, background wind and convergence.", ^(int i) {
     ui->suggestion = 0;
@@ -350,7 +358,7 @@ void physics(Form& f, SimulationSettings* s) {
   f.slider(@"Pressure iterations", s->iterations, 4, 64, 0, @"More iterations can reduce divergence but increase GPU time.");
 }
 
-void display(Form& f, Interface* ui, SimulationSettings* s, Toolbar* toolbar) {
+void display(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
   auto* p = &ui->panels[MacMenu::Display];
   f.section(@"Atmosphere");
@@ -377,12 +385,7 @@ void display(Form& f, Interface* ui, SimulationSettings* s, Toolbar* toolbar) {
     f.check(@"Color arrows by direction", s->windColors, @"White means little movement on the convergence axis.", ^(bool v) { s->windColors = v; });
     f.note(w->convergenceZ ? @"Cyan points north and orange points south." : @"Cyan points east and orange points west.", 22);
   }
-  f.check(@"Cell wireframe", toolbar->showGrid, @"Show the edges of each grid cell.", ^(bool v) { toolbar->showGrid = v; });
-  f.section(@"Water and clouds");
-  f.slider(@"Water height (×)", w->waterScale, 1, 20000, 0, @"Exaggerate shallow pools without changing water volume.", 1, true);
-  auto scales = f.tabs(@[@"True scale", @"Show shallow pools"], w->waterScale == 1 ? 0 : w->waterScale == 10000 ? 1 : -1,
-         @"Use physical depth or magnify water height 10,000 times.", ^(int i) { w->waterScale = i ? 10000 : 1; });
-  [f.updates addObject:^{ scales.selectedSegment = w->waterScale == 1 ? 0 : w->waterScale == 10000 ? 1 : -1; }];
+  f.section(@"Clouds");
   f.slider(@"Extinction (m²/kg)", w->extinction, 1, 150, 1, @"How much sunlight cloud droplets block per unit mass.");
 }
 
@@ -426,7 +429,8 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
     auto action = command->action;
     switch (action) {
     case MacMenu::ScenePreset:
-      ui->suggest(command->index + 1);
+      ui->presetSize = command->index / std::size(MacMenu::scenes);
+      ui->suggest(command->index % std::size(MacMenu::scenes) + 1);
       ui->applyScene(this, s);
       break;
     case MacMenu::WeatherPreset:
@@ -449,7 +453,6 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
     default:
       ui->panels[action].open(action, ui->background);
     }
-    if (action == MacMenu::Grid) ui->panels[MacMenu::Display].dirty = true;
   }
 
   if (settings.reset) {
@@ -496,7 +499,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
     case MacMenu::Wind: wind(f, ui, s); break;
     case MacMenu::Profiles: profiles(f, ui, s); break;
     case MacMenu::Physics: physics(f, s); break;
-    case MacMenu::Display: display(f, ui, s, this); break;
+    case MacMenu::Display: display(f, ui, s); break;
     case MacMenu::Guide: guide(f); break;
     case MacMenu::Camera: {
       auto flight = f.check(@"Free flight", cam->isFree(), @"Leave orbit and move through the simulation.", ^(bool v) {

@@ -17,7 +17,7 @@ Run `./build/release/weather` or `./build/debug/weather`. Debug disables optimiz
 
 Use `--no-focus` to open the window without taking keyboard focus. For a single test frame, run `./build/release/weather --no-focus --single-frame`.
 
-Choose **File → Scene Presets** for a ready-made terrain and weather pairing. **Simulation → Weather Presets** changes the weather on the same terrain. Both commands restart the simulation and leave it paused.
+Choose a grid size under **File → Scene Presets** for a ready-made terrain and weather pairing. **Simulation → Weather Presets** changes the weather on the same terrain. Both commands restart the simulation and leave it paused.
 
 For more control, choose **File → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
 
@@ -29,7 +29,7 @@ Open panels from the macOS menu bar. Each opens in a separate resizable window. 
 | --- | --- |
 | Simulation | ⌘1 Playback and elapsed time, ⌘2 Wind and Turbulence, ⌘3 Humidity and Temperature, ⌘4 Surface, Rain and Pressure, ⌘5 Grid and Diagnostics |
 | File | ⌘N Choose Scene, ⌘O Open Terrain, ⌘S Save Terrain |
-| View | ⌘7 Display and Overlays, ⌘8 Camera |
+| View | ⌘7 Display and Overlays, ⌘8 Camera, Cell Wireframe |
 | Window | ⌘6 Scene Chooser, ⌘9 Performance |
 
 Use ⌘P to play or pause, ⌘. to step while paused and ⌘R to restart from any panel.
@@ -80,7 +80,7 @@ Wind direction is the bearing the air comes from, clockwise from north (+Z). A w
 
 **Simulation → Surface, Rain and Pressure** controls surface energy and evaporation. The [surface model](shaders/simulation/surface.metal) tracks temperature separately from the air. It accounts for material albedo, thermal capacity, wetness, evaporation, wind, radiative cooling and heat exchange with the air and underlying ground. Direct sunlight uses the previous lighting update, including cloud and terrain shadows. Steps batched together share that shadow field. Coefficients are illustrative and snow does not melt.
 
-Water up to 10 mm deep on land darkens the top face and adds a view-dependent sky reflection and sun highlight. Deeper pools use volumetric water. **View → Display and Overlays → Water height** exaggerates pool depths after this threshold. The Liquid water overlay shows the simulated amount, including thin films.
+Water up to 10 mm deep on land darkens the top face and adds a view-dependent sky reflection and sun highlight. Deeper pools render at their simulated depth. The Liquid water overlay shows the simulated amount, including thin films.
 
 ## Terrain files
 
@@ -90,13 +90,9 @@ Files store one material ID per cell, including full water cells. Loaded water c
 
 ### Included environments
 
-Choose **File → Choose Scene… → Terrain** to open any of the [nine gzip maps](terrain/). The number before each name is its original width.
+All nine landscapes are available at **64 × 64 × 64**, **128 × 128 × 64** and **256 × 256 × 128** cells. Under **File → Choose Scene…**, select a bundled terrain or suggested scene to reveal its grid size selector.
 
-| Width | Native span × height | Maps |
-| --- | --- | --- |
-| 64 | 6.4 × 6.4 km | Coral Atoll, Mirror Crater, Mesa Springs |
-| 128 | 12.8 × 6.4 km | Glacier Pass, Braided Delta, Volcanic Isles |
-| 256 | 25.6 × 12.8 km | Fjord Coast, Great Rift, Inland Sea |
+The [27 gzip maps](terrain/) include Coral Atoll, Mirror Crater, Mesa Springs, Glacier Pass, Braided Delta, Volcanic Isles, Fjord Coast, Great Rift and Inland Sea. Size variants sample the original terrain columns at the new horizontal cell centers. This changes horizontal distances while preserving the sampled elevations and water depths.
 
 ### Runtime grid sizes
 

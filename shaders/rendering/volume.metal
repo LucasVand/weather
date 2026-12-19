@@ -113,7 +113,7 @@ inline float4 traceSurface(
     }
     float wetLength = (flags & VisibleLiquidBlock)
                           ? waterLength(p, begin, next, bottomExit, gridStart, dir, inv, cellWidth,
-                                        w.waterScale, liquid, ground)
+                                        liquid, ground)
                           : 0;
     float waterStart = dir.y < 0 && wetLength < length ? next - wetLength : begin;
     if (wetLength > 0) {
