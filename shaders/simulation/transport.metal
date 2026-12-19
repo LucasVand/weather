@@ -63,7 +63,9 @@ float3 transportWater(device const Parcel* field, int3 p) {
   return q * max(0.0, 1 - outgoing * field[i].outflow) + incoming;
 }
 
-kernel void transport(device const AirLayer* layers [[buffer(BufferLayers)]],
+kernel void transport(device float* surface [[buffer(BufferSurfaceTemperature)]],
+                      texture3d<float, access::read> volume [[texture(0)]],
+                      device const AirLayer* layers [[buffer(BufferLayers)]],
                       device const uchar* walls [[buffer(BufferWalls)]],
                       device const Parcel* old [[buffer(BufferInput)]],
                       device Parcel* out [[buffer(BufferOutput)]],
@@ -93,36 +95,26 @@ kernel void transport(device const AirLayer* layers [[buffer(BufferLayers)]],
   if ((mask & FloorWall) || liquid[i] > 0) {
     int bed = at(p - int3(0, 1, 0));
     uchar below = ground[bed];
-    int sourceCell = below == Water && liquid[i] == 0 ? bed : i;
-    // Sunlit meadow between the western lake and the high pass.
-    const int2 meadow = int2(51 * CellsAcross / 128, 39 * CellsAcross / 128);
-    float2 offset = float2(p.x - meadow.x, w.flat ? 0 : p.z - meadow.y);
-    float patch = exp(-dot(offset, offset) / 80);
-    float sun = max(0.0, sunshine(w.hour).y);
-    float wet = saturate(liquid[sourceCell] / 0.5);
-    if (below) {
-      float heating = mix(patch + 0.04, 0.025, wet * (1 - patch));
-      a.water.x += w.heat * dt * sun * heating;
-    }
-    // Bulk moisture transfer falls to zero as surface air saturates.
-    // At 30 mg/kg/s the exchange timescale is about 330 s.
-    float deficit = max(saturationAtPressure(a.water.x, layer.pressure) - a.water.y, 0.0);
-    float exchange = w.moisture * sun * max(patch, wet) / 0.01;
+    int source = below == Water && liquid[i] == 0 ? bed : i;
     bool covered = p.y + 1 < dims.y && liquid[at(p + int3(0, 1, 0))] > 0;
-    float evaporated =
-        covered ? 0 : min(liquid[sourceCell], dx * deficit * (1 - exp(-exchange * dt)));
-    remainder[sourceCell] -= evaporated;
-    float source = evaporated / dx;
-    a.water.y += source;
-    budget[i].x += source * dx;
+    float skin = surface[i];
+    float evaporated = surfaceExchange(a.water, skin, layer, below, liquid[source],
+                                       covered, length(speed.xz), volume.read(tid).y, w);
+    surface[i] = skin;
+    remainder[source] -= evaporated;
+    budget[i].x += evaporated;
   }
   equilibrate(a.water, layer.pressure);
   float rain = max(0.0, a.water.z - w.threshold) * saturate(dt * w.conversion);
   a.water.z -= rain;
   a.water.w += rain;
-  a.flow.x += (w.wind - a.flow.x) * 0.003;
+  // Meteorological bearing (from), clockwise from +Z north. Relax over
+  // three minutes so terrain can redirect the wind before it reaches full speed.
+  float angle = w.windFrom * (M_PI_F / 180);
+  float2 target = -w.wind * float2(sin(angle), cos(angle));
+  a.flow.xz += (target - a.flow.xz) * (1 - exp(-dt / 180.0));
   // Virtual-temperature buoyancy relative to the undisturbed moist profile.
-  float referenceVapour = w.humidity * layer.saturation;
+  float referenceVapour = layer.referenceVapour;
   float buoyancy = (a.water.x - layer.temperature) / layer.temperature +
                    0.61 * (a.water.y - referenceVapour);
   a.flow.y += 9.81 * dt * (buoyancy - a.water.z - a.water.w);

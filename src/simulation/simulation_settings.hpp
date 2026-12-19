@@ -10,10 +10,11 @@ enum class SimulationMode { Weather, Acoustic };
 struct SimulationSettings {
   GridSize grid;
   WeatherMetrics metrics{};
-  WeatherParameters weather{.humidity = 0.82f,
-                            .heat = 0.035f,
-                            .moisture = 0.00003f,
+  WeatherParameters weather{.humidity = {78, 78, 70, 55, 35, 30, 25, 23, 21, 20, 20, 20, 20, 20},
+                            .surfaceScale = 1,
+                            .evaporationScale = 1,
                             .wind = 5,
+                            .windFrom = 270,
                             .threshold = 0.0006f,
                             .conversion = 0.018f,
                             .fallSpeed = 7,

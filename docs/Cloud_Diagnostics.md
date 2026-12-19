@@ -23,3 +23,22 @@ At one hour the default top layer averaged 86.1% RH even with evaporation disabl
 2. Test a wind field adjusted to terrain before starting moisture transport. The current initialization blocks east faces but starts air elsewhere with a uniform horizontal velocity.
 3. Replace the fixed meadow heating patch with material-dependent heating. Check vertical mixing around imported lakes because [projection](../shaders/simulation/pressure.metal) assumes water at layer 4. Inspect the closed lid and horizontally wrapping boundaries during longer runs.
 4. Compare numerical RH slices with the volume overlay. The overlay blends multiple cells along each ray, and slice gain can saturate the color scale. Neither directly measures how much of the domain is saturated.
+
+## Follow-up with adjustable conditions and material heating
+
+The earlier measurements describe the old solver. The new default starts at 78% RH through 1 km and falls to 25% at 6 km. Air starts at rest with a target wind of 5 m/s from the west. On the generated 128 grid, peak vertical speed after one minute fell from 7.1 to 2.0 m/s.
+
+These one-hour snapshots use the same cloud threshold as above, 16 pressure iterations and batches of 30 steps sharing one shadow field. The interactive default updates shadows every step, so exact results can vary. A low domain mean includes dry air aloft and says little about humidity near the ground. The comparison measures the combined changes and does not establish forecast accuracy.
+
+| Terrain | Mean RH | Air cells ≥95% RH | Cloudy columns |
+|---|---:|---:|---:|
+| Generated 128 | 46.46% | 0.10% | 0.63% |
+| 64-coral-atoll.gz | 48.02% | 0.00% | 0.00% |
+| 64-mesa-springs.gz | 45.92% | 0.00% | 0.00% |
+| 64-mirror-crater.gz | 46.76% | 0.00% | 0.00% |
+| 128-braided-delta.gz | 47.38% | 0.00% | 0.00% |
+| 128-glacier-pass.gz | 43.16% | 0.02% | 0.07% |
+| 128-volcanic-isles.gz | 47.01% | 0.00% | 0.00% |
+| 256-fjord-coast.gz | 43.36% | 0.42% | 3.43% |
+| 256-great-rift.gz | 43.74% | 0.60% | 5.17% |
+| 256-inland-sea.gz | 44.06% | 0.72% | 5.35% |

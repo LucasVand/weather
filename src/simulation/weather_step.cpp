@@ -1,7 +1,7 @@
 #include "simulation/atmosphere.hpp"
 
-// One update may contain several physics steps. Only the final field needs
-// lighting and occupancy data for rendering. Resources live on Atmosphere.
+// Steps in one update share the last resolved sunlight for surface energy.
+// Refresh it for the next update and for drawing after the final step.
 class Atmosphere::Update {
   Atmosphere& simulation;
   const GridSize grid;
@@ -21,6 +21,11 @@ public:
     if (settings.reset) {
       simulation.clearDiagnostics(settings);
       reset();
+      // Supply a valid incoming-light field if this reset also advances time.
+      if (steps) {
+        buildHierarchy();
+        prepareVolume();
+      }
       if (sample)
         measure();
     }
@@ -29,7 +34,7 @@ public:
       solvePressure();
       projectAndMoveWater();
     }
-    // Time of day and extinction affect lighting only.
+    // A lighting-only refresh can reuse the existing volume hierarchy.
     if (settings.reset || steps || simulation.hierarchyWaterScale_ != w.waterScale)
       buildHierarchy();
     prepareVolume();
@@ -64,6 +69,7 @@ private:
                               : metalLabel("Weather / Simulation and volume preparation"));
     if (!profile)
       encoder->pushDebugGroup(stageLabel(stage));
+    encoder->setBuffer(simulation.surfaceTemperature_.get(), 0, BufferSurfaceTemperature);
     encoder->setBuffer(simulation.walls_.get(), 0, BufferWalls);
     encoder->setBuffer(simulation.layers_.get(), 0, BufferLayers);
     encoder->setBuffer(simulation.terrain_.get(), 0, BufferTerrain);

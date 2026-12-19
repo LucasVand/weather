@@ -15,7 +15,7 @@ class Atmosphere {
   Pipeline liquidFaces_, moveLiquid_;
   LiquidTiles liquidTiles_;
   Pipeline buildWalls_, buildLayers_;
-  Buffer walls_, layers_;
+  Buffer walls_, layers_, surfaceTemperature_;
   Buffer liquid_, flux_, remainder_;
   Pipeline restrict_, relax_, correct_;
   Buffer coarseRhs_, correction_, coarseNext_;
@@ -48,6 +48,8 @@ public:
 
   GridSize grid() const { return grid_; }
   bool installTerrain(std::span<const uint8_t> ids);
+  MTL::Buffer* parcels() const { return field_.get(); }
+  MTL::Buffer* surfaceTemperature() const { return surfaceTemperature_.get(); }
   MTL::Buffer* terrain() const { return terrain_.get(); }
   MTL::Texture* volume() const { return volume_.get(); }
 

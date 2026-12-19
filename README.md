@@ -23,6 +23,14 @@ Open **Simulation** for grid dimensions, elapsed time, solver controls and view 
 
 Each build directory contains a clangd `compile_commands.json` and the precompiled `sky.metallib`. Run `ctest --preset release` or `ctest --preset debug` for the solver regression suite and a one-frame render. The tests require Metal and the render test opens a window.
 
+## Simulation conditions
+
+In weather mode, open **Simulation → Conditions**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply and reset** restarts the current terrain with the edited profile. Wind changes are live.
+
+Wind direction is the bearing the air comes from, clockwise from north (+Z). A wind from 270° blows east (+X). Air starts calm and approaches the target speed with a three-minute relaxation time while the pressure solver redirects it around terrain. The 2D cross-section uses only the east-west component.
+
+**Simulation → Parameters** controls surface energy and evaporation. The [surface model](shaders/simulation/surface.metal) tracks temperature separately from the air. It accounts for material albedo, thermal capacity, wetness, evaporation, wind, radiative cooling and heat exchange with the air and underlying ground. Direct sunlight uses the previous lighting update, including cloud and terrain shadows. Steps batched together share that shadow field. Coefficients are illustrative and snow does not melt.
+
 ## Terrain files
 
 Use **Terrain → Save terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Load terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Terrain → Generate terrain** creates a procedural world at the selected size. Both actions restart the simulation paused.

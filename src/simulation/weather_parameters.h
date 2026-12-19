@@ -75,6 +75,7 @@ enum WeatherBuffer {
   BufferNextCorrection = 11,
   BufferLiquid = 12,
   BufferFlux = 13,
+  BufferSurfaceTemperature = 14,
   BufferDeposits = 15,
   BufferRemainder = 16,
   BufferOccupancy = 17,
@@ -89,8 +90,12 @@ enum WeatherBuffer {
   BufferDispatch = 26,
 };
 
+// One RH percentage per kilometre, including a knot above the 12.8 km lid.
+enum { HumidityLevels = 14 };
+
 struct WeatherParameters {
-  float humidity, heat, moisture, wind;
+  float humidity[HumidityLevels];
+  float surfaceScale, evaporationScale, wind, windFrom;
   float threshold, conversion, fallSpeed, hour;
   float extinction, slice, gain, time;
   int view, flat, cycle;

@@ -10,6 +10,7 @@ using namespace metal;
 #include "simulation/acoustics.metal"
 #include "simulation/liquid.metal"
 #include "simulation/initialize.metal"
+#include "simulation/surface.metal"
 #include "simulation/transport.metal"
 #include "simulation/pressure.metal"
 #include "simulation/diagnostics.metal"

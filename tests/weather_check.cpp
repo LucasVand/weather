@@ -91,6 +91,66 @@ static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue)
 }
 
 // Read sunlight from the same RGBA16Float texture sampled by the renderer.
+// A small flat world isolates the humidity profile, wind spin-up and surface
+// energy from mountain lift. At noon the elevated blocker shades (8, 1, 8).
+static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
+  SimulationSettings settings;
+  settings.grid = {64, 32};
+  auto& w = settings.weather;
+  w.loadedTerrain = 1;
+  w.cycle = 0;
+  w.hour = 12;
+  w.windFrom = 180;
+  w.humidity[0] = 80;
+  w.humidity[1] = 40;
+  auto index = [](int x, int y, int z) { return x + 64 * (y + 32 * z); };
+  std::vector<uint8_t> ids(settings.grid.cells());
+  for (int z = 0; z < 64; ++z)
+    for (int x = 0; x < 64; ++x)
+      ids[index(x, 0, z)] = 5; // Sand
+  ids[index(8, 3, 6)] = 3; // Rock
+  ids[index(16, 0, 8)] = WaterMaterial;
+  ids[index(24, 0, 8)] = 7; // Snow
+  Atmosphere air;
+  auto device = queue->device();
+  require(air.initialize(device, GridLibrary(library, settings.grid)) && air.installTerrain(ids),
+          "Conditions test setup failed");
+  auto readback = makeLabeledBuffer(device, "Conditions test / Air and skin temperatures",
+                                    ids.size() * 36, MTL::ResourceStorageModeShared);
+  auto update = [&](int steps) {
+    auto command = queue->commandBuffer();
+    air.update(command, settings, steps);
+    auto blit = command->blitCommandEncoder();
+    blit->copyFromBuffer(air.parcels(), 0, readback.get(), 0, ids.size() * 32);
+    blit->copyFromBuffer(air.surfaceTemperature(), 0, readback.get(), ids.size() * 32, ids.size() * 4);
+    blit->endEncoding();
+    finish(command);
+    settings.reset = false;
+  };
+  update(0);
+  const auto data = static_cast<const float*>(readback->contents());
+  const auto probe = data + 8 * index(32, 5, 32);
+  require(probe[0] == 0 && probe[1] == 0 && probe[2] == 0, "Wind must start calm");
+  double c = probe[4] - 273.15;
+  double es = 610.94 * std::exp(17.625 * c / (c + 243.04));
+  double saturation = 0.622 * es / (101325 * std::exp(-550.0 / 8500) - es);
+  require(std::abs(probe[5] / saturation - 0.58) < 1e-5, "Incorrect RH at 550 m");
+  auto skin = [&](int x) { return data[8 * ids.size() + index(x, 1, 8)]; };
+  float start = skin(32);
+  update(1);
+  require(probe[2] > 0 && probe[2] < 0.1 && std::abs(probe[0]) < 1e-5,
+          "Southerly wind must ramp toward north");
+  require(skin(32) > start && skin(32) > skin(8) && skin(32) > skin(16) && skin(32) > skin(24),
+          "Sunlit sand must warm faster than shaded sand, water and snow");
+  w.windFrom = 270;
+  update(1);
+  require(probe[0] > 0, "Live westerly wind change must accelerate air eastward");
+  settings.reset = true;
+  w.hour = 0;
+  update(1);
+  require(skin(32) < start, "Surface should cool at night after reset");
+}
+
 static void checkDiagnostics(Atmosphere& air, MTL::CommandQueue* queue) {
   SimulationSettings settings;
   require(!air.diagnosticsDue(settings, 0, 0), "Diagnostics must default to off");
@@ -452,6 +512,9 @@ static void checkLiquid(const GridLibrary& library, MTL::CommandQueue* queue) {
 static void replay(Atmosphere& air, MTL::CommandQueue* queue, bool multigrid) {
   SimulationSettings settings{.diagnosticsEnabled = true};
   settings.multigrid = multigrid;
+  // Exercise the full water cycle even when the normal profile is dry aloft.
+  std::fill_n(settings.weather.humidity, HumidityLevels, 90.f);
+  settings.weather.threshold = 0.0001f;
   auto reset = queue->commandBuffer();
   reset->setLabel(metalLabel("Weather replay / Reset basin"));
   air.update(reset, settings, 0);
@@ -475,7 +538,9 @@ static void replay(Atmosphere& air, MTL::CommandQueue* queue, bool multigrid) {
               multigrid ? "Two-level" : "Jacobi", total / 640, settings.diagnostics);
   require(stats.basinDepth > 399990, "Lake drained below the rim");
   require(stats.cloud > 0 && stats.rain > 0, "Missing cloud or precipitation");
-  require(stats.input > 0 && stats.liquid < startLiquid, "Evaporation did not deplete water");
+  // Rain can exceed evaporation in this humid replay.
+  require(stats.input > 0 && stats.liquid - stats.rain < startLiquid,
+          "Evaporation did not deplete water");
   require(std::abs(stats.liquid + stats.input - stats.rain - startLiquid) < 1e-5,
           "Liquid supply disagrees with precipitation and evaporation");
   require(std::abs(stats.drift) < 0.0001, "Water drift exceeded 0.0001 mm");
@@ -486,7 +551,7 @@ static void checkDryStart(Atmosphere& air, MTL::CommandQueue* queue) {
   SimulationSettings settings{.diagnosticsEnabled = true};
   settings.weather.fullBasin = 0;
   settings.weather.initialWater = 0;
-  settings.weather.humidity = 1;
+  std::fill_n(settings.weather.humidity, HumidityLevels, 100.f);
   settings.weather.threshold = 0;
   settings.weather.conversion = 0.1f;
   settings.weather.fallSpeed = 20;
@@ -506,16 +571,16 @@ static void checkDryStart(Atmosphere& air, MTL::CommandQueue* queue) {
   std::printf("Dry start after rain: %s\n", settings.diagnostics);
 }
 
-static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float humidity, bool heat) {
+static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float humidity, bool forced) {
   SimulationSettings settings{.diagnosticsEnabled = true};
   settings.weather.fullBasin = 0;
   settings.weather.flat = 1;
-  settings.weather.wind = 0;
-  settings.weather.humidity = humidity;
-  if (!heat)
-    settings.weather.moisture = settings.weather.heat = 0;
+  settings.weather.wind = forced ? 5 : 0;
+  std::fill_n(settings.weather.humidity, HumidityLevels, humidity * 100.f);
+  if (!forced)
+    settings.weather.evaporationScale = settings.weather.surfaceScale = 0;
   // The wider generated valley needs one more batch for moist air to saturate.
-  const int batches = heat && air.grid().width == 256 ? 7 : 6;
+  const int batches = forced && air.grid().width == 256 ? 7 : 6;
   for (int n = 0; n <= batches; ++n) {
     auto command = queue->commandBuffer();
     command->setLabel(metalLabel("Convection test / Compare humidity"));
@@ -592,6 +657,7 @@ int main(int argc, char** argv) try {
   require(air.initialize(device.get(), shaders), "Atmosphere initialization failed");
   checkTerrainFile(air, queue.get());
   checkHierarchy(shaders, queue.get());
+  checkConditions(library.get(), queue.get());
   checkDiagnostics(air, queue.get());
   checkSunMap(air, queue.get());
   checkPerformanceWindow();

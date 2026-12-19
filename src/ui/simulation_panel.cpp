@@ -54,8 +54,6 @@ void drawInitialConditions(SimulationSettings& settings) {
     settings.reset = true;
   }
   ImGui::EndDisabled();
-  if (ImGui::SliderFloat("Humidity fraction", &w.humidity, 0, 1, "%.2f", clamp))
-    settings.reset = true;
   if (w.loadedTerrain)
     return;
   bool fullBasin = w.fullBasin;
@@ -68,14 +66,59 @@ void drawInitialConditions(SimulationSettings& settings) {
     settings.reset = true;
 }
 
+void drawConditions(SimulationSettings& settings) {
+  auto& w = settings.weather;
+  ImGui::SeparatorText("Background wind");
+  ImGui::SliderFloat("Speed", &w.wind, 0, 18, "%.1f m/s", clamp);
+  ImGui::SliderFloat("Wind from", &w.windFrom, 0, 360, "%.0f deg", clamp);
+  constexpr const char* directions[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+  int from = int(w.windFrom / 45 + 0.5f) % 8;
+  ImGui::TextDisabled("%s to %s   |   North +Z, east +X", directions[from],
+                      directions[(from + 4) % 8]);
+  ImGui::TextWrapped(w.flat ? "2D mode uses only the east-west component."
+                            : "Wind adjusts gradually from calm and responds to live changes.");
+
+  ImGui::SeparatorText("Starting relative humidity");
+  ImGui::TextWrapped("Heights are measured from the world floor. The profile is interpolated "
+                     "between sliders and takes effect on reset.");
+  if (ImGui::Button("Apply and reset"))
+    settings.reset = true;
+  ImGui::SameLine();
+  if (ImGui::Button("Dry")) {
+    constexpr float dry[HumidityLevels] = {70, 65, 55, 45, 35, 30, 25, 23, 21, 20, 20, 20, 20, 20};
+    std::copy_n(dry, HumidityLevels, w.humidity);
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Moist")) {
+    constexpr float moist[HumidityLevels] = {88, 88, 82, 72, 60, 52, 45, 40, 35, 30, 28, 25, 23, 20};
+    std::copy_n(moist, HumidityLevels, w.humidity);
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Default")) {
+    const SimulationSettings defaults;
+    std::copy_n(defaults.weather.humidity, HumidityLevels, w.humidity);
+  }
+
+  const int top = (settings.grid.height + CellsPerKm - 1) / CellsPerKm;
+  ImGui::TextDisabled("Grid top %.1f km. Highest control is above it.",
+                      double(settings.grid.height) / double(CellsPerKm));
+  ImGui::PushItemWidth(-1);
+  for (int level = top; level >= 0; --level) {
+    ImGui::PushID(level);
+    ImGui::Text("%2d km", level);
+    ImGui::SameLine();
+    ImGui::SliderFloat("##rh", &w.humidity[level], 0, 100, "%.0f%%", clamp);
+    ImGui::PopID();
+  }
+  ImGui::PopItemWidth();
+  drawInitialConditions(settings);
+}
+
 void drawForcing(SimulationSettings& settings) {
   auto& w = settings.weather;
   ImGui::SeparatorText("Forcing");
-  ImGui::SliderFloat("Wind (m/s)", &w.wind, -18, 18, "%.1f", clamp);
-  ImGui::SliderFloat("Surface heat (K/s)", &w.heat, 0, 0.12f, "%.3f", clamp);
-  float moisture = w.moisture * 1e6f;
-  if (ImGui::SliderFloat("Moisture (mg/kg/s)", &moisture, 0, 100, "%.1f", clamp))
-    w.moisture = moisture * 1e-6f;
+  ImGui::SliderFloat("Surface energy", &w.surfaceScale, 0, 2, "%.2fx", clamp);
+  ImGui::SliderFloat("Evaporation", &w.evaporationScale, 0, 3, "%.2fx", clamp);
   ImGui::SliderFloat("Local hour", &w.hour, 0, 24, "%.2f", clamp);
   bool cycle = w.cycle;
   if (ImGui::Checkbox("Day-night cycle", &cycle))
@@ -102,7 +145,7 @@ void drawRainAndPressure(SimulationSettings& settings) {
 void Toolbar::simulationPanel(SimulationSettings& settings) {
   auto display = ImGui::GetIO().DisplaySize;
   ImGui::SetNextWindowPos({10, 64}, ImGuiCond_Appearing);
-  ImGui::SetNextWindowSize({std::min(450.f, display.x - 20), std::min(440.f, display.y - 74)},
+  ImGui::SetNextWindowSize({std::min(450.f, display.x - 20), std::min(620.f, display.y - 74)},
                            ImGuiCond_Appearing);
   if (!ImGui::Begin("Simulation", &showSimulation_)) {
     ImGui::End();
@@ -132,25 +175,35 @@ void Toolbar::simulationPanel(SimulationSettings& settings) {
       settings.reset = true;
     }
     ImGui::SliderFloat("Pressure gain", &settings.pressureGain, 6, 24, "%.1f", clamp);
-  } else {
-    ImGui::Text("Elapsed %.0f s   |   %d s per step", settings.weather.time, StepSeconds);
-    ImGui::Text("%s   |   %d pressure iterations",
-                settings.multigrid ? "Two-level" : "Jacobi", settings.iterations);
-    ImGui::SeparatorText("Diagnostics");
-    ImGui::Checkbox("Run diagnostics", &settings.diagnosticsEnabled);
-    if (settings.diagnosticsEnabled) {
-      ImGui::SameLine();
-      ImGui::TextDisabled("Up to 2 samples/s");
-      ImGui::TextUnformatted(settings.diagnostics[0] ? settings.diagnostics : "Sampling...");
-      ImGui::TextDisabled("Drift since first sample or reset");
+  } else if (ImGui::BeginTabBar("Simulation tabs")) {
+    if (ImGui::BeginTabItem("Overview")) {
+      ImGui::Text("Elapsed %.0f s   |   %d s per step", settings.weather.time, StepSeconds);
+      ImGui::Text("%s   |   %d pressure iterations",
+                  settings.multigrid ? "Two-level" : "Jacobi", settings.iterations);
+      ImGui::SeparatorText("Diagnostics");
+      ImGui::Checkbox("Run diagnostics", &settings.diagnosticsEnabled);
+      if (settings.diagnosticsEnabled) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("Up to 2 samples/s");
+        ImGui::TextUnformatted(settings.diagnostics[0] ? settings.diagnostics : "Sampling...");
+        ImGui::TextDisabled("Drift since first sample or reset");
+      }
+      ImGui::EndTabItem();
     }
-    if (ImGui::CollapsingHeader("View"))
-      drawWeatherView(settings);
-    if (ImGui::CollapsingHeader("Parameters")) {
-      drawInitialConditions(settings);
+    if (ImGui::BeginTabItem("Conditions")) {
+      drawConditions(settings);
+      ImGui::EndTabItem();
+    }
+    if (ImGui::BeginTabItem("Parameters")) {
       drawForcing(settings);
       drawRainAndPressure(settings);
+      ImGui::EndTabItem();
     }
+    if (ImGui::BeginTabItem("View")) {
+      drawWeatherView(settings);
+      ImGui::EndTabItem();
+    }
+    ImGui::EndTabBar();
   }
   ImGui::PopItemWidth();
   ImGui::End();

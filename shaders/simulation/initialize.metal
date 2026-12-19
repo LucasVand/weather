@@ -1,11 +1,16 @@
-kernel void buildLayers(device AirLayer* layers [[buffer(BufferLayers)]],
+kernel void buildLayers(constant WeatherParameters& w [[buffer(BufferParameters)]],
+                        device AirLayer* layers [[buffer(BufferLayers)]],
                         uint index [[thread_position_in_grid]]) {
   float y = (index + 0.5) * dx;
   float t = ambient(y), pressure = airPressure(y);
-  layers[index] = AirLayer{t, pressure, saturationAtPressure(t, pressure)};
+  float km = y * 0.001;
+  int k = min(int(km), HumidityLevels - 2);
+  float rh = mix(w.humidity[k], w.humidity[k + 1], km - k) * 0.01;
+  layers[index] = AirLayer{t, pressure, rh * saturationAtPressure(t, pressure)};
 }
 
 kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayers)]],
+                              device float* surface [[buffer(BufferSurfaceTemperature)]],
                               device Parcel* output [[buffer(BufferOutput)]],
                               device uchar* ground [[buffer(BufferTerrain)]],
                               constant WeatherParameters& w [[buffer(BufferParameters)]],
@@ -18,11 +23,9 @@ kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayer
   int3 p = int3(tid);
   int i = at(p);
   float3 q = float3(p) + 0.5;
-  bool blockedEast;
   if (w.loadedTerrain) {
     // The imported grid is immutable, so adjacent cells are safe to read here.
     liquid[i] = ground[i] == Water ? capacity : 0;
-    blockedEast = ground[at(p + int3(1, 0, 0))] != Air;
   } else {
     float2 point = float2(q.x, w.flat ? CellsAcross * 0.5 : q.z);
     int height = surfaceHeight(point);
@@ -34,20 +37,15 @@ kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayer
       liquid[i] = depth == -1 && height >= lakeLevel && height < lakeLevel + 4 ? w.initialWater : 0;
     if (liquid[i] >= capacity)
       ground[i] = Water;
-    float east = fmod(q.x + 1, float(CellsAcross));
-    blockedEast = p.y <= surfaceHeight(float2(east, point.y)) || (w.fullBasin && p.y <= lakeLevel);
   }
   remainder[i] = 0;
   pressure[i] = 0;
   divergence[i] = 0;
   budget[i] = 0;
-  float t = layers[p.y].temperature;
-  float vapour = layers[p.y].saturation * w.humidity;
-  // Initial flow is purely zonal, with at most one outgoing face per donor.
-  // Even at the wind slider limit (18 m/s) it travels less than one cell.
-  Parcel parcel = {packed_float3(w.wind, 0, 0), dt / dx, float4(t, vapour, 0, 0)};
-  if (blockedEast)
-    parcel.flow.x = 0;
+  AirLayer layer = layers[p.y];
+  surface[i] = layer.temperature;
+  // Spin up through the pressure solver instead of launching a uniform flow into cliffs.
+  Parcel parcel = {packed_float3(0), dt / dx, float4(layer.temperature, layer.referenceVapour, 0, 0)};
   if (ground[i])
     parcel = Parcel{};
   output[i] = parcel;

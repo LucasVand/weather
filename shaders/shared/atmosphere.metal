@@ -26,7 +26,7 @@ enum WallMask {
 };
 
 struct AirLayer {
-  float temperature, pressure, saturation;
+  float temperature, pressure, referenceVapour;
 };
 float airPressure(float y) { return 101325 * exp(-y / 8500); }
 float saturationAtPressure(float t, float pressure) {
