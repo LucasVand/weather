@@ -1,10 +1,10 @@
 # Weather
 
-A macOS weather simulation built with C++20, SDL3, Metal-cpp, AppKit and Dear ImGui. The default world has 128 × 128 horizontal cells and 64 vertical layers. Each cell spans 100 m and a solver step advances two simulated seconds.
+A macOS weather simulation built with C++20, Objective-C++, AppKit and Metal-cpp. The default world has 128 × 128 horizontal cells and 64 vertical layers. Each cell spans 100 m and a solver step advances two simulated seconds.
 
 ## Build and run
 
-Use CMake 3.24 or newer, SDL3 and an Xcode installation with the Metal compiler available through `xcrun`. CMake fetches Metal-cpp and Dear ImGui during configuration.
+Use CMake 3.24 or newer and an Xcode installation with the Metal compiler available through `xcrun`. CMake fetches Metal-cpp during configuration.
 
 Build both configurations side by side. Use Release for profiling and Debug for stepping through C++ and Metal shaders.
 
@@ -17,15 +17,18 @@ Run `./build/release/weather` or `./build/debug/weather`. Debug disables optimiz
 
 Use `--no-focus` to open the window without taking keyboard focus. For a single test frame, run `./build/release/weather --no-focus --single-frame`.
 
+Click **Scenes** in the title bar or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
+
 The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit, scroll to zoom and press Home to reset the camera. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Home restores the default orbit view.
 
-Open panels from the macOS menu bar. Each opens in a separate resizable window. Select it again to bring it forward. Closing a panel leaves the simulation running. Drag a slider or double-click its value to type.
+Open panels from the macOS menu bar. Each opens in a separate resizable window. Select it again to bring it forward. Closing a panel leaves the simulation running. Drag a slider or type in its value field and press Return.
 
 | Menu | Windows |
 | --- | --- |
-| Simulation | ⌘1 Playback and elapsed time, ⌘2 Presets and Wind, ⌘3 Humidity and Temperature, ⌘4 Surface, Rain and Pressure, ⌘5 Grid and Diagnostics |
-| Terrain | ⌘6 Terrain Library, ⌘O Open Terrain, ⌘S Save Terrain |
-| View | ⌘7 Display and Overlays, ⌘8 Camera, ⌘9 Performance |
+| Simulation | ⌘1 Playback and elapsed time, ⌘2 Wind and Turbulence, ⌘3 Humidity and Temperature, ⌘4 Surface, Rain and Pressure, ⌘5 Grid and Diagnostics |
+| File | ⌘N Choose Scene, ⌘O Open Terrain, ⌘S Save Terrain |
+| View | ⌘7 Display and Overlays, ⌘8 Camera |
+| Window | ⌘6 Scene Chooser, ⌘9 Performance |
 
 Use ⌘P to play or pause, ⌘. to step while paused and ⌘R to restart from any panel.
 
@@ -35,11 +38,11 @@ Each build directory contains a clangd `compile_commands.json` and the precompil
 
 ## Simulation conditions
 
-In weather mode, open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply and restart** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
+In weather mode, open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply Profiles and Restart** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
 
 ### Weather presets
 
-Choose **Simulation → Presets and Wind → Weather preset**, then **Apply and restart** and resume playback. Wind and surface exchange respond immediately. A reset applies both starting profiles. Editing the preset controls shows **Custom**. Presets preserve terrain, time of day, surface and rain parameters, and view settings.
+Choose **File → Choose Scene…**, select the terrain and weather, then apply and resume playback. Presets set the starting humidity, temperature and wind conditions. They preserve time of day, surface and rain parameters. Loading a new map with a preset switches back to the 3D cloud view.
 
 | Preset | What to look for |
 | --- | --- |
@@ -77,13 +80,13 @@ Water up to 10 mm deep on land darkens the top face and adds a view-dependent sk
 
 ## Terrain files
 
-Use **Terrain → Save Terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Terrain → Terrain Library → Generate terrain** creates a procedural world at the selected size. Both actions restart the simulation paused.
+Use **File → Save Terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **File → Choose Scene… → Generate Terrain** creates a procedural world at the selected size. Both actions restart the simulation paused.
 
 Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. Files must contain both air and solid ground. Loading uses the exact stored dimensions and material IDs. Unsupported sizes are rejected before replacing the current map.
 
 ### Included environments
 
-Choose **Terrain → Terrain Library → Environments** to open any of the [nine gzip maps](terrain/). The number before each name is its original width.
+Choose **File → Choose Scene… → Terrain** to open any of the [nine gzip maps](terrain/). The number before each name is its original width.
 
 | Width | Native span × height | Maps |
 | --- | --- | --- |
@@ -93,7 +96,7 @@ Choose **Terrain → Terrain Library → Environments** to open any of the [nine
 
 ### Runtime grid sizes
 
-One executable supports all eight grid sizes. The Terrain Library lists horizontal dimensions first and vertical layers last. Each cell remains 100 m on a side.
+One executable supports all eight grid sizes. The Scene Chooser lists horizontal dimensions first and vertical layers last. Each cell remains 100 m on a side.
 
 | Horizontal grid | Vertical layers |
 | --- | --- |
@@ -111,8 +114,8 @@ Run `ctest --preset release` for the standard suite, including native terrain lo
 
 | Area | Starting point |
 | --- | --- |
-| Window lifetime and startup | [main.cpp](src/main.cpp) |
-| Frame loop, simulation scheduling, reset and presentation | [Application](src/app/application.cpp) and [input](src/app/input.cpp) |
+| Window lifetime and startup | [main.mm](src/main.mm) |
+| Frame loop, simulation scheduling, reset and presentation | [Application](src/app/application.cpp) and [AppKit input](src/main.mm) |
 | Defaults and simulation modes | [SimulationSettings](src/simulation/simulation_settings.hpp) |
 | Shared grid dimensions, uniforms and compute buffer slots | [weather_parameters.h](src/simulation/weather_parameters.h) |
 | GPU resources and diagnostics | [Atmosphere](src/simulation/atmosphere.cpp) |
@@ -131,10 +134,10 @@ See the [project audit](docs/Project_Audit.md) for allocation costs, rendering c
 1. The application collects completed GPU work, processes input and decides how many physics steps to run.
 2. Each weather step transports heat and moisture, solves pressure, projects velocity, settles rain and transfers liquid. Lighting and volume occupancy run once after the batch. Changing the hour or extinction also refreshes lighting while paused.
 3. A weather reset waits for initialized terrain before rebuilding the mesh. Camera movement reuses the mesh. Each 3D weather frame rasterizes terrain color and depth before tracing clouds and water.
-4. The renderer draws the sky, selected scene, optional guides and open panels. GPU sampling measures simulation and rendering passes separately. With sampling off, the scene uses a shared render encoder. The Performance panel can show average durations in milliseconds or as a percentage of average frame time. Timings may overlap.
+4. Metal draws the sky, selected scene and optional guides. AppKit draws the panels and overlay legend independently. GPU sampling measures simulation and rendering passes separately. With sampling off, the scene uses a shared render encoder. The Performance panel can show average durations in milliseconds or as a percentage of average frame time. Timings may overlap.
 
 ## Extending the project
 
 - **Physics:** add a kernel under `shaders/simulation` and include it in [weather.metal](shaders/weather.metal). Register its pipeline in `Atmosphere::initialize` and dispatch it in the appropriate step helper. Bind any new resources for both combined and sampled encoders.
-- **Graphics:** register a pipeline in [pipelines.cpp](src/rendering/pipelines.cpp) and select its stage in the renderer. Add the corresponding label in `src/gpu/metal_labels.hpp` and timing row in `src/ui/performance_panel.cpp`.
+- **Graphics:** register a pipeline in [pipelines.cpp](src/rendering/pipelines.cpp) and select its stage in the renderer. Add the corresponding label in `src/gpu/metal_labels.hpp` and timing row in `src/ui/performance_panel.mm`.
 - **Tests:** add solver and mode checks to [weather_check.cpp](tests/weather_check.cpp). Check both pressure solvers when changing the pressure or transport path.

@@ -1,6 +1,6 @@
 #pragma once
 
-// Shared by Metal and ImGui. The middle stop is halfway through the range.
+// Shared by Metal and AppKit. The middle stop is halfway through the range.
 struct OverlayColor {
   float r, g, b;
 };

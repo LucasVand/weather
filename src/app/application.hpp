@@ -4,16 +4,20 @@
 #include "simulation/atmosphere.hpp"
 #include "ui/toolbar.hpp"
 #include <QuartzCore/QuartzCore.hpp>
-#include <future>
+#include <bitset>
 
 class Application {
 public:
-  explicit Application(SDL_Window* window) : window_(window) {}
-  bool initialize(SDL_MetalView view);
-  int run(bool singleFrame);
+  explicit Application(void* window) : window_(window) {}
+  bool initialize(CA::MetalLayer* layer);
+  bool tick(bool singleFrame);
+  void key(char key, bool down);
+  void clearKeys() { held_.reset(); }
+  void orbit(float x, float y) { camera_.orbit(x, y); }
+  void zoom(float steps) { camera_.zoom(steps); }
 
 private:
-  SDL_Window* window_;
+  void* window_;
   CA::MetalLayer* layer_ = nullptr;
   NS::SharedPtr<MTL::Device> device_;
   NS::SharedPtr<MTL::CommandQueue> queue_;
@@ -26,11 +30,11 @@ private:
   SimulationSettings settings_;
   Toolbar toolbar_;
   Performance perf_;
-  std::future<std::string> terrainPath_;
+  std::bitset<128> held_;
+  uint64_t lastInput_ = 0, previousFrame_ = 0;
   bool configureGrid(GridSize grid, std::span<const uint8_t> terrain = {});
   void terrainMenu();
 
   float lastHour_ = -1, lastExtinction_ = -1, lastWaterScale_ = -1;
-  bool handleInput(float seconds);
   bool advance(int count, StageProfiler* profile, bool& relight);
 };

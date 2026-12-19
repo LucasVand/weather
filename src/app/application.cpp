@@ -2,11 +2,11 @@
 #include <algorithm>
 #include <time.h>
 
-bool Application::initialize(SDL_MetalView view) {
+bool Application::initialize(CA::MetalLayer* layer) {
   device_ = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
   if (!device_)
     return false;
-  layer_ = static_cast<CA::MetalLayer*>(SDL_Metal_GetLayer(view));
+  layer_ = layer;
   if (!layer_)
     return false;
   layer_->setDevice(device_.get());
@@ -18,14 +18,14 @@ bool Application::initialize(SDL_MetalView view) {
   NS::Error* error = nullptr;
   library_ = NS::TransferPtr(device_->newLibrary(metalLabel(WEATHER_SHADER_LIBRARY), &error));
   if (!library_) {
-    SDL_Log("Metal library failed: %s",
+    std::fprintf(stderr, "Metal library failed: %s",
             error ? error->localizedDescription()->utf8String() : WEATHER_SHADER_LIBRARY);
     return false;
   }
   if (!configureGrid({}))
     return false;
   perf_.stages.initialize(device_.get());
-  return toolbar_.initialize(window_, device_.get());
+  return toolbar_.initialize(window_);
 }
 
 bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain) {
@@ -66,14 +66,14 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   const bool volumeChanged = settings_.mode == SimulationMode::Weather &&
                              (weather.hour != lastHour_ || weather.extinction != lastExtinction_ ||
                               weather.waterScale != lastWaterScale_);
-  const bool sample = atmosphere_.diagnosticsDue(settings_, count, SDL_GetTicks());
+  const bool sample = atmosphere_.diagnosticsDue(settings_, count, clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000);
   if (!settings_.reset && !count && !volumeChanged && !sample)
     return true;
   auto compute = queue_->commandBuffer();
   if (settings_.mode == SimulationMode::Acoustic) {
     compute->setLabel(metalLabel("Acoustics / Update pressure"));
     if (settings_.reset && !acoustic_.reset(compute, settings_.pulseAmplitude, profile)) {
-      SDL_Log("Could not allocate pressure pulse buffers");
+      std::fprintf(stderr, "Could not allocate pressure pulse buffers");
       return false;
     }
     for (int i = 0; i < count; ++i)
@@ -105,59 +105,65 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   return true;
 }
 
-int Application::run(bool singleFrame) {
-  Uint64 lastInput = SDL_GetTicksNS();
-  Uint64 previousFrame = lastInput;
-  while (true) {
-    auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
-    const auto cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
-    perf_.stages.collect();
-    atmosphere_.collect(settings_);
-    const auto eventStart = SDL_GetTicksNS();
-    if (!handleInput(float(eventStart - lastInput) * 1e-9f))
-      return 0;
-    lastInput = eventStart;
-    terrainMenu();
-    toolbar_.frame(settings_, camera_, OrbitCamera(world_.center(), world_.radius()));
-    const auto waitStart = SDL_GetTicksNS();
-    perf_.events.record((waitStart - eventStart) * 1e-6);
-    auto drawable = layer_->nextDrawable();
-    const auto encodeStart = SDL_GetTicksNS();
-    perf_.drawable.record((encodeStart - waitStart) * 1e-6);
-    if (!drawable) {
-      if (singleFrame)
-        return 1;
-      SDL_Delay(16);
-      continue;
-    }
-    bool relight = false;
-    int count = toolbar_.paused ? int(settings_.stepOnce) : settings_.stepsPerFrame;
-    auto profile = perf_.stages.begin(toolbar_.sampleGpu());
-    if (!advance(count, profile, relight))
-      return 1;
-
-    auto command = queue_->commandBuffer();
-    command->setLabel(metalLabel("Frame / Render and present"));
-    auto texture = drawable->texture();
-    const auto frame = camera_.frame(float(texture->width()) / texture->height());
-    Scene scene{world_, frame, settings_, atmosphere_, acoustic_, toolbar_, relight};
-    if (profile)
-      profile->beginRendering();
-    if (!renderer_.draw(command, texture, scene, profile))
-      return 1;
-    if (profile)
-      profile->finish(command);
-    command->presentDrawable(drawable);
-    command->commit();
-    perf_.cpu.record((clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) * 1e-6);
-    const Uint64 now = SDL_GetTicksNS();
-    perf_.encode.record((now - encodeStart) * 1e-6);
-    toolbar_.recordPerformance(perf_, now, (now - previousFrame) * 1e-6, count);
-    previousFrame = now;
-    perf_.endFrame();
-    if (singleFrame) {
-      command->waitUntilCompleted();
-      return command->status() == MTL::CommandBufferStatusCompleted ? 0 : 1;
-    }
+void Application::key(char key, bool down) {
+  held_.set(static_cast<unsigned char>(key), down);
+  if (!down) return;
+  switch (key) {
+  case 'f': camera_.toggleFree(); break;
+  case 'h': camera_ = OrbitCamera(world_.center(), world_.radius()); break;
+  case ' ': toolbar_.paused = !toolbar_.paused; break;
+  case 'r': settings_.reset = true; break;
+  case 'n': settings_.stepOnce = true; break;
   }
+}
+
+bool Application::tick(bool singleFrame) {
+  auto nowNs = [] { return clock_gettime_nsec_np(CLOCK_MONOTONIC); };
+  const auto cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+  perf_.stages.collect();
+  atmosphere_.collect(settings_);
+  const auto eventStart = nowNs();
+  if (!previousFrame_) previousFrame_ = eventStart;
+  float travel = 8.f * std::min(0.1f, float(eventStart - lastInput_) * 1e-9f);
+  camera_.fly(travel * (held_['w'] - held_['s']), travel * (held_['d'] - held_['a']),
+              travel * (held_['e'] - held_['q']));
+  lastInput_ = eventStart;
+  terrainMenu();
+  toolbar_.frame(settings_, camera_, OrbitCamera(world_.center(), world_.radius()));
+  const auto waitStart = nowNs();
+  perf_.events.record((waitStart - eventStart) * 1e-6);
+  auto drawable = layer_->nextDrawable();
+  const auto encodeStart = nowNs();
+  perf_.drawable.record((encodeStart - waitStart) * 1e-6);
+  if (!drawable)
+    return !singleFrame;
+  bool relight = false;
+  int count = toolbar_.paused ? int(settings_.stepOnce) : settings_.stepsPerFrame;
+  auto profile = perf_.stages.begin(toolbar_.sampleGpu());
+  if (!advance(count, profile, relight))
+    return false;
+  auto command = queue_->commandBuffer();
+  command->setLabel(metalLabel("Frame / Render and present"));
+  auto texture = drawable->texture();
+  const auto frame = camera_.frame(float(texture->width()) / texture->height());
+  Scene scene{world_, frame, settings_, atmosphere_, acoustic_, toolbar_, relight};
+  if (profile)
+    profile->beginRendering();
+  if (!renderer_.draw(command, texture, scene, profile))
+    return false;
+  if (profile)
+    profile->finish(command);
+  command->presentDrawable(drawable);
+  command->commit();
+  perf_.cpu.record((clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) * 1e-6);
+  const uint64_t now = nowNs();
+  perf_.encode.record((now - encodeStart) * 1e-6);
+  toolbar_.recordPerformance(perf_, now, (now - previousFrame_) * 1e-6, count);
+  previousFrame_ = now;
+  perf_.endFrame();
+  if (singleFrame) {
+    command->waitUntilCompleted();
+    return command->status() == MTL::CommandBufferStatusCompleted;
+  }
+  return true;
 }

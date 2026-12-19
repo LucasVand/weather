@@ -30,4 +30,3 @@ using namespace metal;
 #include "rendering/clouds.metal"
 #include "rendering/sky.metal"
 #include "rendering/bounds.metal"
-#include "rendering/ui.metal"

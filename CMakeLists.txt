@@ -23,27 +23,20 @@ target_compile_definitions(weather_core PUBLIC
 target_link_libraries(weather_core PUBLIC ZLIB::ZLIB "-framework Metal" "-framework QuartzCore" "-framework Foundation")
 add_dependencies(weather_core weather_shaders)
 
-add_library(weather_controls STATIC src/ui/controls.cpp)
-target_link_libraries(weather_controls PUBLIC weather_ui)
-target_compile_features(weather_controls PUBLIC cxx_std_20)
-
 add_executable(weather
-    src/main.cpp
+    src/main.mm
     src/gpu/metal.cpp
     src/app/application.cpp
-    src/app/input.cpp
-    src/app/terrain_menu.cpp
+    src/app/terrain_menu.mm
     src/rendering/lake_ray_queue.cpp
     src/rendering/pipelines.cpp
     src/rendering/renderer.cpp
     src/rendering/terrain_mesh.cpp
-    src/ui/simulation_panel.cpp
-    src/ui/overlays.cpp
-    src/ui/toolbar.cpp
+    src/ui/panels.mm
     src/ui/mac_menu.mm
-    src/ui/performance_panel.cpp)
-set_source_files_properties(src/ui/mac_menu.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-target_link_libraries(weather PRIVATE "-framework AppKit" weather_core weather_controls SDL3::SDL3)
+    src/ui/performance_panel.mm)
+set_source_files_properties(src/main.mm src/app/terrain_menu.mm src/ui/mac_menu.mm src/ui/panels.mm src/ui/performance_panel.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+target_link_libraries(weather PRIVATE "-framework AppKit" weather_core)
 
 add_executable(weather_check tests/weather_check.cpp src/gpu/metal.cpp)
 target_link_libraries(weather_check PRIVATE weather_core)
@@ -59,7 +52,7 @@ add_test(NAME render_frame COMMAND weather --single-frame --no-focus)
 
 # Collect DWARF from the executable and static libraries into portable macOS symbols.
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    foreach(target weather_core weather_ui weather_controls weather weather_check)
+    foreach(target weather_core weather weather_check)
         target_compile_options(${target} PRIVATE -O0 -g -fstandalone-debug)
     endforeach()
     foreach(target weather weather_check)

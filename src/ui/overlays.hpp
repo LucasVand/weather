@@ -20,6 +20,3 @@ inline constexpr OverlayInfo overlays[] = {
     {"Projection pressure", "Pa", -100, 100},
     {"Liquid water", "mm", 0, 2},
 };
-
-void drawOverlayChoices(SimulationSettings& settings);
-void drawOverlayLegend(const OverlayInfo& info, float offset);

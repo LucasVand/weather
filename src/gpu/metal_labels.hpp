@@ -34,7 +34,6 @@ enum class Stage {
   Wind,
   Grid,
   Bounds,
-  UI,
   AcousticTerrain,
   AcousticSeed,
   SkyLut,
@@ -128,8 +127,6 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Overlay / Cell wireframe");
   case Stage::Bounds:
     return metalLabel("Overlay / World bounds and distance ticks");
-  case Stage::UI:
-    return metalLabel("ImGui / UI per window");
   case Stage::PressureSolve:
     return metalLabel("Pressure / Complete solve");
   case Stage::Count:
