@@ -17,7 +17,9 @@ Run `./build/release/weather` or `./build/debug/weather`. Debug disables optimiz
 
 Use `--no-focus` to open the window without taking keyboard focus. For a single test frame, run `./build/release/weather --no-focus --single-frame`.
 
-Click **Scenes** in the title bar or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
+Choose **File → Scene Presets** for a ready-made terrain and weather pairing. **Simulation → Weather Presets** changes the weather on the same terrain. Both commands restart the simulation and leave it paused.
+
+For more control, choose **File → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
 
 The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit, scroll to zoom and press Home to reset the camera. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Home restores the default orbit view.
 

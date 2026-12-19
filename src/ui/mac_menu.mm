@@ -1,8 +1,9 @@
 #import <AppKit/AppKit.h>
 #include "ui/mac_menu.hpp"
+#include "simulation/weather_presets.hpp"
 #include <deque>
 
-static std::deque<MacMenu::Action> pending;
+static std::deque<MacMenu::Command> pending;
 
 @interface WeatherMenuTarget : NSObject
 - (void)dispatchWeatherCommand:(NSMenuItem*)item;
@@ -11,13 +12,42 @@ static std::deque<MacMenu::Action> pending;
 @implementation WeatherMenuTarget
 - (void)dispatchWeatherCommand:(NSMenuItem*)item {
   // Process commands outside AppKit's nested menu tracking loop.
-  MacMenu::request(static_cast<MacMenu::Action>(item.tag));
+  MacMenu::request(static_cast<MacMenu::Action>(item.tag), [item.representedObject intValue]);
 }
 @end
 
 namespace MacMenu {
 static WeatherMenuTarget* target;
 static NSMenuItem* items[ResetCamera + 1];
+static NSMenu* weatherMenu;
+static NSMenu* sceneMenu;
+
+static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
+  auto entry = [parent addItemWithTitle:title action:nil keyEquivalent:@""];
+  auto submenu = [[NSMenu alloc] initWithTitle:title];
+  submenu.autoenablesItems = NO;
+  entry.submenu = submenu;
+  auto addPreset = [&](int index, const char* name, const char* symbol, int weather) {
+    auto item = [submenu addItemWithTitle:[NSString stringWithUTF8String:name]
+                                   action:@selector(dispatchWeatherCommand:) keyEquivalent:@""];
+    item.target = target;
+    item.tag = action;
+    item.representedObject = @(index);
+    item.toolTip = [NSString stringWithFormat:@"%s Restarts and pauses the simulation.",
+                            WeatherPresets::scenarios[weather].description];
+    if (symbol)
+      item.image = [NSImage imageWithSystemSymbolName:[NSString stringWithUTF8String:symbol]
+                            accessibilityDescription:nil];
+  };
+  if (action == ScenePreset) {
+    for (int i = 0; i < int(std::size(scenes)); ++i)
+      addPreset(i, scenes[i].name, scenes[i].symbol, scenes[i].weather);
+  } else {
+    for (int i = 0; i < int(std::size(WeatherPresets::scenarios)); ++i)
+      addPreset(i, WeatherPresets::scenarios[i].name, nullptr, i);
+  }
+  return submenu;
+}
 
 static NSMenu* menu(NSString* title, NSInteger index) {
   auto bar = NSApp.mainMenu;
@@ -54,6 +84,8 @@ void install() {
   [app addItemWithTitle:@"Quit Weather" action:@selector(terminate:) keyEquivalent:@"q"];
   auto file = menu(@"File", 1);
   add(file, Terrain, @"Pair an environment with weather, or change only the weather.", @"Choose Scene…", @"n");
+  sceneMenu = presetMenu(file, @"Scene Presets", ScenePreset);
+  [file addItem:NSMenuItem.separatorItem];
   add(file, Load, @"Replace the terrain with a saved .gz map and pause.", @"Open Terrain…", @"o");
   add(file, Save, @"Save terrain and initial water cells, without atmospheric data.", @"Save Terrain…", @"s");
   [file addItem:NSMenuItem.separatorItem];
@@ -87,6 +119,7 @@ void install() {
   add(sim, Step, @"Advance by one solver step while paused.", @"Step Forward", @".");
   add(sim, Restart, @"Discard the current atmosphere and apply starting profiles.", @"Restart", @"r");
   [sim addItem:NSMenuItem.separatorItem];
+  weatherMenu = presetMenu(sim, @"Weather Presets", WeatherPreset);
   add(sim, Wind, @"Adjust surface winds, wind shear and converging airflows.", nil, @"2");
   add(sim, Profiles, @"Set starting humidity and temperature by altitude.", nil, @"3");
   add(sim, Physics, @"Tune surface exchange, sunlight, precipitation and solver accuracy.", nil, @"4");
@@ -108,26 +141,37 @@ void install() {
   add(help, Guide, @"Learn how to start a scene and interpret the controls.", nil, @"?");
 }
 
-void update(bool paused, bool grid, bool flying, bool busy, bool reset) {
+void update(bool paused, bool grid, bool flying, bool busy, bool reset, int layers) {
   struct State {
     bool paused, grid, flying, busy, reset;
+    int layers;
     bool operator==(const State&) const = default;
   };
   static std::optional<State> previous;
-  State current{paused, grid, flying, busy, reset};
+  State current{paused, grid, flying, busy, reset, layers};
   if (previous == current) return;
   previous = current;
   items[TogglePlay].title = paused ? @"Play" : @"Pause";
   items[Step].enabled = paused;
   items[Grid].state = grid;
   items[Fly].state = flying;
+  for (NSMenuItem* item in sceneMenu.itemArray)
+    item.enabled = !busy;
+  for (NSMenuItem* item in weatherMenu.itemArray) {
+    int index = [item.representedObject intValue];
+    const auto& preset = WeatherPresets::scenarios[index];
+    item.enabled = !busy && layers >= preset.minimumLayers;
+    item.toolTip = layers < preset.minimumLayers
+        ? [NSString stringWithFormat:@"Requires at least %d vertical layers.", preset.minimumLayers]
+        : [NSString stringWithFormat:@"%s Restarts on the current terrain and pauses.", preset.description];
+  }
   items[Load].enabled = !busy;
   items[Save].enabled = !busy && !reset;
 }
 
-void request(Action action) { pending.push_back(action); }
+void request(Action action, int index) { pending.push_back({action, index}); }
 
-std::optional<Action> poll() {
+std::optional<Command> poll() {
   if (pending.empty())
     return {};
   auto action = pending.front();

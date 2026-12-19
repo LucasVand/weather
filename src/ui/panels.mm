@@ -106,25 +106,17 @@ struct Interface {
   void addTitleControls(NSWindow* window) {
     auto accessory = [NSTitlebarAccessoryViewController new];
     accessory.layoutAttribute = NSLayoutAttributeRight;
-    auto bar = [[NSView alloc] initWithFrame:NSMakeRect(0,0,296,28)];
-    auto scene = [NSButton buttonWithTitle:@"Scenes" target:nil action:nil];
-    scene.image = [NSImage imageWithSystemSymbolName:@"photo.on.rectangle" accessibilityDescription:nil];
-    scene.imagePosition = NSImageLeading;
-    scene.bezelStyle = NSBezelStyleToolbar;
-    scene.frame = NSMakeRect(0,1,104,26);
-    bindAction(scene, @"Choose terrain and weather presets (⌘N).", ^(id) { MacMenu::request(MacMenu::Terrain); });
-    [bar addSubview:scene];
-
+    auto bar = [[NSView alloc] initWithFrame:NSMakeRect(0,0,188,28)];
     clock = [NSTextField labelWithString:@"00:00:00"];
     clock.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
     clock.alignment = NSTextAlignmentCenter;
-    clock.frame = NSMakeRect(108,5,84,18);
+    clock.frame = NSMakeRect(0,5,84,18);
     clock.toolTip = @"Elapsed simulation time in hours, minutes and seconds.";
     [bar addSubview:clock];
     play = [NSButton buttonWithTitle:@"" target:nil action:nil];
     step = [NSButton buttonWithTitle:@"" target:nil action:nil];
-    play.frame = NSMakeRect(196,1,44,26);
-    step.frame = NSMakeRect(240,1,44,26);
+    play.frame = NSMakeRect(88,1,44,26);
+    step.frame = NSMakeRect(132,1,44,26);
     for (NSButton* b in @[play, step]) {
       b.bezelStyle = NSBezelStyleToolbar;
       b.imagePosition = NSImageOnly;
@@ -146,7 +138,40 @@ struct Interface {
                                  seconds/60%60,seconds%60];
     if (![time isEqual:clock.stringValue]) clock.stringValue = time;
   }
-  int terrain = 0, preset = 0, suggestion = 0;
+  enum { Current, Default, FirstMap };
+  int terrain = Current, preset = 0, suggestion = 0;
+
+  void suggest(int choice) {
+    suggestion = choice;
+    if (!choice) return;
+    const auto& scene = MacMenu::scenes[choice - 1];
+    terrain = FirstMap + scene.environment;
+    preset = scene.weather;
+  }
+
+  void applyScene(Toolbar* toolbar, SimulationSettings* s) {
+    if (toolbar->terrainAction != Toolbar::TerrainAction::None) return;
+    if (terrain == Current) {
+      const auto& scenario = WeatherPresets::scenarios[preset];
+      if (s->grid.height < scenario.minimumLayers) return;
+      scenario.apply(*s);
+      s->reset = true;
+      s->stepOnce = false;
+      toolbar->paused = true;
+    } else {
+      toolbar->scenePreset = preset;
+      if (terrain == Default) {
+        toolbar->generatedGrid = defaultGrid;
+        toolbar->terrainAction = Toolbar::TerrainAction::Generated;
+      } else {
+        toolbar->environmentPath = TerrainFile::environments[terrain - FirstMap].path();
+        toolbar->terrainAction = Toolbar::TerrainAction::Load;
+      }
+    }
+    invalidate();
+    [panels[MacMenu::Terrain].window orderOut:nil];
+  }
+
   GridSize defaultGrid{};
   GridSize previousGrid{};
   bool wasLoaded = false;
@@ -166,7 +191,8 @@ struct Interface {
 
 void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
   auto* panel = &ui->panels[MacMenu::Terrain];
-  enum { Current, Default, FirstMap };
+  constexpr auto Default = Interface::Default;
+  constexpr auto FirstMap = Interface::FirstMap;
   auto environments = [NSMutableArray arrayWithObjects:@"Current terrain", @"Default terrain", nil];
   for (auto& e : TerrainFile::environments)
     [environments addObject:str(e.label)];
@@ -176,17 +202,17 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
 
   f.section(@"Choose a scene");
   f.note(@"Start with a suggested pairing or choose your own terrain and weather below. Nothing changes until you apply it.");
-  auto suggestions = f.choice(@"Suggested scenes", @[@"Custom", @"Clear skies over Coral Atoll", @"Clouds over Glacier Pass",
-      @"Rain over Braided Delta", @"High clouds over Fjord Coast"], ui->suggestion,
+  auto suggestionsList = [NSMutableArray arrayWithObject:@"Custom"];
+  auto icons = [NSMutableArray arrayWithObject:@"slider.horizontal.3"];
+  for (const auto& scene : MacMenu::scenes) {
+    [suggestionsList addObject:str(scene.name)];
+    [icons addObject:str(scene.symbol)];
+  }
+  auto suggestions = f.choice(@"Suggested scenes", suggestionsList, ui->suggestion,
       @"Choose a starting point. You can change either part before loading.", ^(int i) {
-    ui->suggestion = i;
-    if (!i) return;
-    constexpr int terrains[] = {Current, FirstMap, FirstMap+3, FirstMap+4, FirstMap+6}, weather[] = {0,1,4,6,5};
-    ui->terrain = terrains[i];
-    ui->preset = weather[i];
+    ui->suggest(i);
     panel->dirty = true;
   });
-  NSArray* icons = @[@"slider.horizontal.3", @"sun.max", @"cloud", @"cloud.rain", @"cloud.fog"];
   for (int i = 0; i < suggestions.numberOfItems; ++i) {
     auto item = [suggestions itemAtIndex:i];
     item.image = [NSImage imageWithSystemSymbolName:icons[i] accessibilityDescription:nil];
@@ -233,24 +259,7 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
       : @"This preset needs at least 64 vertical layers. Select a taller map.", 32);
   auto apply = f.button(ui->terrain ? @"Load Scene" : @"Apply Weather and Restart",
       @"Replace the current simulation and pause at the beginning. Press Space in the main window to play.", ^{
-    if (toolbar->terrainAction != Toolbar::TerrainAction::None) return;
-    if (ui->terrain != Current) {
-      toolbar->scenePreset = ui->preset;
-      if (ui->terrain == Default) {
-        toolbar->generatedGrid = ui->defaultGrid;
-        toolbar->terrainAction = Toolbar::TerrainAction::Generated;
-      } else {
-        toolbar->environmentPath = TerrainFile::environments[ui->terrain - FirstMap].path();
-        toolbar->terrainAction = Toolbar::TerrainAction::Load;
-      }
-    } else {
-      WeatherPresets::scenarios[ui->preset].apply(*s);
-      s->reset = true;
-      s->stepOnce = false;
-      toolbar->paused = true;
-    }
-    ui->invalidate();
-    [panel->window orderOut:nil];
+    ui->applyScene(toolbar, s);
   }, true);
   apply.enabled = valid;
   f.note(@"Replaces the current weather and starts paused. Press Space in the main window to play.");
@@ -386,13 +395,13 @@ void display(Form& f, Interface* ui, SimulationSettings* s, Toolbar* toolbar) {
 
 void guide(Form& f) {
   f.section(@"Start a scene");
-  f.note(@"Choose File → Choose Scene (⌘N). Try Rain over Braided Delta for converging winds. Load the scene, then press ⌘P to play.", 52);
+  f.note(@"Choose File → Scene Presets → Rain over Braided Delta and press ⌘P to play. Use File → Choose Scene (⌘N) for custom pairings.", 52);
   f.section(@"Explore the world");
   f.note(@"Drag to orbit and scroll to zoom. Press F in the main window to fly, then use WASD to move and Q/E to descend or climb. Home returns to orbit.", 55);
   f.section(@"See how clouds form");
   f.note(@"Open Display and Overlays (⌘7) and select Relative humidity. Look for air close to 100%, then switch to Vertical wind to find rising air.", 56);
   f.section(@"Change the weather");
-  f.note(@"Wind and physics update live. Humidity and temperature profiles apply on restart. To try another preset on the same map, choose Current terrain in the Scene Chooser.", 70);
+  f.note(@"Wind and physics update live. Humidity and temperature profiles apply on restart. Use Simulation → Weather Presets to restart on the same terrain.", 70);
   f.note(@"Hover over a control for details. Enter a precise value in the box beside a slider and press Return.", 40);
 }
 } // namespace
@@ -420,23 +429,34 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
   auto ui = static_cast<Interface*>(interface_);
   auto s = &settings;
   auto cam = &camera;
-  while (auto action = MacMenu::poll()) {
-    switch (*action) {
+  while (auto command = MacMenu::poll()) {
+    auto action = command->action;
+    switch (action) {
+    case MacMenu::ScenePreset:
+      ui->suggest(command->index + 1);
+      ui->applyScene(this, s);
+      break;
+    case MacMenu::WeatherPreset:
+      ui->suggest(0);
+      ui->terrain = Interface::Current;
+      ui->preset = command->index;
+      ui->applyScene(this, s);
+      break;
     case MacMenu::TogglePlay: paused = !paused; break;
     case MacMenu::Step: settings.stepOnce = paused; break;
     case MacMenu::Restart: settings.reset = true; break;
     case MacMenu::Load:
     case MacMenu::Save:
       if (terrainAction == TerrainAction::None)
-        terrainAction = *action == MacMenu::Load ? TerrainAction::Load : TerrainAction::Save;
+        terrainAction = action == MacMenu::Load ? TerrainAction::Load : TerrainAction::Save;
       break;
     case MacMenu::Grid: showGrid = !showGrid; break;
     case MacMenu::Fly: camera.toggleFree(); break;
     case MacMenu::ResetCamera: camera = defaultCamera; break;
     default:
-      ui->panels[*action].open(*action, ui->background);
+      ui->panels[action].open(action, ui->background);
     }
-    if (*action == MacMenu::Grid) ui->panels[MacMenu::Display].dirty = true;
+    if (action == MacMenu::Grid) ui->panels[MacMenu::Display].dirty = true;
   }
 
   if (settings.reset) {
@@ -449,7 +469,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
       ui->wasLoaded = s->weather.loadedTerrain;
     }
   }
-  MacMenu::update(paused, showGrid, camera.isFree(), terrainAction != TerrainAction::None, settings.reset);
+  MacMenu::update(paused, showGrid, camera.isFree(), terrainAction != TerrainAction::None, settings.reset, s->grid.height);
   ui->updateTitle(paused, int(settings.weather.time));
   int overlay = settings.activeOverlay();
   if (overlay != ui->legend.field) {
