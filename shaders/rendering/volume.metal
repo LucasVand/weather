@@ -11,13 +11,11 @@ inline float4 traceSurface(
               constant WeatherParameters& w, constant float3& eye,
               constant float3& lower, constant float3& upper,
               device const float* pressure, device const uchar* ground,
-              device const float2* budget, device const float* liquid,
+              device const float* liquid,
               device const uchar* occupied,
               texture3d<float> volume,
               texture2d<half, access::read> terrainHit,
               thread float2& limits, thread float4& lakeHit) {
-  if (!waterOnly && w.view > 0)
-    return renderSlice(in, w, field, pressure, ground, budget);
   float3 dir = normalize(in.ray);
   float3 inv = copysign(1 / max(abs(dir), float3(1e-8)), dir);
   float3 a = (lower - eye) * inv, b = (upper - eye) * inv;
@@ -53,8 +51,7 @@ inline float4 traceSurface(
   float waterPath = 0;
   limits = float2(end - entry);
   float3 normal = select(float3(0), -sign(dir), nearFace == entry);
-  // Sparse overlays are transparent at zero. Preserve water-material cells:
-  // the cloud and rain views still draw the lake surface there.
+  // Sparse air overlays stop at water even in blocks with no cloud or rain.
   int visibleMask = 0;
   if (waterOnly)
     visibleMask = VisibleLiquidBlock;
@@ -67,7 +64,7 @@ inline float4 traceSurface(
       visibleMask = RainBlock | WaterMaterialBlock;
   }
   while (distance < end - entry && all(cell >= 0) && all(cell < dims) &&
-         ((!waterOnly && w.overlay) || trans > 0.01)) {
+         (!waterOnly || trans > 0.01)) {
     int flags = visibleMask ? blockFlags(occupied, cell, 2) : VisibleLiquidBlock;
     if (visibleMask && !(flags & visibleMask)) {
       int level = emptyLevel<6>(occupied, cell, visibleMask);
@@ -98,7 +95,10 @@ inline float4 traceSurface(
     // Half-precision linear depth can round just inside the solid.
     if (ground[i] && ground[i] != Water)
       break;
-    if (!waterOnly && w.overlay && (ground[i] != Water || w.overlay == 9)) {
+    if (!waterOnly) {
+      // The underlying scene already contains water and terrain.
+      if (ground[i] == Water && w.overlay != 9)
+        break;
       float4 sample;
       if (w.overlay == 9) {
         float t = saturate(liquid[i] / w.maximum);
@@ -159,15 +159,10 @@ inline float4 traceSurface(
     if (trans <= 0.01f)
       limits.x = next;
   }
-  // Leave room behind the foreground for the indirect lake pass. Diagnostic
-  // overlays render directly to the drawable and still shade their own hits.
-  if (lakeHit.w >= 0) {
-    if (waterOnly)
-      return float4(color, trans);
-    color += trans * lakeSurface(lakeHit.xyz, dir, lakeHit.w, sun, diffuse, direct, ground, volume,
-                                 occupied);
-    trans = 0;
-  }
+  // Overlays supply only their own color and transmission. Water leaves
+  // room for the indirect lake pass behind its foreground.
+  if (!waterOnly || lakeHit.w >= 0)
+    return float4(color, trans);
   if (surface.a > 0) {
     color += trans * surface.rgb;
     trans = 0;
@@ -182,13 +177,13 @@ fragment WeatherLayer weatherWater(
               constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
               constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
               device const float* pressure [[buffer(5)]], device const uchar* ground [[buffer(6)]],
-              device const float2* budget [[buffer(7)]], device const float* liquid [[buffer(12)]],
+              device const float* liquid [[buffer(12)]],
               device const uchar* occupied [[buffer(BufferOccupancy)]],
               texture3d<float> volume [[texture(0)]],
               texture2d<half, access::read> terrainHit [[texture(1)]]) {
   float2 limits;
   float4 lakeHit = float4(0, 0, 0, -1);
-  float4 layer = traceSurface<true>(in, field, w, eye, lower, upper, pressure, ground, budget,
+  float4 layer = traceSurface<true>(in, field, w, eye, lower, upper, pressure, ground,
                                     liquid, occupied, volume, terrainHit, limits, lakeHit);
   if (lakeHit.w >= 0)
     appendLakeHit(hits, queue, lakeHit, ushort2(in.position.xy));
@@ -200,15 +195,14 @@ fragment float4 weatherFields(
               constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
               constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
               device const float* pressure [[buffer(5)]], device const uchar* ground [[buffer(6)]],
-              device const float2* budget [[buffer(7)]], device const float* liquid [[buffer(12)]],
+              device const float* liquid [[buffer(12)]],
               device const uchar* occupied [[buffer(BufferOccupancy)]],
               texture3d<float> volume [[texture(0)]],
               texture2d<half, access::read> terrainHit [[texture(1)]]) {
   float2 limits;
   float4 lakeHit = float4(0, 0, 0, -1);
-  float4 layer = traceSurface<false>(in, field, w, eye, lower, upper, pressure, ground, budget,
+  float4 layer = traceSurface<false>(in, field, w, eye, lower, upper, pressure, ground,
                                     liquid, occupied, volume, terrainHit, limits, lakeHit);
-  if (w.view > 0)
-    return layer;
-  return float4(layer.rgb / max(1 - layer.a, 1e-6f), 1 - layer.a);
+  float alpha = 1 - layer.a;
+  return float4(layer.rgb / max(alpha, 1e-6f), min(alpha, w.opacity));
 }

@@ -136,7 +136,7 @@ kernel void transport(device const float2* circulation [[buffer(BufferCirculatio
     a.flow.x = 0;
   if (p.y == CellsHigh - 1 || (mask & CeilingWall))
     a.flow.y = 0;
-  if (w.flat || (mask & PositiveZWall))
+  if (mask & PositiveZWall)
     a.flow.z = 0;
   out[i] = a;
 }

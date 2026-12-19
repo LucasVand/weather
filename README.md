@@ -66,6 +66,8 @@ The [presets](src/simulation/weather_presets.hpp) configure air and wind without
 - **Wind shear** blends the horizontal background wind vectors from the floor to the upper altitude. The rain band uses westerlies of 2 m/s at the floor and 8 m/s at 5 km, parallel to the band. It targets 7 m/s peak inflow, 5 km circulation depth and a 60 s response. Along-band wind adjusts over 180 s.
 - **Surface drag** in Parameters slows horizontal flow at ground-contact cells. It uses the surface material's exchange coefficient and local speed. Set it to zero to disable friction.
 
+In **View → Display and Overlays** (⌘7), toggle **Cloud Volume** independently of the overlay. Lower **Opacity** to see more of the scene through the colors. Hiding clouds leaves rain, shadows and the simulation unchanged.
+
 To inspect the rain band, select **View → Display and Overlays → Overlay → Wind speed**, enable **Single arrow layer** and compare layer 16 (1.65 km) with layer 48 (4.85 km) on a grid at least 64 layers tall. Cyan arrows indicate northward flow and orange arrows southward for a north-south circulation. For east-west circulation the same colors indicate eastward and westward. White indicates a small component on the selected axis. The volume colors still show total speed throughout the world.
 
 **Simulation → Surface, Rain and Pressure** provides three live multipliers. Zero disables each process independently.
@@ -74,7 +76,7 @@ To inspect the rain band, select **View → Display and Overlays → Overlay →
 - **Cloud entrainment** exchanges heat and moisture across cloud gradients, especially near updrafts. Diluted droplets can evaporate during the next saturation adjustment.
 - **Air cooling** approximates longwave losses at 1.5 K per simulated day in clear air with up to 18 K/day extra at exposed cloud tops. The model estimates shielding from the parcel above. This is a simplified cooling rate, independent of the rendering settings.
 
-Wind direction is the bearing the air comes from, clockwise from north (+Z). A wind from 270° blows east (+X). Air starts calm and the pressure solver redirects flow around terrain. The 2D cross-section uses only the east-west component.
+Wind direction is the bearing the air comes from, clockwise from north (+Z). A wind from 270° blows east (+X). Air starts calm and the pressure solver redirects flow around terrain.
 
 **Simulation → Surface, Rain and Pressure** controls surface energy and evaporation. The [surface model](shaders/simulation/surface.metal) tracks temperature separately from the air. It accounts for material albedo, thermal capacity, wetness, evaporation, wind, radiative cooling and heat exchange with the air and underlying ground. Direct sunlight uses the previous lighting update, including cloud and terrain shadows. Steps batched together share that shadow field. Coefficients are illustrative and snow does not melt.
 
@@ -106,7 +108,7 @@ One executable supports all eight grid sizes. The Scene Chooser lists horizontal
 | 128 × 128 | 32, 64, 128 |
 | 256 × 256 | 32, 64, 128 |
 
-Changing size rebuilds grid-dependent GPU resources, recenters the camera and selects the middle Z slice. The first switch to a size can pause briefly while Metal specializes the pipelines. Switching between maps of the same size reuses those pipelines. Large grids increase memory and simulation costs. The largest grid has eight times as many cells as the default.
+Changing size rebuilds grid-dependent GPU resources and recenters the camera. The first switch to a size can pause briefly while Metal specializes the pipelines. Switching between maps of the same size reuses those pipelines. Large grids increase memory and simulation costs. The largest grid has eight times as many cells as the default.
 
 [GridLibrary](src/gpu/grid_library.hpp) sets width and height as Metal function constants from the same GridSize used for host allocations and dispatches. The power-of-two grid sizes preserve horizontal bitmask wrapping and full pressure tiles. The hierarchy halves all axes until it reaches one layer, so the height cannot exceed the width.
 

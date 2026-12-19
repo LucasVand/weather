@@ -1,6 +1,7 @@
 // Cull the full-screen triangle on the GPU when the entire atmosphere
 // is clear. The hierarchy is already resident, so no CPU readback is needed.
 vertex WeatherRay cloudVertex(uint id [[vertex_id]], constant float3x3& basis [[buffer(0)]],
+                              constant int& mask [[buffer(1)]],
                               device const uchar* nodes [[buffer(BufferOccupancy)]]) {
   const int rootCount = (CellsAcross / CellsHigh) * (CellsAcross / CellsHigh);
   const int roots = levelOffset(ctz(uint(CellsHigh)), CellsAcross, CellsHigh);
@@ -8,7 +9,7 @@ vertex WeatherRay cloudVertex(uint id [[vertex_id]], constant float3x3& basis [[
   for (int i = 0; i < rootCount; ++i)
     flags |= nodes[roots + i];
   constexpr float2 corners[] = {{-1, -1}, {3, -1}, {-1, 3}};
-  float2 p = (flags & FilteredAir) ? corners[id] : float2(0);
+  float2 p = (flags & mask) ? corners[id] : float2(0);
   return {float4(p, 0, 1), basis * float3(p, 1)};
 }
 
@@ -63,7 +64,7 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
       float length = clamp(extent - t, 0.0f, spacing);
       float3 point = start + dir * (t + length * 0.5f);
       float4 cloud = volume.sample(linearFilter, point / float3(dims), level(0));
-      float extinction = cloud.x + cloud.w;
+      float extinction = (w.showClouds ? cloud.x : 0.0f) + cloud.w;
       float weight = trans * (1 - exp(-extinction * length));
       float wet = weight * cloud.w / max(extinction, 1e-8);
       peakRain = max(peakRain, cloud.z);

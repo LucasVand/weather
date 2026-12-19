@@ -29,20 +29,6 @@ struct GridSize {
 };
 #endif
 
-enum SliceField {
-  SliceVolume,
-  SliceVelocity,
-  SlicePressure,
-  SliceDivergence,
-  SliceHumidity,
-  SliceCloud,
-  SliceTemperature,
-  SliceRain,
-  SliceRainfall,
-  SliceComparison,
-  SliceCount
-};
-
 enum BlockFlags {
   SolidBlock = 1,
   LiquidBlock = 2,
@@ -109,8 +95,8 @@ struct WeatherParameters {
   float upperWind, upperFrom, shearHeight;
   float mixing, entrainment, cooling;
   float threshold, conversion, fallSpeed, hour;
-  float extinction, slice, gain, time;
-  int view, flat, cycle;
+  float extinction, time;
+  int showClouds, cycle;
   int overlay;
   float opacity, minimum, maximum;
   float initialWater, waterScale;

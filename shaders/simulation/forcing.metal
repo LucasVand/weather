@@ -2,8 +2,6 @@
 // changes keep heat exchange correlated between steps, including across seams.
 float thermalPattern(int3 p, constant WeatherParameters& w) {
   float2 q = (float2(p.xz) + 0.5) * (2 * M_PI_F / 64.0);
-  if (w.flat)
-    q.y = 0;
   float t = w.time * 0.01;
   return 0.50 * sin(3 * q.x + 2 * q.y + t) +
          0.30 * sin(5 * q.x - 6 * q.y - 1.3 * t) +
@@ -46,7 +44,7 @@ float3 forcedWind(float3 velocity, int3 p, device const float2* field,
   float3 result = velocity;
   result.xz = mix(velocity.xz, background, 1 - exp(-dt / 180.0));
   if (w.convergence > 0 && p.y * dx < w.convergenceDepth) {
-    bool alongZ = w.convergenceZ && !w.flat;
+    bool alongZ = w.convergenceZ != 0;
     int x = alongZ ? p.z : p.x;
     float2 target = w.convergence * field[x + p.y * CellsAcross];
     target.x += alongZ ? background.y : background.x;

@@ -43,10 +43,7 @@ bool Renderer::initialize(MTL::Device* device, const GridLibrary& library, MTL::
   if (!skyScattering_ || !skyLut_)
     return false;
 
-  // Slice shaders share a texture signature with the 3D volume.
-  blank_ = NS::TransferPtr(device->newTexture(
-      MTL::TextureDescriptor::texture2DDescriptor(MTL::PixelFormatRGBA16Float, 1, 1, false)));
-  return blank_ && mesh_.initialize(device, library) &&
+  return mesh_.initialize(device, library) &&
          makePipeline(Stage::Sky, "skyVertex", "skyFragment") &&
          makePipeline(Stage::Bounds, "boundsVertex", "boundsFragment") &&
          makePipeline(Stage::Grid, "gridVertex", "gridFragment", true) &&
@@ -54,7 +51,6 @@ bool Renderer::initialize(MTL::Device* device, const GridLibrary& library, MTL::
          makePipeline(Stage::Clouds, "cloudVertex", "weatherClouds") &&
          makePipeline(Stage::Haze, "skyVertex", "weatherHaze", true) &&
          makePipeline(Stage::Fields, "skyVertex", "weatherFields", true) &&
-         makePipeline(Stage::Slice, "sliceVertex", "weatherFields") &&
          makePipeline(Stage::Wind, "windArrow", "windFragment") &&
          makePipeline(Stage::Terrain, "terrainVertex", "terrainFragment", false, true);
 }

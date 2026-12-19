@@ -273,7 +273,7 @@ void wind(Form& f, Interface* ui, SimulationSettings* s) {
   f.note(@"Wind changes take effect gradually. Choose File → Choose Scene to start from a complete weather preset.");
   f.slider(@"Speed (m/s)", w->wind, 0, 18, 1, @"Sets the wind speed near the surface. Terrain and friction can slow it down.");
   f.slider(@"Wind from (°)", w->windFrom, 0, 360, 0, @"0° is north, 90° east, 180° south and 270° west.");
-  f.note(w->flat ? @"A 2D section uses only the east–west component." : @"0° north  ·  90° east  ·  180° south  ·  270° west", 20);
+  f.note(@"0° north  ·  90° east  ·  180° south  ·  270° west", 20);
   f.check(@"Wind shear", w->shearHeight > 0, @"Change speed and direction with height, blending up to the upper wind.", ^(bool on) {
     w->shearHeight = on ? 5000 : 0;
     ui->panels[MacMenu::Wind].dirty = true;
@@ -286,13 +286,12 @@ void wind(Form& f, Interface* ui, SimulationSettings* s) {
   f.section(@"Convergence");
   f.note(@"Opposing winds meet near the surface and lift moist air. Set inflow to zero to turn off this circulation.");
   f.slider(@"Inflow (m/s)", w->convergence, 0, 12, 1, @"Strength of the winds blowing toward the center line.");
-  if (!w->flat)
-    f.choice(@"Flow direction", @[@"East–west", @"North–south"], w->convergenceZ,
+  f.choice(@"Flow direction", @[@"East–west", @"North–south"], w->convergenceZ,
         @"Choose the axis along which air moves inward.", ^(int i) {
       w->convergenceZ = i;
       ui->panels[MacMenu::Wind].dirty = true;
     });
-  f.slider(w->convergenceZ && !w->flat ? @"From south (%)" : @"From west (%)",
+  f.slider(w->convergenceZ ? @"From south (%)" : @"From west (%)",
            w->convergenceCenter, 0, 100, 0, @"Position of the meeting line. 50% places it in the middle.");
   f.slider(@"Depth (m)", w->convergenceDepth, 300, s->grid.height * CellMetres, 0,
            @"Air moves inward below half this height and returns outward above it.");
@@ -355,15 +354,9 @@ void display(Form& f, Interface* ui, SimulationSettings* s, Toolbar* toolbar) {
   auto* w = &s->weather;
   auto* p = &ui->panels[MacMenu::Display];
   f.section(@"Atmosphere");
-  f.choice(@"Field", @[@"Cloud volume", @"Velocity XYZ", @"Pressure", @"Divergence",
-    @"Relative humidity", @"Cloud water", @"Temperature anomaly", @"Rain", @"Ground rainfall",
-    @"Humidity, cloud, temperature"], w->view, @"Choose the 3D volume or inspect a vertical cross-section.",
-    ^(int i) { w->view = i; p->dirty = true; });
-  if (w->view) {
-    f.slider(@"Z slice", w->slice, 0, s->grid.width-1, 0, @"Each step moves the section 100 meters north.");
-    f.slider(@"Field gain", w->gain, .1, 10, 1, @"Boost contrast without changing the simulation.");
-    return;
-  }
+  f.check(@"Cloud Volume", w->showClouds, @"Show simulated clouds with or without an overlay. Rain and cloud shadows remain visible.", ^(bool on) {
+    w->showClouds = on;
+  });
   auto choices = [NSMutableArray array];
   for (auto& item : overlays) [choices addObject:str(item.name)];
   f.choice(@"Overlay", choices, w->overlay, @"Color every cell by a measurement. Read its scale in the main window.", ^(int i) {
@@ -382,7 +375,7 @@ void display(Form& f, Interface* ui, SimulationSettings* s, Toolbar* toolbar) {
     if (s->singleWindLayer)
       f.slider(@"Layer", s->windLayer, 0, s->grid.height-1, 0, @"Layer 0 is centered 50 m above the floor. Each step adds 100 m.");
     f.check(@"Color arrows by direction", s->windColors, @"White means little movement on the convergence axis.", ^(bool v) { s->windColors = v; });
-    f.note(w->convergenceZ && !w->flat ? @"Cyan points north and orange points south." : @"Cyan points east and orange points west.", 22);
+    f.note(w->convergenceZ ? @"Cyan points north and orange points south." : @"Cyan points east and orange points west.", 22);
   }
   f.check(@"Cell wireframe", toolbar->showGrid, @"Show the edges of each grid cell.", ^(bool v) { toolbar->showGrid = v; });
   f.section(@"Water and clouds");

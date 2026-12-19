@@ -3,12 +3,6 @@
 #include "ui/toolbar.hpp"
 
 namespace {
-Stage sceneStage(const SimulationSettings& settings) {
-  if (settings.isSlice())
-    return Stage::Slice;
-  return settings.activeOverlay() ? Stage::Fields : Stage::Haze;
-}
-
 void fullscreen(MTL::RenderCommandEncoder* encoder, const OrbitCamera::Frame& camera) {
   encoder->setVertexBytes(&camera.skyRayBasis, sizeof(camera.skyRayBasis), 0);
   encoder->drawPrimitives(MTL::PrimitiveTypeTriangle, NS::UInteger(0), NS::UInteger(3));
@@ -36,7 +30,7 @@ void drawLines(MTL::RenderCommandEncoder* encoder, const Scene& scene, Stage sta
   if (stage == Stage::Wind) {
     scene.atmosphere.bindWind(encoder);
     const auto& s = scene.settings;
-    const int axis = s.weather.convergenceZ && !s.weather.flat ? 2 : 0;
+    const int axis = s.weather.convergenceZ ? 2 : 0;
     WindArrowOptions arrows{s.windSamples, s.windLayer, s.singleWindLayer ? 1 : 4,
                             s.windColors ? axis : -1};
     encoder->setVertexBytes(&arrows, sizeof(arrows), 4);
@@ -115,9 +109,11 @@ bool Renderer::drawWeatherLayers(MTL::CommandBuffer* command, MTL::Texture* surf
     }
     encoder->pushDebugGroup(stageLabel(stage));
     encoder->setRenderPipelineState(pipelines_[size_t(stage)].get());
-    if (stage == Stage::Clouds)
+    if (stage == Stage::Clouds) {
       scene.atmosphere.bindCloudMask(encoder);
-    else
+      const int mask = scene.settings.weather.showClouds ? FilteredAir : RainBlock;
+      encoder->setVertexBytes(&mask, sizeof(mask), 1);
+    } else
       lakeRays_.bind(encoder);
     drawVolume(encoder, scene, surface);
     encoder->popDebugGroup();
@@ -140,17 +136,10 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
   updateSky(command, hour, profile);
   if (scene.relight)
     mesh_.light(command, atmosphere.terrain(), atmosphere.liquid(), atmosphere.volume(), hour, profile);
-  auto* surface = blank_.get();
-  if (!settings.isSlice()) {
-    surface = mesh_.draw(command, pipelines_[size_t(Stage::Terrain)].get(), target,
-                         scene.camera.viewProjection, scene.world.min, scene.world.max,
-                         scene.camera.eye, skyLut_.get(), hour, profile);
-    if (!surface)
-      return false;
-  }
-
-  auto stage = sceneStage(settings);
-  if (stage == Stage::Haze && !drawWeatherLayers(command, surface, scene, profile))
+  auto* surface = mesh_.draw(command, pipelines_[size_t(Stage::Terrain)].get(), target,
+                             scene.camera.viewProjection, scene.world.min, scene.world.max,
+                             scene.camera.eye, skyLut_.get(), hour, profile);
+  if (!surface || !drawWeatherLayers(command, surface, scene, profile))
     return false;
 
   auto pass = MTL::RenderPassDescriptor::renderPassDescriptor();
@@ -182,19 +171,19 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
   sky->setFragmentTexture(skyLut_.get(), 0);
   sky->setFragmentBytes(&hour, sizeof(hour), 0);
   fullscreen(sky, scene.camera);
-  auto sceneEncoder = begin(stage);
-  if (stage == Stage::Haze) {
-    sceneEncoder->setFragmentTexture(radiance_.get(), 2);
-    sceneEncoder->setFragmentTexture(limits_.get(), 3);
-  }
-  drawVolume(sceneEncoder, scene, surface);
-  if (!settings.isSlice()) {
-    if (settings.activeOverlay() == 2)
-      drawLines(begin(Stage::Wind), scene, Stage::Wind, surface);
-    if (scene.toolbar.showGrid)
-      drawLines(begin(Stage::Grid), scene, Stage::Grid, surface);
-    drawLines(begin(Stage::Bounds), scene, Stage::Bounds, surface);
-  }
+  auto haze = begin(Stage::Haze);
+  haze->setFragmentTexture(radiance_.get(), 2);
+  haze->setFragmentTexture(limits_.get(), 3);
+  drawVolume(haze, scene, surface);
+
+  // Composite the diagnostic colors over the finished scene, before the guides.
+  if (settings.activeOverlay())
+    drawVolume(begin(Stage::Fields), scene, surface);
+  if (settings.activeOverlay() == 2)
+    drawLines(begin(Stage::Wind), scene, Stage::Wind, surface);
+  if (scene.toolbar.showGrid)
+    drawLines(begin(Stage::Grid), scene, Stage::Grid, surface);
+  drawLines(begin(Stage::Bounds), scene, Stage::Bounds, surface);
   if (!profile)
     encoder->popDebugGroup();
   encoder->endEncoding();

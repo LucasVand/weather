@@ -27,7 +27,7 @@ kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayer
     // The imported grid is immutable, so adjacent cells are safe to read here.
     liquid[i] = ground[i] == Water ? capacity : 0;
   } else {
-    float2 point = float2(q.x, w.flat ? CellsAcross * 0.5 : q.z);
+    float2 point = float2(q.xz);
     int height = surfaceHeight(point);
     int depth = height - p.y;
     ground[i] = terrainMaterial(point, height, depth);

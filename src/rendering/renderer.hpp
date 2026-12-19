@@ -34,5 +34,4 @@ private:
   NS::SharedPtr<MTL::Texture> skyLut_;
   float cachedHour_ = -1;
   void updateSky(MTL::CommandBuffer* command, float hour, StageProfiler* profile);
-  NS::SharedPtr<MTL::Texture> blank_;
 };

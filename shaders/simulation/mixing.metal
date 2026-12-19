@@ -7,7 +7,7 @@ float3 mixAir(device const Parcel* field, device const uchar* walls,
   int i = at(p);
   float3 change = 0;
   float3 local = field[i].water.xyz;
-  for (int axis = 0; axis < (w.flat ? 2 : 3); ++axis) {
+  for (int axis = 0; axis < 3; ++axis) {
     bool vertical = axis == 1;
     for (int sign = -1; sign <= 1; sign += 2) {
       if (walls[i] & (1 << (2 * axis + (sign > 0))))

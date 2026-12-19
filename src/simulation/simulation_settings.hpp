@@ -35,11 +35,8 @@ struct SimulationSettings {
                             .fallSpeed = 7,
                             .hour = 10,
                             .extinction = 35,
-                            .slice = DefaultWidth / 2,
-                            .gain = 1,
                             .time = 0,
-                            .view = 0,
-                            .flat = 0,
+                            .showClouds = 1,
                             .cycle = 1,
                             .opacity = 0.72f,
                             .initialWater = 2.0f,
@@ -58,10 +55,5 @@ struct SimulationSettings {
   bool reset = true;
   bool stepOnce = false;
 
-  bool isSlice() const {
-    return weather.view != 0;
-  }
-  int activeOverlay() const {
-    return !isSlice() ? weather.overlay : 0;
-  }
+  int activeOverlay() const { return weather.overlay; }
 };

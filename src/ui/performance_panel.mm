@@ -141,7 +141,6 @@ void Toolbar::performancePanel(NativeForm& f) {
       stage(Stage::Sky, "Sky and sun");
       stage(Stage::Haze, "Haze and composite");
       stage(Stage::Fields, "Volume overlay");
-      stage(Stage::Slice, "Weather slice");
       stage(Stage::Wind, "Wind arrows");
       stage(Stage::Grid, "Cell wireframe");
       stage(Stage::Bounds, "World bounds");

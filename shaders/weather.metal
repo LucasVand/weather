@@ -19,7 +19,6 @@ using namespace metal;
 #include "rendering/occupancy.metal"
 #include "rendering/lighting.metal"
 #include "rendering/overlays.metal"
-#include "rendering/slice.metal"
 #include "rendering/water.metal"
 #include "rendering/terrain_mesh.metal"
 #include "rendering/haze.metal"

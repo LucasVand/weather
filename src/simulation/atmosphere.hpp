@@ -76,7 +76,6 @@ public:
     encoder->setFragmentBytes(&w, sizeof(w), 1);
     encoder->setFragmentBuffer(pressure_.get(), 0, 5);
     encoder->setFragmentBuffer(terrain_.get(), 0, 6);
-    encoder->setFragmentBuffer(budget_.get(), 0, 7);
     encoder->setFragmentBuffer(liquid_.get(), 0, 12);
     encoder->setFragmentBuffer(hierarchy_.nodes(), 0, BufferOccupancy);
     encoder->setFragmentTexture(volume_.get(), 0);

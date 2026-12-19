@@ -396,12 +396,11 @@ static void checkPerformanceWindow() {
 
 static void checkViews() {
   SimulationSettings s;
+  require(s.weather.showClouds && !s.activeOverlay(), "Expected clouds without an overlay");
   s.weather.overlay = 2;
-  require(s.activeOverlay() == 2 && !s.isSlice(), "Weather overlay missing");
-  s.weather.view = SlicePressure;
-  require(s.isSlice() && !s.activeOverlay(), "Pressure slice must hide volume overlays");
-  s.weather.view = SliceVolume;
-  require(s.activeOverlay() == 2, "Returning to the volume must restore the overlay");
+  require(s.activeOverlay() == 2 && s.weather.showClouds, "Overlay hid clouds");
+  s.weather.showClouds = 0;
+  require(s.activeOverlay() == 2, "Hiding clouds disabled the overlay");
 }
 
 static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
@@ -694,7 +693,6 @@ static void checkDryStart(Atmosphere& air, MTL::CommandQueue* queue) {
 static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float humidity, bool forced) {
   SimulationSettings settings{.diagnosticsEnabled = true};
   settings.weather.fullBasin = 0;
-  settings.weather.flat = 1;
   settings.weather.wind = forced ? 5 : 0;
   std::fill_n(settings.weather.humidity, ProfileLevels, humidity * 100.f);
   if (!forced)

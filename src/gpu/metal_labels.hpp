@@ -28,7 +28,6 @@ enum class Stage {
   Clouds,
   Haze,
   Fields,
-  Slice,
   Wind,
   Grid,
   Bounds,
@@ -107,8 +106,6 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Atmosphere / Shade haze and composite over sky");
   case Stage::Fields:
     return metalLabel("Overlay / Ray march weather field");
-  case Stage::Slice:
-    return metalLabel("Overlay / Draw weather cross-section");
   case Stage::Wind:
     return metalLabel("Overlay / Wind arrows");
   case Stage::Grid:

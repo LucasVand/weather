@@ -60,11 +60,9 @@ void Application::terrainMenu() {
     if (save || !error.empty())
       return;
     weather.loadedTerrain = true;
-    weather.flat = false;
   }
   if (preset >= 0) {
     WeatherPresets::scenarios[preset].apply(settings_);
-    weather.view = SliceVolume;
     weather.overlay = 0;
   }
   settings_.reset = true;

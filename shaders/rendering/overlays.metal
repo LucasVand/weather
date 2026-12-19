@@ -55,12 +55,6 @@ float4 overlaySample(int3 p, constant WeatherParameters& w, device const Parcel*
   return float4(overlayColor(t), strength);
 }
 
-vertex WeatherRay sliceVertex(uint id [[vertex_id]]) {
-  const float2 corners[] = {{-1, -1}, {3, -1}, {-1, 3}};
-  float2 p = corners[id];
-  return {float4(p, 0, 1), float3(p * 0.5 + 0.5, 0)};
-}
-
 // Sparse direction glyphs supplement the full-resolution speed field.
 struct WindVertex {
   float4 position [[position]];
