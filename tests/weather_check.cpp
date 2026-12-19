@@ -1,5 +1,4 @@
 #include "simulation/weather_presets.hpp"
-#include "simulation/air_simulation.hpp"
 #include "simulation/atmosphere.hpp"
 #include "simulation/volume_hierarchy.hpp"
 #include "simulation/terrain_file.hpp"
@@ -395,18 +394,14 @@ static void checkPerformanceWindow() {
   require(history.frames.size() == 3, "History exceeded maximum measurement window");
 }
 
-static void checkModes() {
+static void checkViews() {
   SimulationSettings s;
-  s.reset = false;
   s.weather.overlay = 2;
   require(s.activeOverlay() == 2 && !s.isSlice(), "Weather overlay missing");
-  s.selectMode(SimulationMode::Acoustic);
-  require(s.reset && !s.isSlice() && !s.activeOverlay(), "Acoustic view must be 3D");
-  s.selectMode(SimulationMode::Weather);
-  s.reset = false;
-  s.weather.view = SliceVelocity;
-  s.selectMode(SimulationMode::Weather);
-  require(!s.reset && s.isSlice() && !s.activeOverlay(), "Slice or mode reset mismatch");
+  s.weather.view = SlicePressure;
+  require(s.isSlice() && !s.activeOverlay(), "Pressure slice must hide volume overlays");
+  s.weather.view = SliceVolume;
+  require(s.activeOverlay() == 2, "Returning to the volume must restore the overlay");
 }
 
 static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
@@ -493,26 +488,6 @@ static void checkTerrainFile(Atmosphere& air, MTL::CommandQueue* queue) {
           "Could not restore generated terrain");
   std::filesystem::remove(path);
   std::filesystem::remove(dir);
-}
-
-static void checkAcoustic(const GridLibrary& library, MTL::CommandQueue* queue) {
-  AirSimulation air;
-  require(air.initialize(queue->device(), library, {16, 8, 16}), "Acoustic setup failed");
-  require(!air.terrain() && !air.state(), "Inactive pressure mode allocated a grid");
-  auto command = queue->commandBuffer();
-  require(air.reset(command, 0.1f), "Pressure pulse allocation failed");
-  auto terrain = air.terrain();
-  auto first = air.state();
-  require(terrain && first, "Missing pressure pulse buffers");
-  air.step(command);
-  require(air.state() && air.state() != first, "Pressure step did not swap buffers");
-  finish(command);
-
-  command = queue->commandBuffer();
-  require(air.reset(command, 0.15f), "Pressure reset failed");
-  air.step(command);
-  finish(command);
-  require(terrain == air.terrain() && first == air.state(), "Pressure reset rebuilt the grid");
 }
 
 // Force a divergent flow large enough to activate the one-cell donor cap.
@@ -790,7 +765,6 @@ int main(int argc, char** argv) try {
       require(air.initialize(device.get(), shaders), "Dynamic grid setup failed");
       checkTerrainFile(air, queue.get());
       checkHierarchy(shaders, queue.get());
-      checkAcoustic(shaders, queue.get());
       checkProfiling(air, queue.get());
     }
     return 0;
@@ -808,18 +782,17 @@ int main(int argc, char** argv) try {
   checkDiagnostics(air, queue.get());
   checkSunMap(air, queue.get());
   checkPerformanceWindow();
-  checkModes();
+  checkViews();
   checkProfiling(air, queue.get());
   checkOutflow(shaders, queue.get());
   checkLiquid(shaders, queue.get());
-  checkAcoustic(shaders, queue.get());
   checkDryStart(air, queue.get());
   auto rest = plume(air, queue.get(), 0.8f, false);
   require(rest.after < 1e-8 && rest.cloud == 0 && std::abs(rest.drift) < 1e-5, "Rest state drift");
   auto dry = plume(air, queue.get(), 0.6f, true);
   auto moist = plume(air, queue.get(), 0.9f, true);
   require(dry.cloud == 0 && moist.cloud > 0, "Expected earlier saturation in moist plume");
-  std::puts("Pressure pulse, rest state and humidity comparison passed");
+  std::puts("Rest state and humidity comparison passed");
   replay(air, queue.get(), false);
   replay(air, queue.get(), true);
   return 0;

@@ -7,14 +7,12 @@
 
 class Toolbar;
 class Atmosphere;
-class AirSimulation;
 
 struct Scene {
   const WorldBounds& world;
   const OrbitCamera::Frame& camera;
   const SimulationSettings& settings;
   const Atmosphere& atmosphere;
-  const AirSimulation& air;
   Toolbar& toolbar;
   bool relight;
 };

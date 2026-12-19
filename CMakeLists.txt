@@ -11,7 +11,6 @@ include(cmake/Shaders.cmake)
 
 add_library(weather_core STATIC
     src/gpu/performance.cpp
-    src/simulation/air_simulation.cpp
     src/simulation/atmosphere.cpp
     src/simulation/terrain_file.cpp
     src/simulation/weather_step.cpp)

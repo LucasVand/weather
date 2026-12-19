@@ -5,8 +5,6 @@ struct WeatherMetrics {
   double water, cloud, input, rain, drift, before, after, liquid, basinDepth;
 };
 
-enum class SimulationMode { Weather, Acoustic };
-
 struct SimulationSettings {
   GridSize grid;
   WeatherMetrics metrics{};
@@ -47,7 +45,6 @@ struct SimulationSettings {
                             .initialWater = 2.0f,
                             .waterScale = 1.0f,
                             .fullBasin = 1};
-  SimulationMode mode = SimulationMode::Weather;
   char diagnostics[256] = {};
   bool multigrid = false;
   int windSamples = 8;
@@ -57,22 +54,14 @@ struct SimulationSettings {
   int iterations = 16;
   float solarSpeed = 1;
   int stepsPerFrame = 1;
-  float pulseAmplitude = 0.10f;
-  float pressureGain = 12;
   bool diagnosticsEnabled = false;
   bool reset = true;
   bool stepOnce = false;
 
-  void selectMode(SimulationMode next) {
-    if (mode != next) {
-      mode = next;
-      reset = true;
-    }
-  }
   bool isSlice() const {
-    return mode == SimulationMode::Weather && weather.view != 0;
+    return weather.view != 0;
   }
   int activeOverlay() const {
-    return mode == SimulationMode::Weather && !isSlice() ? weather.overlay : 0;
+    return !isSlice() ? weather.overlay : 0;
   }
 };

@@ -15,7 +15,6 @@ enum class Stage {
   LiquidTiles,
   Faces,
   Liquid,
-  Acoustic,
   SunTransmission,
   SunMap,
   Illumination,
@@ -30,12 +29,9 @@ enum class Stage {
   Haze,
   Fields,
   Slice,
-  Pressure,
   Wind,
   Grid,
   Bounds,
-  AcousticTerrain,
-  AcousticSeed,
   SkyLut,
   JacobiPair,
   Count
@@ -83,12 +79,6 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Liquid / Compute face transfers");
   case Stage::Liquid:
     return metalLabel("Liquid / Apply transfers and deposits");
-  case Stage::AcousticTerrain:
-    return metalLabel("Acoustics / Build terrain");
-  case Stage::AcousticSeed:
-    return metalLabel("Acoustics / Seed pressure pulse");
-  case Stage::Acoustic:
-    return metalLabel("Acoustics / Advance pressure wave");
   case Stage::SunTransmission:
     return metalLabel("Lighting / Resolve terrain and cloud transmission");
   case Stage::SunMap:
@@ -119,8 +109,6 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Overlay / Ray march weather field");
   case Stage::Slice:
     return metalLabel("Overlay / Draw weather cross-section");
-  case Stage::Pressure:
-    return metalLabel("Acoustics / Render pressure volume");
   case Stage::Wind:
     return metalLabel("Overlay / Wind arrows");
   case Stage::Grid:

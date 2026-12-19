@@ -1,12 +1,9 @@
 #include "rendering/renderer.hpp"
-#include "simulation/air_simulation.hpp"
 #include "simulation/atmosphere.hpp"
 #include "ui/toolbar.hpp"
 
 namespace {
 Stage sceneStage(const SimulationSettings& settings) {
-  if (settings.mode == SimulationMode::Acoustic)
-    return Stage::Pressure;
   if (settings.isSlice())
     return Stage::Slice;
   return settings.activeOverlay() ? Stage::Fields : Stage::Haze;
@@ -18,19 +15,9 @@ void fullscreen(MTL::RenderCommandEncoder* encoder, const OrbitCamera::Frame& ca
 }
 
 void drawVolume(MTL::RenderCommandEncoder* encoder, const Scene& scene, MTL::Texture* surface) {
-  const auto& [world, camera, settings, atmosphere, air, toolbar, relight] = scene;
-  switch (settings.mode) {
-  case SimulationMode::Acoustic:
-    encoder->setFragmentBuffer(air.terrain(), 0, 6);
-    encoder->setFragmentBuffer(air.state(), 0, 0);
-    encoder->setFragmentBytes(&air.size, sizeof(air.size), 1);
-    encoder->setFragmentBytes(&settings.pressureGain, sizeof(float), 5);
-    break;
-  case SimulationMode::Weather:
-    atmosphere.bind(encoder, settings.weather);
-    encoder->setFragmentTexture(surface, 1);
-    break;
-  }
+  const auto& [world, camera, settings, atmosphere, toolbar, relight] = scene;
+  atmosphere.bind(encoder, settings.weather);
+  encoder->setFragmentTexture(surface, 1);
   encoder->setFragmentBytes(&camera.eye, sizeof(camera.eye), 2);
   encoder->setFragmentBytes(&world.min, sizeof(world.min), 3);
   encoder->setFragmentBytes(&world.max, sizeof(world.max), 4);
@@ -55,13 +42,14 @@ void drawLines(MTL::RenderCommandEncoder* encoder, const Scene& scene, Stage sta
     encoder->setVertexBytes(&arrows, sizeof(arrows), 4);
     vertices = arrows.samples * arrows.layers * arrows.samples * 6;
   } else if (stage == Stage::Grid) {
-    const auto& size = scene.air.size;
+    const auto grid = scene.settings.grid;
+    const simd_uint3 size{unsigned(grid.width), unsigned(grid.height), unsigned(grid.width)};
     const auto nodes = size + 1;
     encoder->setVertexBytes(&size, sizeof(size), 2);
     vertices = 2 * (nodes.y * nodes.z + nodes.z * nodes.x + nodes.x * nodes.y);
   } else {
     const auto ticks = 4 * (2 * (scene.settings.grid.width / CellsPerKm) + scene.settings.grid.height / CellsPerKm);
-    vertices = 24 + (scene.settings.mode == SimulationMode::Acoustic ? 0 : 2 * ticks);
+    vertices = 24 + 2 * ticks;
   }
   encoder->drawPrimitives(MTL::PrimitiveTypeLine, NS::UInteger(0), vertices);
 }
@@ -148,12 +136,12 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
                     StageProfiler* profile) {
   const auto& settings = scene.settings;
   const auto& atmosphere = scene.atmosphere;
-  const float hour = settings.mode == SimulationMode::Acoustic ? 12.f : settings.weather.hour;
+  const float hour = settings.weather.hour;
   updateSky(command, hour, profile);
   if (scene.relight)
     mesh_.light(command, atmosphere.terrain(), atmosphere.liquid(), atmosphere.volume(), hour, profile);
   auto* surface = blank_.get();
-  if (!settings.isSlice() && settings.mode == SimulationMode::Weather) {
+  if (!settings.isSlice()) {
     surface = mesh_.draw(command, pipelines_[size_t(Stage::Terrain)].get(), target,
                          scene.camera.viewProjection, scene.world.min, scene.world.max,
                          scene.camera.eye, skyLut_.get(), hour, profile);

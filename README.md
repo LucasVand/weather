@@ -38,7 +38,7 @@ Each build directory contains a clangd `compile_commands.json` and the precompil
 
 ## Simulation conditions
 
-In weather mode, open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply Profiles and Restart** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
+Open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply Profiles and Restart** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
 
 ### Weather presets
 
@@ -80,7 +80,7 @@ Water up to 10 mm deep on land darkens the top face and adds a view-dependent sk
 
 ## Terrain files
 
-Use **File → Save Terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. To use the generated world, open **File → Choose Scene…**, select **Default terrain**, choose a **Grid size** and **Weather** preset, then click **Load Scene**. Both actions restart the simulation paused.
+Use **File → Save Terrain…** to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. To use the generated world, open **File → Choose Scene…**, select **Default terrain**, choose a **Grid size** and **Weather** preset, then click **Load Scene**. Both actions restart the simulation paused.
 
 Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. Files must contain both air and solid ground. Loading uses the exact stored dimensions and material IDs. Unsupported sizes are rejected before replacing the current map.
 
@@ -116,14 +116,13 @@ Run `ctest --preset release` for the standard suite, including native terrain lo
 | --- | --- |
 | Window lifetime and startup | [main.mm](src/main.mm) |
 | Frame loop, simulation scheduling, reset and presentation | [Application](src/app/application.cpp) and [AppKit input](src/main.mm) |
-| Defaults and simulation modes | [SimulationSettings](src/simulation/simulation_settings.hpp) |
+| Simulation defaults | [SimulationSettings](src/simulation/simulation_settings.hpp) |
 | Shared grid dimensions, uniforms and compute buffer slots | [weather_parameters.h](src/simulation/weather_parameters.h) |
 | GPU resources and diagnostics | [Atmosphere](src/simulation/atmosphere.cpp) |
 | Physics dispatch order | [weather_step.cpp](src/simulation/weather_step.cpp) and [simulation shaders](shaders/simulation/) |
 | World generation and materials | [shared shaders](shaders/shared/) |
 | Camera, terrain mesh and frame composition | [renderer.cpp](src/rendering/renderer.cpp) and [rendering shaders](shaders/rendering/) |
 | Water hit collection and indirect shading | [LakeRayQueue](src/rendering/lake_ray_queue.cpp) and [lake rays](shaders/rendering/lake_rays.metal) |
-| Optional pressure pulse | [AirSimulation](src/simulation/air_simulation.cpp) |
 | Controls, overlays and timing tables | [UI](src/ui/) |
 | Metal capture labels and timing | [metal_labels.hpp](src/gpu/metal_labels.hpp) and [performance.cpp](src/gpu/performance.cpp) |
 
@@ -140,4 +139,4 @@ See the [project audit](docs/Project_Audit.md) for allocation costs, rendering c
 
 - **Physics:** add a kernel under `shaders/simulation` and include it in [weather.metal](shaders/weather.metal). Register its pipeline in `Atmosphere::initialize` and dispatch it in the appropriate step helper. Bind any new resources for both combined and sampled encoders.
 - **Graphics:** register a pipeline in [pipelines.cpp](src/rendering/pipelines.cpp) and select its stage in the renderer. Add the corresponding label in `src/gpu/metal_labels.hpp` and timing row in `src/ui/performance_panel.mm`.
-- **Tests:** add solver and mode checks to [weather_check.cpp](tests/weather_check.cpp). Check both pressure solvers when changing the pressure or transport path.
+- **Tests:** add solver and view checks to [weather_check.cpp](tests/weather_check.cpp). Check both pressure solvers when changing the pressure or transport path.

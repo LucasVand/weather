@@ -1,6 +1,5 @@
 #pragma once
 #include "rendering/renderer.hpp"
-#include "simulation/air_simulation.hpp"
 #include "simulation/atmosphere.hpp"
 #include "ui/toolbar.hpp"
 #include <QuartzCore/QuartzCore.hpp>
@@ -26,7 +25,6 @@ private:
   OrbitCamera camera_{simd_float3{}, 1};
   Renderer renderer_;
   Atmosphere atmosphere_;
-  AirSimulation acoustic_;
   SimulationSettings settings_;
   Toolbar toolbar_;
   Performance perf_;

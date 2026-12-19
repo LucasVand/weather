@@ -94,12 +94,12 @@ bool Atmosphere::installTerrain(std::span<const uint8_t> ids) {
 }
 
 bool Atmosphere::diagnosticsDue(SimulationSettings& settings, int steps, uint64_t nowMs) {
-  if (settings.reset || !settings.diagnosticsEnabled || settings.mode != SimulationMode::Weather) {
+  if (settings.reset || !settings.diagnosticsEnabled) {
     if (nextDiagnostics_ || measurement_ || hasBaseline_)
       clearDiagnostics(settings);
     nextDiagnostics_ = 0;
     diagnosticsDirty_ = false;
-    if (!settings.diagnosticsEnabled || settings.mode != SimulationMode::Weather)
+    if (!settings.diagnosticsEnabled)
       return false;
   }
 

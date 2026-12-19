@@ -136,20 +136,20 @@ struct Interface {
     accessory.view = bar;
     [window addTitlebarAccessoryViewController:accessory];
   }
-  void updateTitle(bool paused, bool weather, int seconds) {
+  void updateTitle(bool paused, int seconds) {
     if (!play.image || step.enabled != paused) {
       step.enabled = paused;
       play.image = [NSImage imageWithSystemSymbolName:paused ? @"play.fill" : @"pause.fill"
                              accessibilityDescription:paused ? @"Play" : @"Pause"];
     }
-    NSString* time = weather ? [NSString stringWithFormat:@"%02d:%02d:%02d", seconds/3600,
-                                 seconds/60%60,seconds%60] : @"Pulse";
+    NSString* time = [NSString stringWithFormat:@"%02d:%02d:%02d", seconds/3600,
+                                 seconds/60%60,seconds%60];
     if (![time isEqual:clock.stringValue]) clock.stringValue = time;
   }
   int terrain = 0, preset = 0, suggestion = 0;
   GridSize defaultGrid{};
   GridSize previousGrid{};
-  bool wasWeather = true, wasLoaded = false;
+  bool wasLoaded = false;
   bool background = false;
   uint64_t lastUpdate = 0;
   void invalidate() {
@@ -245,7 +245,6 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
       }
     } else {
       WeatherPresets::scenarios[ui->preset].apply(*s);
-      s->selectMode(SimulationMode::Weather);
       s->reset = true;
       s->stepOnce = false;
       toolbar->paused = true;
@@ -426,11 +425,6 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
     case MacMenu::TogglePlay: paused = !paused; break;
     case MacMenu::Step: settings.stepOnce = paused; break;
     case MacMenu::Restart: settings.reset = true; break;
-    case MacMenu::Weather: settings.selectMode(SimulationMode::Weather); break;
-    case MacMenu::Pulse:
-      settings.selectMode(SimulationMode::Acoustic);
-      ui->panels[MacMenu::Playback].open(MacMenu::Playback, ui->background);
-      break;
     case MacMenu::Load:
     case MacMenu::Save:
       if (terrainAction == TerrainAction::None)
@@ -445,20 +439,18 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
     if (*action == MacMenu::Grid) ui->panels[MacMenu::Display].dirty = true;
   }
 
-  const bool weather = settings.mode == SimulationMode::Weather;
   if (settings.reset) {
     history_.frames.clear();
     renderSnapshot_ = simulationSnapshot_ = {};
     steppedSinceRefresh_ = hasSimulationSample_ = false;
-    if (ui->previousGrid != s->grid || ui->wasWeather != weather || ui->wasLoaded != s->weather.loadedTerrain) {
+    if (ui->previousGrid != s->grid || ui->wasLoaded != s->weather.loadedTerrain) {
       ui->invalidate();
       ui->previousGrid = s->grid;
-      ui->wasWeather = weather;
       ui->wasLoaded = s->weather.loadedTerrain;
     }
   }
-  MacMenu::update(paused, weather, showGrid, camera.isFree(), terrainAction != TerrainAction::None, settings.reset);
-  ui->updateTitle(paused, weather, int(settings.weather.time));
+  MacMenu::update(paused, showGrid, camera.isFree(), terrainAction != TerrainAction::None, settings.reset);
+  ui->updateTitle(paused, int(settings.weather.time));
   int overlay = settings.activeOverlay();
   if (overlay != ui->legend.field) {
     auto& scale = overlays[overlay];
@@ -486,10 +478,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
     doc.autoresizingMask = NSViewWidthSizable;
     panel.bindings = [NSMutableArray array];
     Form f(doc, panel.bindings);
-    if (!weather && (i == MacMenu::Wind || i == MacMenu::Profiles || i == MacMenu::Physics ||
-                     i == MacMenu::Display || i == MacMenu::Data)) {
-      f.note(@"Choose Simulation → Weather Mode to use these controls.");
-    } else switch (i) {
+    switch (i) {
     case MacMenu::Terrain: scenes(f, ui, this, s); break;
     case MacMenu::Wind: wind(f, ui, s); break;
     case MacMenu::Profiles: profiles(f, ui, s); break;
@@ -512,16 +501,11 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
       auto step = f.button(@"Step Forward", @"Advance by one solver step while paused (⌘.).", ^{ s->stepOnce = paused; });
       [f.updates addObject:^{
         int t = int(s->weather.time);
-        clock.stringValue = weather ? [NSString stringWithFormat:@"Elapsed time    %02d:%02d:%02d",t/3600,t/60%60,t%60] : @"Pressure pulse";
+        clock.stringValue = [NSString stringWithFormat:@"Elapsed time    %02d:%02d:%02d",t/3600,t/60%60,t%60];
         play.title = paused ? @"Play" : @"Pause";
         step.enabled = paused;
       }];
       f.slider(@"Steps per frame", s->stepsPerFrame, 1, 4, 0, @"Run more solver steps per rendered frame at the cost of frame rate.");
-      if (!weather) {
-        f.number(@"Overpressure (%)",5,20,0,@"Restart with this initial pressure increase.",
-                 ^{ return 100. * s->pulseAmplitude; }, ^(double v) { s->pulseAmplitude = v/100; s->reset = true; });
-        f.slider(@"Pressure gain", s->pressureGain, 6, 24, 1, @"Increase the visibility of pressure differences.");
-      }
       f.button(@"Restart", @"Reset the simulation on this terrain and apply starting profiles.", ^{ s->reset = true; });
       break;
     }

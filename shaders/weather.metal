@@ -7,7 +7,6 @@ using namespace metal;
 #include "shared/sun.metal"
 #include "shared/atmosphere.metal"
 
-#include "simulation/acoustics.metal"
 #include "simulation/liquid.metal"
 #include "simulation/forcing.metal"
 #include "simulation/initialize.metal"

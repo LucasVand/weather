@@ -41,16 +41,13 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
   GridLibrary shaders(library_.get(), grid);
   Renderer renderer;
   Atmosphere atmosphere;
-  AirSimulation acoustic;
   if (!renderer.initialize(device_.get(), shaders, layer_->pixelFormat()) ||
       !atmosphere.initialize(device_.get(), shaders) ||
-      !acoustic.initialize(device_.get(), shaders, bounds.max - bounds.min) ||
       (!terrain.empty() && !atmosphere.installTerrain(terrain)))
     return false;
 
   renderer_ = std::move(renderer);
   atmosphere_ = std::move(atmosphere);
-  acoustic_ = std::move(acoustic);
   world_ = bounds;
   camera_ = OrbitCamera(world_.center(), world_.radius());
   settings_.grid = grid;
@@ -63,36 +60,25 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
 
 bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   auto& weather = settings_.weather;
-  const bool volumeChanged = settings_.mode == SimulationMode::Weather &&
-                             (weather.hour != lastHour_ || weather.extinction != lastExtinction_ ||
+  const bool volumeChanged = (weather.hour != lastHour_ || weather.extinction != lastExtinction_ ||
                               weather.waterScale != lastWaterScale_);
   const bool sample = atmosphere_.diagnosticsDue(settings_, count, clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000);
   if (!settings_.reset && !count && !volumeChanged && !sample)
     return true;
   auto compute = queue_->commandBuffer();
-  if (settings_.mode == SimulationMode::Acoustic) {
-    compute->setLabel(metalLabel("Acoustics / Update pressure"));
-    if (settings_.reset && !acoustic_.reset(compute, settings_.pulseAmplitude, profile)) {
-      std::fprintf(stderr, "Could not allocate pressure pulse buffers");
-      return false;
-    }
-    for (int i = 0; i < count; ++i)
-      acoustic_.step(compute, profile);
-  } else {
-    if (!count && !settings_.reset && !volumeChanged) {
-      compute->setLabel(metalLabel("Weather / Sample paused simulation"));
-      atmosphere_.sampleDiagnostics(compute, settings_, profile);
-      compute->commit();
-      return true;
-    }
-    const char* label = count ? "Weather / Advance simulation" : "Weather / Refresh lighting";
-    compute->setLabel(metalLabel(settings_.reset ? "Weather / Reset world" : label));
-    atmosphere_.update(compute, settings_, count, profile, sample);
-    relight = true;
-    lastHour_ = weather.hour;
-    lastExtinction_ = weather.extinction;
-    lastWaterScale_ = weather.waterScale;
+  if (!count && !settings_.reset && !volumeChanged) {
+    compute->setLabel(metalLabel("Weather / Sample paused simulation"));
+    atmosphere_.sampleDiagnostics(compute, settings_, profile);
+    compute->commit();
+    return true;
   }
+  const char* label = count ? "Weather / Advance simulation" : "Weather / Refresh lighting";
+  compute->setLabel(metalLabel(settings_.reset ? "Weather / Reset world" : label));
+  atmosphere_.update(compute, settings_, count, profile, sample);
+  relight = true;
+  lastHour_ = weather.hour;
+  lastExtinction_ = weather.extinction;
+  lastWaterScale_ = weather.waterScale;
   compute->commit();
   if (relight && settings_.reset) {
     compute->waitUntilCompleted();
@@ -146,7 +132,7 @@ bool Application::tick(bool singleFrame) {
   command->setLabel(metalLabel("Frame / Render and present"));
   auto texture = drawable->texture();
   const auto frame = camera_.frame(float(texture->width()) / texture->height());
-  Scene scene{world_, frame, settings_, atmosphere_, acoustic_, toolbar_, relight};
+  Scene scene{world_, frame, settings_, atmosphere_, toolbar_, relight};
   if (profile)
     profile->beginRendering();
   if (!renderer_.draw(command, texture, scene, profile))

@@ -91,9 +91,6 @@ void install() {
   add(sim, Profiles, @"Set starting humidity and temperature by altitude.", nil, @"3");
   add(sim, Physics, @"Tune surface exchange, sunlight, precipitation and solver accuracy.", nil, @"4");
   add(sim, Data, @"Check grid dimensions, water balance and divergence.", nil, @"5");
-  [sim addItem:NSMenuItem.separatorItem];
-  add(sim, Weather, @"Simulate the atmosphere and water cycle.", @"Weather Mode");
-  add(sim, Pulse, @"Switch to the acoustic test and reset the simulation.", @"Pressure Pulse Mode");
 
   auto windows = NSApp.windowsMenu;
   if (!windows) {
@@ -111,25 +108,21 @@ void install() {
   add(help, Guide, @"Learn how to start a scene and interpret the controls.", nil, @"?");
 }
 
-void update(bool paused, bool weather, bool grid, bool flying, bool busy, bool reset) {
+void update(bool paused, bool grid, bool flying, bool busy, bool reset) {
   struct State {
-    bool paused, weather, grid, flying, busy, reset;
+    bool paused, grid, flying, busy, reset;
     bool operator==(const State&) const = default;
   };
   static std::optional<State> previous;
-  State current{paused, weather, grid, flying, busy, reset};
+  State current{paused, grid, flying, busy, reset};
   if (previous == current) return;
   previous = current;
   items[TogglePlay].title = paused ? @"Play" : @"Pause";
   items[Step].enabled = paused;
-  items[Weather].state = weather;
-  items[Pulse].state = !weather;
   items[Grid].state = grid;
   items[Fly].state = flying;
   items[Load].enabled = !busy;
-  items[Save].enabled = !busy && weather && !reset;
-  for (auto action : {Wind, Profiles, Physics, Data, Display})
-    items[action].enabled = weather;
+  items[Save].enabled = !busy && !reset;
 }
 
 void request(Action action) { pending.push_back(action); }

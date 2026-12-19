@@ -67,7 +67,6 @@ void Application::terrainMenu() {
     weather.view = SliceVolume;
     weather.overlay = 0;
   }
-  settings_.selectMode(SimulationMode::Weather);
   settings_.reset = true;
   settings_.stepOnce = false;
   toolbar_.paused = true;
