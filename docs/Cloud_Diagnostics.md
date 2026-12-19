@@ -1,0 +1,25 @@
+# Humidity and cloud formation at 993b955
+
+The [default humidity fraction](../src/simulation/simulation_settings.hpp#L13) initializes every air cell to 82% of its local saturation mixing ratio. [Initialization](../shaders/simulation/initialize.metal#L45) varies the amount of vapour with altitude but gives every height the same relative humidity (RH). No cloud water or rain is present at reset.
+
+## Measurements
+
+A temporary Metal readback probe ran the Release solver with 128 × 128 × 64 cells, 100 m spacing and two seconds per step. It sampled air cells only, using the [overlay formula](../shaders/rendering/overlays.metal#L28) before color mapping. A column counted as cloudy if any cell exceeded 0.01 g/kg of cloud water. This analysis threshold excludes traces and does not measure rendered opacity. Each entry is a snapshot from a single run.
+
+| Run | Cloudy columns at 5 min | Cloudy columns at 60 min | Mean RH at 60 min | Air cells ≥95% RH at 60 min |
+|---|---:|---:|---:|---:|
+| Generated terrain, defaults | 5.73% | 6.38% | 82.22% | 0.86% |
+| No evaporation | 5.73% | 5.37% | 82.02% | 0.68% |
+| Initial humidity 0.65 | 0% | 0.81% | 65.66% | 0.07% |
+| Glacier Pass, defaults | 15.55% | 8.60% | 82.53% | 2.11% |
+
+At five minutes on generated terrain, disabling both heating and evaporation left 5.46% of columns cloudy. Setting wind to zero with normal heating and evaporation gave 0%. Increasing pressure iterations from 16 to 64 with default forcing gave 5.56%. These comparisons implicate the initial moisture and terrain-driven lifting in early cloud formation. They do not isolate steady mountain lift from the initial adjustment of the wind field.
+
+At one hour the default top layer averaged 86.1% RH even with evaporation disabled. No top-layer cells crossed the cloud threshold at any sampled time. The default water budget drift was about 0.000001 mm. Conservation alone cannot validate local cloud placement.
+
+## Priorities for realism
+
+1. Give the lower atmosphere and free atmosphere separate humidity controls with a smooth transition. Use the same profile for initial vapour and the buoyancy reference in [transport](../shaders/simulation/transport.metal#L125). Compare vertical RH profiles and cloud bases before choosing defaults.
+2. Test a wind field adjusted to terrain before starting moisture transport. The current initialization blocks east faces but starts air elsewhere with a uniform horizontal velocity.
+3. Replace the fixed meadow heating patch with material-dependent heating. Check vertical mixing around imported lakes because [projection](../shaders/simulation/pressure.metal) assumes water at layer 4. Inspect the closed lid and horizontally wrapping boundaries during longer runs.
+4. Compare numerical RH slices with the volume overlay. The overlay blends multiple cells along each ray, and slice gain can saturate the color scale. Neither directly measures how much of the domain is saturated.
