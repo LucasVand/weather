@@ -5,9 +5,12 @@ constant float latent = 2.5e6 / 1004.0;
 
 // Positive-face velocities (m/s), then K and kg/kg of vapour, liquid and rain.
 struct Parcel {
-  float3 flow;
+  packed_float3 flow;
+  float outflow; // Next step's donor scale occupies the old float3 padding.
   float4 water;
 };
+static_assert(sizeof(Parcel) == 32, "Host and shader parcel strides must match");
+
 // Fine and coarse grids wrap horizontally and clamp at the floor and lid.
 int gridIndex(int3 p, int width, int height) {
   int mask = width - 1;

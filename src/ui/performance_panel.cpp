@@ -152,7 +152,6 @@ void Toolbar::performancePanel() {
       if (table("Solver")) {
         stage(Stage::Initialize, "Initialization", true);
         stage(Stage::Acoustic, "Acoustic step", true);
-        stage(Stage::Outflow, "Moisture outflow");
         stage(Stage::Transport, "Atmospheric transport");
         stage(Stage::Divergence, "Divergence");
         stage(Stage::PressureSolve, "Pressure solve / step");
@@ -160,7 +159,7 @@ void Toolbar::performancePanel() {
         stage(Stage::Restrict, "  Restrict residual", true);
         stage(Stage::Relax, "  Coarse solve (12)", true);
         stage(Stage::Correct, "  Apply correction", true);
-        stage(Stage::Projection, "Projection and rain");
+        stage(Stage::Projection, "Projection, outflow, rain");
         stage(Stage::LiquidTiles, "Active liquid tiles");
         stage(Stage::Faces, "Liquid transfers");
         stage(Stage::Liquid, "Liquid movement");

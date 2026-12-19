@@ -76,7 +76,6 @@ private:
     encoder->setBytes(&w, sizeof(w), BufferParameters);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
     encoder->setBuffer(simulation.temporary_.get(), 0, BufferOutput);
-    encoder->setBuffer(simulation.divergenceField_.get(), 0, BufferOutflowScale);
     encoder->setBuffer(simulation.scratch_.get(), 0, BufferDeposits);
   }
   void dispatch(const Pipeline& pipeline) {
@@ -103,17 +102,13 @@ private:
     dispatch(simulation.buildWalls_);
   }
   void transport() {
-    begin(Stage::Outflow);
+    begin(Stage::Transport);
     w.time += float(StepSeconds);
     if (w.cycle)
       w.hour = std::fmod(w.hour + settings.solarSpeed * float(StepSeconds) / 3600.0f, 24.0f);
     encoder->setBytes(&w, sizeof(w), BufferParameters);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
     encoder->setBuffer(simulation.temporary_.get(), 0, BufferOutput);
-    // Divergence is computed later in this step, so reuse its storage.
-    encoder->setBuffer(simulation.divergenceField_.get(), 0, BufferOutflowScale);
-    dispatch(simulation.moistureOutflow_);
-    begin(Stage::Transport);
     dispatch(simulation.transport_);
   }
 

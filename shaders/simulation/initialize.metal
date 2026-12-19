@@ -43,10 +43,12 @@ kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayer
   budget[i] = 0;
   float t = layers[p.y].temperature;
   float vapour = layers[p.y].saturation * w.humidity;
-  Parcel parcel = {float3(w.wind, 0, 0), float4(t, vapour, 0, 0)};
+  // Initial flow is purely zonal, with at most one outgoing face per donor.
+  // Even at the wind slider limit (18 m/s) it travels less than one cell.
+  Parcel parcel = {packed_float3(w.wind, 0, 0), dt / dx, float4(t, vapour, 0, 0)};
   if (blockedEast)
     parcel.flow.x = 0;
   if (ground[i])
-    parcel = Parcel{float3(0), float4(0)};
+    parcel = Parcel{};
   output[i] = parcel;
 }

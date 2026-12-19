@@ -12,7 +12,7 @@ class Atmosphere {
   class Update;
   using Pipeline = NS::SharedPtr<MTL::ComputePipelineState>;
   using Buffer = NS::SharedPtr<MTL::Buffer>;
-  Pipeline moistureOutflow_, liquidFaces_, moveLiquid_;
+  Pipeline liquidFaces_, moveLiquid_;
   LiquidTiles liquidTiles_;
   Pipeline buildWalls_, buildLayers_;
   Buffer walls_, layers_;

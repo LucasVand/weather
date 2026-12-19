@@ -329,6 +329,63 @@ static void checkAcoustic(const GridLibrary& library, MTL::CommandQueue* queue) 
   require(terrain == air.terrain() && first == air.state(), "Pressure reset rebuilt the grid");
 }
 
+// Force a divergent flow large enough to activate the one-cell donor cap.
+// Use projected neighbour velocities as the independent reference.
+static void checkOutflow(const GridLibrary& library, MTL::CommandQueue* queue) {
+  auto device = queue->device();
+  auto project = makeComputePipeline(device, library, Stage::Projection, "projectRain");
+  require(project.get(), "Projection pipeline failed");
+  const auto grid = library.grid;
+  auto buffer = [&](const char* label, unsigned stride) {
+    auto data = makeLabeledBuffer(device, label, grid.cells() * stride, MTL::ResourceStorageModeShared);
+    std::memset(data->contents(), 0, data->length());
+    return data;
+  };
+  auto input = buffer("Outflow test / Input", 32);
+  auto output = buffer("Outflow test / Projected parcels", 32);
+  auto walls = buffer("Outflow test / Walls", 1);
+  auto pressure = buffer("Outflow test / Pressure", 4);
+  auto budget = buffer("Outflow test / Budget", 8);
+  auto liquid = buffer("Outflow test / Liquid", 4);
+  auto deposits = buffer("Outflow test / Deposits", 4);
+  const int stride[] = {1, grid.width, grid.width * grid.height};
+  const int i = grid.cells() / 2 + grid.width * 8 + 8;
+  auto flow = static_cast<float*>(input->contents());
+  for (int axis = 0; axis < 3; ++axis) {
+    flow[8 * i + axis] = 16;
+    flow[8 * (i - stride[axis]) + axis] = -12;
+  }
+  static_cast<float*>(pressure->contents())[i] = 100;
+  // The west neighbour is solid, so its stale velocity must be ignored.
+  auto mask = static_cast<unsigned char*>(walls->contents());
+  mask[i] = 1;
+  mask[i - 1] = 1 << 6;
+
+  auto command = queue->commandBuffer();
+  auto encoder = command->computeCommandEncoder();
+  encoder->setComputePipelineState(project.get());
+  encoder->setBuffer(input.get(), 0, BufferInput);
+  encoder->setBuffer(output.get(), 0, BufferOutput);
+  encoder->setBuffer(walls.get(), 0, BufferWalls);
+  encoder->setBuffer(pressure.get(), 0, BufferPressure);
+  encoder->setBuffer(budget.get(), 0, BufferWaterBudget);
+  encoder->setBuffer(liquid.get(), 0, BufferLiquid);
+  encoder->setBuffer(deposits.get(), 0, BufferDeposits);
+  WeatherParameters weather{};
+  encoder->setBytes(&weather, sizeof(weather), BufferParameters);
+  encoder->dispatchThreads(MTL::Size(grid.width, grid.height, grid.width), MTL::Size(8, 4, 4));
+  encoder->endEncoding();
+  finish(command);
+  auto result = static_cast<const float*>(output->contents());
+  float outgoing = 0;
+  for (int axis = 0; axis < 3; ++axis)
+    outgoing += result[8 * i + axis] - result[8 * (i - stride[axis]) + axis];
+  require(outgoing > CellMetres / StepSeconds && std::abs(outgoing * result[8 * i + 3] - 1) < 1e-6,
+          "Projected faces do not share the correct moisture outflow cap");
+  require(std::abs(result[3] - float(StepSeconds) / float(CellMetres)) < 1e-7,
+          "Stationary parcel has an incorrect outflow scale");
+}
+
 static void checkLiquid(const GridLibrary& library, MTL::CommandQueue* queue) {
   const unsigned cells = library.grid.cells();
   auto device = queue->device();
@@ -537,6 +594,7 @@ int main(int argc, char** argv) try {
   checkPerformanceWindow();
   checkModes();
   checkProfiling(air, queue.get());
+  checkOutflow(shaders, queue.get());
   checkLiquid(shaders, queue.get());
   checkAcoustic(shaders, queue.get());
   checkDryStart(air, queue.get());

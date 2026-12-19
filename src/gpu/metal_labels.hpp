@@ -4,7 +4,6 @@
 
 enum class Stage {
   Initialize,
-  Outflow,
   Transport,
   Divergence,
   PressureSolve,
@@ -63,8 +62,6 @@ inline NS::String* stageLabel(Stage stage) {
   switch (stage) {
   case Stage::Initialize:
     return metalLabel("Weather / Initialize terrain, air and water");
-  case Stage::Outflow:
-    return metalLabel("Moisture / Limit outgoing water flux");
   case Stage::Transport:
     return metalLabel("Atmosphere / Transport, heating and condensation");
   case Stage::Divergence:
@@ -80,7 +77,7 @@ inline NS::String* stageLabel(Stage stage) {
   case Stage::Correct:
     return metalLabel("Pressure / Apply coarse correction");
   case Stage::Projection:
-    return metalLabel("Atmosphere / Project velocity and settle rain");
+    return metalLabel("Atmosphere / Project velocity, limit moisture outflow and settle rain");
   case Stage::LiquidTiles:
     return metalLabel("Liquid / Identify and compact active tiles");
   case Stage::Faces:

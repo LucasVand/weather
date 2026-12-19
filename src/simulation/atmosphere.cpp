@@ -3,7 +3,6 @@
 bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   grid_ = library.grid;
   const auto cells = grid_.cells();
-  moistureOutflow_ = makeComputePipeline(device, library, Stage::Outflow, "moistureOutflow");
   liquidFaces_ = makeComputePipeline(device, library, Stage::Faces, "liquidFaces");
   moveLiquid_ = makeComputePipeline(device, library, Stage::Liquid, "moveLiquid");
   restrict_ = makeComputePipeline(device, library, Stage::Restrict, "restrictResidual");
@@ -36,7 +35,7 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
                                MTL::ResourceStorageModeShared);
   pressure_ = buffer("Pressure / Fine grid A and rain deposits", 4);
   scratch_ = buffer("Pressure / Fine grid B and rain deposits", 4);
-  divergenceField_ = buffer("Weather / Divergence and moisture outflow scale", 4);
+  divergenceField_ = buffer("Weather / Velocity divergence", 4);
   budget_ = buffer("Water / Evaporation and precipitation totals", 8);
   liquid_ = buffer("Water / Liquid depth per cell", 4);
   remainder_ = buffer("Water / Liquid rounding remainder", 4);
@@ -66,7 +65,7 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   shadowMap_ = texture("Lighting / Sun-aligned volumetric shadow map");
   return buildWalls_ && buildLayers_ && walls_ && layers_ && liquidTiles_.initialize(device, library) &&
          transmission_ && sunMap_ && transmissionGrid_ && shadowMap_ &&
-         moistureOutflow_ && liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
+         liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
          restrict_ && relax_ && correct_ && coarseRhs_ && correction_ && coarseNext_ && measure_ &&
          totals_ && initialize_ && transport_ && divergence_ &&
          jacobi_ && project_ && light_ && hierarchy_.initialize(device, library) && field_ &&

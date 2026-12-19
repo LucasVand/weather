@@ -75,7 +75,6 @@ enum WeatherBuffer {
   BufferNextCorrection = 11,
   BufferLiquid = 12,
   BufferFlux = 13,
-  BufferOutflowScale = 14,
   BufferDeposits = 15,
   BufferRemainder = 16,
   BufferOccupancy = 17,

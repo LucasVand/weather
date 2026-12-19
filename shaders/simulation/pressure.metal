@@ -110,15 +110,31 @@ kernel void projectRain(device const Parcel* field [[buffer(BufferInput)]],
   if (mask & SolidCell)
     return;
   Parcel a = field[i];
+  // Reconstruct both faces from the same immutable inputs. Reading the
+  // neighbour's projected output here would race its thread.
+  float3 negative;
   for (int axis = 0; axis < 3; axis++) {
     int3 delta = 0;
     delta[axis] = 1;
     int n = at(p + delta);
+    int prev = at(p - delta);
+    negative[axis] = (mask & (1 << (2 * axis)))
+                         ? 0
+                         : field[prev].flow[axis] - dt / dx * (pressure[i] - pressure[prev]);
     if ((mask & (2 << (2 * axis))) || n == i)
       a.flow[axis] = 0;
     else
       a.flow[axis] -= dt / dx * (pressure[n] - pressure[i]);
   }
+  // The clamped floor samples its own positive Y face.
+  if (p.y == 0)
+    negative.y = a.flow.y;
+  float3 positive = a.flow.xyz;
+  // Store one scale per donor so all recipients use the same capped flux.
+  // Match the rounding of the original centered velocity reconstruction.
+  negative = (positive + negative) - positive;
+  float outgoing = dot(max(positive, 0.0) + max(-negative, 0.0), float3(dt / dx));
+  a.outflow = (dt / dx) / max(1.0, outgoing);
   // Turbulent exchange over water. Use the same diffusivity on both sides
   // of each face so the vapour transferred out of one cell enters its neighbour.
   int base = lakeLevel;

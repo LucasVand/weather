@@ -90,3 +90,20 @@ Explicit Metal data allocations total approximately 153 MiB before drawables, dr
 5. **Tighten profiling and memory use.** Separate presentation from measured rendering, add a frame-time percentile, and allocate acoustic buffers on first use. Profile liquid work on active regions before introducing sparse dispatch.
 
 For numerical regression checks, build the weather_check target and run ./build/weather_check. The timing sweeps used temporary instrumented builds. The normal target retains its original resolution and solver settings.
+
+## Atmospheric transport after b6448e7
+
+Pressure projection now computes the moisture outflow scale for the next step. The scale fits in the four bytes previously used for velocity padding. This eliminates a separate grid dispatch and scale buffer reads in transport. The performance panel includes the limiter in projection.
+
+Release GPU timings in milliseconds, median of three paired runs with the default generated terrain, diagnostics off and one step per update. After reset and eight warmup steps, each run measured 20 updates without counters followed by 20 with stage counters. Updates include volume preparation and exclude drawing.
+
+| Horizontal grid × altitude | Transport before | Transport after | Full update before | Full update after |
+|---|---:|---:|---:|---:|
+| 128 × 128 × 64 | 1.839 | 1.542 | 9.618 | 8.652 |
+| 256 × 256 × 64 | 7.202 | 6.024 | 37.328 | 33.964 |
+
+The original separate outflow pass took 0.642 and 2.413 ms respectively. Transport timings exclude that pass. These measurements cover early simulation steps. Cloud cover and GPU load can change the timings.
+
+Changing threadgroup shapes, unrolling interpolation and caching solid-corner flags gave inconsistent gains. Branching on incoming velocity slowed transport. Combining temperature and velocity into a single interpolation vector changed rounding in long runs. All four experiments were dropped.
+
+A temporary GPU readback comparison matched the original velocity, temperature, vapour, cloud and rain fields bit for bit at seven checkpoints through step 160 on a 64 × 64 × 32 grid in each of three scenarios. These covered default conditions and saturated air with winds of +18 and -18 m/s. The permanent solver suite checks the limiter against projected face velocities beside a wall.
