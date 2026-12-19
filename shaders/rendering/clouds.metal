@@ -24,7 +24,7 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
                                     texture3d<float> volume [[texture(0)]]) {
   float width = (upper.x - lower.x) / dims.x;
   float extent = float(surface.limits.x) / width;
-  float pixelAngle = length(dfdy(in.ray));
+  float pixelAngle = length(dfdy(in.ray)) / length(in.ray);
   if (extent <= 0)
     return surface;
   float3 dir = normalize(in.ray);
@@ -74,13 +74,15 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
       t += spacing;
     }
     if (peakRain > 0.002) {
-      float pixelSize = pixelAngle * (entry / width + begin);
+      float eyeDistance = entry / width;
       float end = min(t, extent);
       float lines = 0;
       if (xWeight > 0)
-        lines += xWeight * rainStreak(true, start, dir, begin, end, pixelSize, w, air, volume);
+        lines += xWeight * rainStreak(true, start, dir, begin, end,
+                                      eyeDistance, pixelAngle, w, air, volume);
       if (xWeight < 1)
-        lines += (1 - xWeight) * rainStreak(false, start, dir, begin, end, pixelSize, w, air, volume);
+        lines += (1 - xWeight) * rainStreak(false, start, dir, begin, end,
+                                             eyeDistance, pixelAngle, w, air, volume);
       streaks += 0.5 * (front + trans) * lines;
     }
   }
@@ -95,7 +97,7 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
   color += rain * float3(0.78, 0.83, 0.90) * (diffuse + 0.28 * direct);
   float4 behind = float4(surface.radiance);
   float4 combined = float4(color, 1 - trans) + trans * behind;
-  float opacity = 1 - exp(-1.6 * streaks);
+  float opacity = 1 - exp(-1.05 * streaks);
   float3 glint = float3(0.85, 0.93, 1.0) * (diffuse + 0.75 * direct);
   combined = mix(combined, float4(glint, 1), opacity);
   return {half4(combined), half2(surface.limits.x, half(hazeEnd))};
