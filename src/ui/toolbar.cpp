@@ -83,9 +83,9 @@ void Toolbar::frame(SimulationSettings& settings) {
     ImGui::TextDisabled("%d x %d x %d cells", settings.grid.width, settings.grid.width,
                         settings.grid.height);
     if (ImGui::BeginMenu("Environments")) {
-      for (auto name : TerrainFile::environments) {
-        if (ImGui::MenuItem(name)) {
-          environmentPath = TerrainFile::environmentPath(name);
+      for (const auto& environment : TerrainFile::environments) {
+        if (ImGui::MenuItem(environment.label)) {
+          environmentPath = environment.path();
           terrainAction = TerrainAction::Load;
         }
       }

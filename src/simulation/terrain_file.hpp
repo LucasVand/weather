@@ -11,14 +11,24 @@ struct Map {
   std::vector<uint8_t> ids;
 };
 
-inline constexpr const char* environments[] = {
-    "64 - Coral Atoll", "64 - Mirror Crater", "64 - Mesa Springs",
-    "128 - Glacier Pass", "128 - Braided Delta", "128 - Volcanic Isles",
-    "256 - Fjord Coast", "256 - Great Rift", "256 - Inland Sea"};
+struct Environment {
+  const char* label;
+  const char* filename;
 
-inline std::string environmentPath(const char* name) {
-  return std::string(WEATHER_TERRAIN_DIR "/") + name + ".gz";
-}
+  std::string path() const { return std::string(WEATHER_TERRAIN_DIR "/") + filename; }
+};
+
+inline constexpr Environment environments[] = {
+    {"64 - Coral Atoll", "64-coral-atoll.gz"},
+    {"64 - Mirror Crater", "64-mirror-crater.gz"},
+    {"64 - Mesa Springs", "64-mesa-springs.gz"},
+    {"128 - Glacier Pass", "128-glacier-pass.gz"},
+    {"128 - Braided Delta", "128-braided-delta.gz"},
+    {"128 - Volcanic Isles", "128-volcanic-isles.gz"},
+    {"256 - Fjord Coast", "256-fjord-coast.gz"},
+    {"256 - Great Rift", "256-great-rift.gz"},
+    {"256 - Inland Sea", "256-inland-sea.gz"},
+};
 
 // Empty error string means success. Failed reads leave the destination untouched.
 std::string load(const std::string& path, Map& map);
