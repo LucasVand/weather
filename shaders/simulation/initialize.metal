@@ -2,9 +2,9 @@ kernel void buildLayers(constant WeatherParameters& w [[buffer(BufferParameters)
                         device AirLayer* layers [[buffer(BufferLayers)]],
                         uint index [[thread_position_in_grid]]) {
   float y = (index + 0.5) * dx;
-  float t = ambient(y), pressure = airPressure(y);
+  float t = ambient(y, w), pressure = airPressure(y);
   float km = y * 0.001;
-  int k = min(int(km), HumidityLevels - 2);
+  int k = min(int(km), ProfileLevels - 2);
   float rh = mix(w.humidity[k], w.humidity[k + 1], km - k) * 0.01;
   layers[index] = AirLayer{t, pressure, rh * saturationAtPressure(t, pressure)};
 }
@@ -46,6 +46,9 @@ kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayer
   surface[i] = layer.temperature;
   // Spin up through the pressure solver instead of launching a uniform flow into cliffs.
   Parcel parcel = {packed_float3(0), dt / dx, float4(layer.temperature, layer.referenceVapour, 0, 0)};
+  // Perturb temperature only. Buoyancy generates motion without adding water.
+  if (w.turbulence > 0 && q.y * dx < 1500)
+    parcel.water.x += w.turbulence * thermalPattern(p, w) * (1 - smoothstep(300.0, 1500.0, q.y * dx));
   if (ground[i])
     parcel = Parcel{};
   output[i] = parcel;

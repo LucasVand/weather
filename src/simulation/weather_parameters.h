@@ -90,11 +90,14 @@ enum WeatherBuffer {
   BufferDispatch = 26,
 };
 
-// One RH percentage per kilometre, including a knot above the 12.8 km lid.
-enum { HumidityLevels = 14 };
+// One temperature and RH pair per kilometre, including a knot above the 12.8 km lid.
+enum { ProfileLevels = 14 };
 
 struct WeatherParameters {
-  float humidity[HumidityLevels];
+  float humidity[ProfileLevels];
+  float temperature[ProfileLevels]; // Active reference profile in Celsius.
+  float turbulence, convergence, convergenceCenter, convergenceDepth;
+  int convergenceZ;
   float surfaceScale, evaporationScale, wind, windFrom;
   float threshold, conversion, fallSpeed, hour;
   float extinction, slice, gain, time;

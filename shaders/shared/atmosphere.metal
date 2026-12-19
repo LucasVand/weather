@@ -18,7 +18,11 @@ int gridIndex(int3 p, int width, int height) {
 }
 int at(int3 p) { return gridIndex(p, CellsAcross, CellsHigh); }
 
-float ambient(float y) { return 288.15 - 0.0065 * y; }
+float ambient(float y, constant WeatherParameters& w) {
+  float km = y * 0.001;
+  int k = min(int(km), ProfileLevels - 2);
+  return 273.15 + mix(w.temperature[k], w.temperature[k + 1], km - k);
+}
 // Two bits per axis, negative face first. The seventh bit marks a solid cell.
 enum WallMask {
   EastWall = 1 << 1, FloorWall = 1 << 2, CeilingWall = 1 << 3,

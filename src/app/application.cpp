@@ -1,4 +1,5 @@
 #include "app/application.hpp"
+#include <algorithm>
 #include <time.h>
 
 bool Application::initialize(SDL_MetalView view) {
@@ -53,6 +54,8 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
   world_ = bounds;
   camera_ = OrbitCamera(world_.center(), world_.radius());
   settings_.grid = grid;
+  settings_.weather.convergenceDepth =
+      std::min(settings_.weather.convergenceDepth, float(grid.height * CellMetres));
   settings_.weather.slice = grid.width / 2;
   return true;
 }

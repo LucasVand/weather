@@ -1,4 +1,5 @@
 #include "simulation/atmosphere.hpp"
+#include <algorithm>
 
 // Steps in one update share the last resolved sunlight for surface energy.
 // Refresh it for the next update and for drawing after the final step.
@@ -98,6 +99,7 @@ private:
     simulation.measurement_ = NS::RetainPtr(command);
   }
   void reset() {
+    std::copy_n(settings.startingTemperature, ProfileLevels, w.temperature);
     w.time = 0;
     begin(Stage::Initialize);
     encoder->setBytes(&w, sizeof(w), BufferParameters);

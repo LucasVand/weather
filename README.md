@@ -25,7 +25,13 @@ Each build directory contains a clangd `compile_commands.json` and the precompil
 
 ## Simulation conditions
 
-In weather mode, open **Simulation → Conditions**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply and reset** restarts the current terrain with the edited profile. Wind changes are live.
+In weather mode, open **Simulation → Conditions**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply and reset** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
+
+For a starting experiment choose **Scattered convection** and **Apply and reset**. This combines Convective temperature, Default humidity, 0.5 °C thermal turbulence, calm background wind and 3 m/s east-west inflow toward the middle of the map below 1,500 m. It leaves terrain, sunlight and surface settings alone. Wind and surface exchange changes are live.
+
+- **Thermal turbulence** adds repeatable warm and cool patches below 1.5 km at reset. During play it varies the surface exchange rate smoothly over space and time. Buoyancy generates motion. This approximation adds no water or clouds.
+- **Wind convergence** sets peak inflow on each side of a meeting line. East-west winds meet at a percentage measured from the west, north-south winds from the south. Inflow fades to zero at the chosen height above the world floor. Set depth above the terrain of interest. The flow spreads half a world away across the periodic boundary. Background wind adds to this flow and can overwhelm it. In 2D the axis is always east-west.
+- Set both amplitudes to zero to disable the extra forcing. Reset to clear any existing perturbations.
 
 Wind direction is the bearing the air comes from, clockwise from north (+Z). A wind from 270° blows east (+X). Air starts calm and approaches the target speed with a three-minute relaxation time while the pressure solver redirects it around terrain. The 2D cross-section uses only the east-west component.
 

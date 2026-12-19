@@ -37,7 +37,7 @@ float4 overlaySample(int3 p, constant WeatherParameters& w, device const Parcel*
     value = air.w * 1000;
     break;
   case 7:
-    value = air.x - ambient(height);
+    value = air.x - ambient(height, w);
     break;
   case 8:
     value = pressure[i];

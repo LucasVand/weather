@@ -149,6 +149,43 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   w.hour = 0;
   update(1);
   require(skin(32) < start, "Surface should cool at night after reset");
+
+  // Remove the blocker and all surface forcing to isolate the air dynamics.
+  std::fill(ids.begin(), ids.end(), 0);
+  for (int z = 0; z < 64; ++z)
+    for (int x = 0; x < 64; ++x)
+      ids[index(x, 0, z)] = 2;
+  require(air.installTerrain(ids), "Flat terrain upload failed");
+  w.wind = w.surfaceScale = 0;
+  settings.startingTemperature[0] = 20;
+  settings.startingTemperature[1] = 10;
+  settings.reset = true;
+  update(0);
+  require(std::abs(probe[4] - 287.65) < 0.001, "Incorrect temperature at 550 m");
+  const float initialVapour = probe[5];
+  w.turbulence = 0.5f;
+  settings.reset = true;
+  update(0);
+  require(probe[5] == initialVapour && std::abs(probe[4] - 287.65) > 0.001,
+          "Thermal perturbations must vary temperature without adding vapour");
+  update(10);
+  require(std::abs(probe[1]) > 0.0001, "Thermal perturbations produced no vertical motion");
+
+  w.turbulence = 0;
+  w.convergence = 4;
+  w.convergenceCenter = 25;
+  for (int axis : {0, 1}) {
+    w.convergenceZ = axis;
+    settings.reset = true;
+    update(30);
+    auto parcel = [&](int pos) {
+      return data + 8 * (axis ? index(32, 5, pos) : index(pos, 5, 32));
+    };
+    require(parcel(0)[2 * axis] > 0 && parcel(32)[2 * axis] < 0,
+            "Wind did not converge on the configured axis");
+    require(parcel(16)[1] > 0 && parcel(48)[1] < 0,
+            "Convergence should lift air at the selected position with compensating descent");
+  }
 }
 
 static void checkDiagnostics(Atmosphere& air, MTL::CommandQueue* queue) {
@@ -513,7 +550,7 @@ static void replay(Atmosphere& air, MTL::CommandQueue* queue, bool multigrid) {
   SimulationSettings settings{.diagnosticsEnabled = true};
   settings.multigrid = multigrid;
   // Exercise the full water cycle even when the normal profile is dry aloft.
-  std::fill_n(settings.weather.humidity, HumidityLevels, 90.f);
+  std::fill_n(settings.weather.humidity, ProfileLevels, 90.f);
   settings.weather.threshold = 0.0001f;
   auto reset = queue->commandBuffer();
   reset->setLabel(metalLabel("Weather replay / Reset basin"));
@@ -551,7 +588,7 @@ static void checkDryStart(Atmosphere& air, MTL::CommandQueue* queue) {
   SimulationSettings settings{.diagnosticsEnabled = true};
   settings.weather.fullBasin = 0;
   settings.weather.initialWater = 0;
-  std::fill_n(settings.weather.humidity, HumidityLevels, 100.f);
+  std::fill_n(settings.weather.humidity, ProfileLevels, 100.f);
   settings.weather.threshold = 0;
   settings.weather.conversion = 0.1f;
   settings.weather.fallSpeed = 20;
@@ -576,7 +613,7 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
   settings.weather.fullBasin = 0;
   settings.weather.flat = 1;
   settings.weather.wind = forced ? 5 : 0;
-  std::fill_n(settings.weather.humidity, HumidityLevels, humidity * 100.f);
+  std::fill_n(settings.weather.humidity, ProfileLevels, humidity * 100.f);
   if (!forced)
     settings.weather.evaporationScale = settings.weather.surfaceScale = 0;
   // The wider generated valley needs one more batch for moist air to saturate.

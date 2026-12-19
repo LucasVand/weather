@@ -29,7 +29,7 @@ float surfaceExchange(thread float4& air, thread float& skin, AirLayer layer,
   float pool = saturate(depth / 100.0);
   float albedo = mix(mat.albedo * (1 - 0.2 * wet), thermal[Water].albedo, pool);
   float capacityJ = mix(mat.capacity, thermal[Water].capacity, pool);
-  float transfer = mix(mat.exchange, thermal[Water].exchange, pool) * max(1.0, wind);
+  float transfer = mix(mat.exchange, thermal[Water].exchange, pool) * wind;
   float sun = max(0.0, sunshine(w.hour).y);
   // The previous lighting solve includes terrain shadows and cloud extinction.
   // Diffuse skylight remains in shade. Longwave cooling continues overnight.

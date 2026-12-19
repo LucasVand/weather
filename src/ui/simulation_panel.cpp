@@ -66,7 +66,15 @@ void drawInitialConditions(SimulationSettings& settings) {
     settings.reset = true;
 }
 
-void drawConditions(SimulationSettings& settings) {
+void convectiveTemperature(SimulationSettings& settings) {
+  const SimulationSettings defaults;
+  std::copy_n(defaults.startingTemperature, ProfileLevels, settings.startingTemperature);
+  settings.startingTemperature[0] = 20;
+  settings.startingTemperature[1] = 9.8f;
+  settings.startingTemperature[2] = 2.5f;
+}
+
+void drawWind(SimulationSettings& settings) {
   auto& w = settings.weather;
   ImGui::SeparatorText("Background wind");
   ImGui::SliderFloat("Speed", &w.wind, 0, 18, "%.1f m/s", clamp);
@@ -78,39 +86,103 @@ void drawConditions(SimulationSettings& settings) {
   ImGui::TextWrapped(w.flat ? "2D mode uses only the east-west component."
                             : "Wind adjusts gradually from calm and responds to live changes.");
 
-  ImGui::SeparatorText("Starting relative humidity");
+  ImGui::SeparatorText("Wind convergence");
+  ImGui::SliderFloat("Inflow", &w.convergence, 0, 12, "%.1f m/s", clamp);
+  ImGui::BeginDisabled(w.convergence == 0);
+  if (!w.flat) {
+    ImGui::RadioButton("East-west", &w.convergenceZ, 0);
+    ImGui::SameLine();
+    ImGui::RadioButton("North-south", &w.convergenceZ, 1);
+  }
+  ImGui::SliderFloat(w.convergenceZ && !w.flat ? "From south" : "From west",
+                     &w.convergenceCenter, 0, 100, "%.0f%%", clamp);
+  ImGui::SliderFloat("Depth", &w.convergenceDepth, 300, settings.grid.height * CellMetres,
+                     "%.0f m", clamp);
+  ImGui::TextWrapped("Inflow fades with height above the world floor. Set background speed "
+                     "below inflow for opposing winds.");
+  ImGui::EndDisabled();
+
+  ImGui::SeparatorText("Thermal turbulence");
+  ImGui::SliderFloat("Amplitude", &w.turbulence, 0, 2, "%.2f C", clamp);
+  ImGui::TextWrapped("Varies surface exchange live and adds small temperature differences "
+                     "in the lowest 1.5 km on reset.");
+}
+
+void drawProfiles(SimulationSettings& settings) {
+  auto& w = settings.weather;
+  ImGui::SeparatorText("Starting profiles");
   ImGui::TextWrapped("Heights are measured from the world floor. The profile is interpolated "
                      "between sliders and takes effect on reset.");
-  if (ImGui::Button("Apply and reset"))
-    settings.reset = true;
+  ImGui::TextUnformatted("Humidity");
   ImGui::SameLine();
   if (ImGui::Button("Dry")) {
-    constexpr float dry[HumidityLevels] = {70, 65, 55, 45, 35, 30, 25, 23, 21, 20, 20, 20, 20, 20};
-    std::copy_n(dry, HumidityLevels, w.humidity);
+    constexpr float dry[ProfileLevels] = {70, 65, 55, 45, 35, 30, 25, 23, 21, 20, 20, 20, 20, 20};
+    std::copy_n(dry, ProfileLevels, w.humidity);
   }
   ImGui::SameLine();
   if (ImGui::Button("Moist")) {
-    constexpr float moist[HumidityLevels] = {88, 88, 82, 72, 60, 52, 45, 40, 35, 30, 28, 25, 23, 20};
-    std::copy_n(moist, HumidityLevels, w.humidity);
+    constexpr float moist[ProfileLevels] = {88, 88, 82, 72, 60, 52, 45, 40, 35, 30, 28, 25, 23, 20};
+    std::copy_n(moist, ProfileLevels, w.humidity);
   }
   ImGui::SameLine();
   if (ImGui::Button("Default")) {
     const SimulationSettings defaults;
-    std::copy_n(defaults.weather.humidity, HumidityLevels, w.humidity);
+    std::copy_n(defaults.weather.humidity, ProfileLevels, w.humidity);
   }
 
-  const int top = (settings.grid.height + CellsPerKm - 1) / CellsPerKm;
-  ImGui::TextDisabled("Grid top %.1f km. Highest control is above it.",
-                      double(settings.grid.height) / double(CellsPerKm));
-  ImGui::PushItemWidth(-1);
-  for (int level = top; level >= 0; --level) {
-    ImGui::PushID(level);
-    ImGui::Text("%2d km", level);
-    ImGui::SameLine();
-    ImGui::SliderFloat("##rh", &w.humidity[level], 0, 100, "%.0f%%", clamp);
-    ImGui::PopID();
+  ImGui::TextUnformatted("Temperature");
+  ImGui::SameLine();
+  if (ImGui::Button("Standard")) {
+    const SimulationSettings defaults;
+    std::copy_n(defaults.startingTemperature, ProfileLevels, settings.startingTemperature);
   }
-  ImGui::PopItemWidth();
+  ImGui::SameLine();
+  if (ImGui::Button("Convective"))
+    convectiveTemperature(settings);
+  const int top = (settings.grid.height + CellsPerKm - 1) / CellsPerKm;
+  ImGui::TextDisabled("Grid top %.1f km", double(settings.grid.height) / double(CellsPerKm));
+  if (ImGui::BeginTable("Profiles", 3)) {
+    ImGui::TableSetupColumn("Height", ImGuiTableColumnFlags_WidthFixed, 53);
+    ImGui::TableSetupColumn("Humidity");
+    ImGui::TableSetupColumn("Temp (C)");
+    ImGui::TableHeadersRow();
+    for (int level = top; level >= 0; --level) {
+      ImGui::PushID(level);
+      ImGui::TableNextColumn();
+      ImGui::Text("%2d km", level);
+      ImGui::TableNextColumn();
+      ImGui::SetNextItemWidth(-1);
+      ImGui::SliderFloat("##rh", &w.humidity[level], 0, 100, "%.0f%%", clamp);
+      ImGui::TableNextColumn();
+      ImGui::SetNextItemWidth(-1);
+      ImGui::SliderFloat("##temp", &settings.startingTemperature[level], -80, 45, "%.1f", clamp);
+      ImGui::PopID();
+    }
+    ImGui::EndTable();
+  }
+}
+
+void drawConditions(SimulationSettings& settings) {
+  if (ImGui::Button("Scattered convection")) {
+    const SimulationSettings defaults;
+    convectiveTemperature(settings);
+    auto& w = settings.weather;
+    std::copy_n(defaults.weather.humidity, ProfileLevels, w.humidity);
+    w.wind = 0;
+    w.turbulence = 0.5f;
+    w.convergence = 3;
+    w.convergenceCenter = 50;
+    w.convergenceDepth = 1500;
+    w.convergenceZ = 0;
+  }
+  if (ImGui::IsItemHovered())
+    ImGui::SetTooltip("Convective temperature, default humidity, calm background, "
+                      "0.5 C turbulence and 3 m/s inflow.");
+  ImGui::SameLine();
+  if (ImGui::Button("Apply and reset"))
+    settings.reset = true;
+  drawWind(settings);
+  drawProfiles(settings);
   drawInitialConditions(settings);
 }
 

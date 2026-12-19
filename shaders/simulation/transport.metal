@@ -98,8 +98,10 @@ kernel void transport(device float* surface [[buffer(BufferSurfaceTemperature)]]
     int source = below == Water && liquid[i] == 0 ? bed : i;
     bool covered = p.y + 1 < dims.y && liquid[at(p + int3(0, 1, 0))] > 0;
     float skin = surface[i];
+    // Modulate the exchange rate, keeping opposite energy transfers paired.
+    float gust = w.turbulence > 0 ? 1 + 0.3 * w.turbulence * thermalPattern(p, w) : 1;
     float evaporated = surfaceExchange(a.water, skin, layer, below, liquid[source],
-                                       covered, length(speed.xz), volume.read(tid).y, w);
+                                       covered, gust * max(1.0, length(speed.xz)), volume.read(tid).y, w);
     surface[i] = skin;
     remainder[source] -= evaporated;
     budget[i].x += evaporated;
@@ -112,6 +114,8 @@ kernel void transport(device float* surface [[buffer(BufferSurfaceTemperature)]]
   // three minutes so terrain can redirect the wind before it reaches full speed.
   float angle = w.windFrom * (M_PI_F / 180);
   float2 target = -w.wind * float2(sin(angle), cos(angle));
+  if (w.convergence > 0 && (p.y + 0.5) * dx < w.convergenceDepth)
+    target += convergingWind(p, w);
   a.flow.xz += (target - a.flow.xz) * (1 - exp(-dt / 180.0));
   // Virtual-temperature buoyancy relative to the undisturbed moist profile.
   float referenceVapour = layer.referenceVapour;

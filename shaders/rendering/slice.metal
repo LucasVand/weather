@@ -36,7 +36,7 @@ float4 renderSlice(WeatherRay in, constant WeatherParameters& w, device const Pa
     v = a.z * 1000;
     break;
   case SliceTemperature:
-    v = (a.x - ambient(y)) * 0.25;
+    v = (a.x - ambient(y, w)) * 0.25;
     break;
   case SliceRain:
     v = a.w * 2000;
