@@ -232,6 +232,7 @@ private:
     encoder->setBuffer(simulation.hierarchy_.nodes(), 0, BufferOccupancy);
     encoder->setBytes(&w, sizeof(w), BufferParameters);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
+    encoder->setTexture(simulation.transmissionGrid_.get(), 1);
     encoder->setTexture(simulation.shadowMap_.get(), 2);
     dispatch(simulation.light_);
   }

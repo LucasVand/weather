@@ -96,6 +96,7 @@ kernel void illuminate(device const uchar* nodes [[buffer(BufferOccupancy)]],
                        device const Parcel* field [[buffer(BufferInput)]],
                        device const uchar* ground [[buffer(BufferTerrain)]],
                        constant WeatherParameters& w [[buffer(BufferParameters)]],
+                       texture3d<half> local [[texture(1)]],
                        texture3d<half> shadow [[texture(2)]],
                        texture3d<float, access::write> volume [[texture(0)]],
                        uint3 tid [[thread_position_in_grid]]) {
@@ -114,7 +115,28 @@ kernel void illuminate(device const uchar* nodes [[buffer(BufferOccupancy)]],
     float2 residual = offset - floor(offset + 0.5f);
     float3 delta = sweep.displacement(residual);
     constexpr sampler linearFilter(coord::normalized, address::clamp_to_edge, filter::linear);
-    light = shadow.sample(linearFilter, (float3(p) + 0.5f - delta) / float3(dims), level(0)).x;
+    // Wrapped beams enter at different rows as the fractional shear changes.
+    // Where the ray exits within two slabs, evaluate those slabs directly.
+    // The part of each filter footprint outside the box sees open sky.
+    float3 step = sun * sweep.path;
+    float3 last = float3(dims - 1);
+    float3 farTap = float3(p) + 2 * step;
+    float3 beyond = max(-farTap, farTap - last);
+    float exitWeight = smoothstep(0.0, 0.5, max(beyond.x, max(beyond.y, beyond.z)));
+    if (exitWeight > 0) {
+      light = 1;
+      for (int k = 1; k <= 2; ++k) {
+        float3 tap = float3(p) + k * step;
+        float3 inside = saturate(1 - max(-tap, tap - last));
+        float transmission = local.sample(linearFilter, (tap + 0.5f) / float3(dims), level(0)).x;
+        light *= mix(1.0f, transmission, inside.x * inside.y * inside.z);
+      }
+    }
+    // A grazing ray may still have a long path through the interior.
+    if (exitWeight < 1) {
+      float3 coord = (float3(p) + 0.5f - delta) / float3(dims);
+      light = mix(float(shadow.sample(linearFilter, coord, level(0)).x), light, exitWeight);
+    }
   }
   if (!hasCondensate(nodes, p)) {
     volume.write(float4(0, light, 0, 0), tid);

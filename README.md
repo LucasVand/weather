@@ -63,6 +63,8 @@ Wind direction is the bearing the air comes from, clockwise from north (+Z). A w
 
 **Simulation → Parameters** controls surface energy and evaporation. The [surface model](shaders/simulation/surface.metal) tracks temperature separately from the air. It accounts for material albedo, thermal capacity, wetness, evaporation, wind, radiative cooling and heat exchange with the air and underlying ground. Direct sunlight uses the previous lighting update, including cloud and terrain shadows. Steps batched together share that shadow field. Coefficients are illustrative and snow does not melt.
 
+Water up to 10 mm deep on land darkens the top face and adds a view-dependent sky reflection and sun highlight. Deeper pools use volumetric water. **Simulation → View → Water height (visual)** exaggerates pool depths after this threshold. The Liquid water overlay shows the simulated amount, including thin films.
+
 ## Terrain files
 
 Use **Terrain → Save terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Load terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Terrain → Generate terrain** creates a procedural world at the selected size. Both actions restart the simulation paused.

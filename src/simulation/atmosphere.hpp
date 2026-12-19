@@ -50,6 +50,7 @@ public:
 
   GridSize grid() const { return grid_; }
   bool installTerrain(std::span<const uint8_t> ids);
+  MTL::Buffer* liquid() const { return liquid_.get(); }
   MTL::Buffer* parcels() const { return field_.get(); }
   MTL::Buffer* surfaceTemperature() const { return surfaceTemperature_.get(); }
   MTL::Buffer* terrain() const { return terrain_.get(); }

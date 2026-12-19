@@ -48,3 +48,10 @@ static inline float daylightFactor(float sunY) {
 static inline float3 directSunlight(float sunY) {
   return daylightFactor(sunY) * sqrt(solarTransmission(0.6, sunY));
 }
+
+inline float3 sampleSky(texture2d<half> lut, float3 ray, float3 sun) {
+  float2 uv = sqrt(saturate(float2(0.5 - 0.5 * dot(ray, sun), ray.y)));
+  float2 size = float2(lut.get_width(), lut.get_height());
+  constexpr sampler linearFilter(coord::normalized, address::clamp_to_edge, filter::linear);
+  return float3(lut.sample(linearFilter, (uv * (size - 1) + 0.5) / size).rgb);
+}

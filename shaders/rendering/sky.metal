@@ -51,10 +51,7 @@ fragment float4 skyFragment(Vertex in [[stage_in]], constant float& hour [[buffe
                             texture2d<half> lut [[texture(0)]]) {
   float3 ray = normalize(in.ray);
   float3 sun = sunshine(hour);
-  float2 uv = sqrt(saturate(float2(0.5 - 0.5 * dot(ray, sun), ray.y)));
-  float2 size = float2(lut.get_width(), lut.get_height());
-  constexpr sampler linearFilter(coord::normalized, address::clamp_to_edge, filter::linear);
-  float3 sky = float3(lut.sample(linearFilter, (uv * (size - 1) + 0.5) / size).rgb);
+  float3 sky = sampleSky(lut, ray, sun);
   // Evaluate the small solar disc at display resolution.
   float angle = length(ray - sun);
   float aa = max(fwidth(angle), 0.0001);

@@ -14,12 +14,16 @@ inline uchar blockFlags(device const uchar* nodes, int3 cell, int level) {
 // Millimetres after visual scaling. Preserve exact liquid for diagnostics.
 // Only supported water uses height exaggeration, including in paused views.
 constant float visibleDepthMm = 0.01f;
+// A film on land changes the terrain finish before any visual height scaling.
+constant float filmDepthMm = 10.0f;
 constant float fullLevel = 0.9999f;
 
 inline float displayDepth(int i, int below, float scale, device const float* liquid,
                           device const uchar* ground) {
   float depth = liquid[i];
   if (depth * scale <= visibleDepthMm)
+    return 0;
+  if (ground[below] && ground[below] != Water && depth <= filmDepthMm)
     return 0;
   bool lakeBelow = liquid[below] >= capacity * fullLevel;
   if (lakeBelow && depth < capacity * 0.0001f)

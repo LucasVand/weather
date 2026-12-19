@@ -44,7 +44,11 @@ static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue)
                             {library.grid.width - 1, library.grid.height - 1, library.grid.width - 1, LiquidBlock, 1e-6f},
                             {24, 2, 12, LiquidBlock | VisibleLiquidBlock, 1.0f},
                             {32, 3, 12, SolidBlock},
-                            {32, 4, 12, LiquidBlock | VisibleLiquidBlock, 0.001f},
+                            {32, 4, 12, LiquidBlock, 0.001f},
+                            {33, 3, 12, SolidBlock},
+                            {33, 4, 12, LiquidBlock, 10.0f},
+                            {36, 3, 12, SolidBlock},
+                            {36, 4, 12, LiquidBlock | VisibleLiquidBlock, 10.1f},
                             {40, 4, 12, LiquidBlock, 0.001f},
                             {4, 4, 4, CloudBlock}, {12, 7, 1, RainBlock},
                             {8, 0, 4, WaterMaterialBlock}};
@@ -347,6 +351,17 @@ static void checkSunMap(Atmosphere& air, MTL::CommandQueue* queue) {
                 profiler.times[size_t(Stage::Illumination)].samples == 4,
             "Night must skip the two daylight passes");
   terrain[index(x, y, z)] = terrain[index(x, y, width - 1)] = 0;
+
+  // At 10:00 the sun-facing X wall sees the same fractional sky footprint
+  // at every height. A column one step up-sun blocks the rest of the light.
+  for (int layer = height - 10; layer < height; ++layer)
+    terrain[index(width - 1, layer, z - 1)] = 1;
+  relight(10);
+  for (int layer = height - 11; layer < height - 1; ++layer)
+    require(std::abs(light(width - 1, layer, z) - 0.816497f) < 0.002f,
+            "Sun-facing boundary light varies with beam alignment");
+  for (int layer = height - 10; layer < height; ++layer)
+    terrain[index(width - 1, layer, z - 1)] = 0;
 }
 
 static void checkPerformanceWindow() {

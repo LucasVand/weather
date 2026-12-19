@@ -77,14 +77,15 @@ bool TerrainMesh::rebuild(MTL::Buffer* terrain) {
   return rectangles_ && faces_ && colors_;
 }
 
-void TerrainMesh::light(MTL::CommandBuffer* cmd, MTL::Buffer* terrain, MTL::Texture* volume,
-                        float hour, StageProfiler* profile) {
+void TerrainMesh::light(MTL::CommandBuffer* cmd, MTL::Buffer* terrain, MTL::Buffer* liquid,
+                        MTL::Texture* volume, float hour, StageProfiler* profile) {
   auto* e = profile ? profile->compute(cmd, Stage::Lighting) : cmd->computeCommandEncoder();
   e->setLabel(shade_->label());
   e->setComputePipelineState(shade_.get());
   e->setBuffer(faces_.get(), 0, 0);
   e->setBuffer(terrain, 0, 1);
   e->setBuffer(colors_.get(), 0, 2);
+  e->setBuffer(liquid, 0, 4);
   e->setBytes(&hour, sizeof(hour), 3);
   e->setTexture(volume, 0);
   e->dispatchThreads(MTL::Size(lights_, 1, 1), MTL::Size(128, 1, 1));
@@ -93,7 +94,8 @@ void TerrainMesh::light(MTL::CommandBuffer* cmd, MTL::Buffer* terrain, MTL::Text
 
 MTL::Texture* TerrainMesh::draw(MTL::CommandBuffer* cmd, MTL::RenderPipelineState* pipeline,
                                 MTL::Texture* target, const simd_float4x4& vp, simd_float3 lower,
-                                simd_float3 upper, StageProfiler* profile) {
+                                simd_float3 upper, simd_float3 eye, MTL::Texture* sky, float hour,
+                                StageProfiler* profile) {
   auto w = target->width(), h = target->height();
   if (!surface_ || !depth_ || surface_->width() != w || surface_->height() != h) {
     auto texture = [&](MTL::PixelFormat format, MTL::TextureUsage usage) {
@@ -132,6 +134,9 @@ MTL::Texture* TerrainMesh::draw(MTL::CommandBuffer* cmd, MTL::RenderPipelineStat
   e->setVertexBytes(&lower, sizeof(lower), 2);
   e->setVertexBytes(&upper, sizeof(upper), 3);
   e->setFragmentBuffer(colors_.get(), 0, 0);
+  e->setFragmentBytes(&eye, sizeof(eye), 1);
+  e->setFragmentBytes(&hour, sizeof(hour), 2);
+  e->setFragmentTexture(sky, 0);
   e->drawPrimitives(MTL::PrimitiveTypeTriangle, NS::UInteger(0), NS::UInteger(6), count_);
   e->endEncoding();
   return surface_.get();

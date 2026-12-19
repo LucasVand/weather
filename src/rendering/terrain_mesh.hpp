@@ -28,10 +28,11 @@ public:
   // Called only after the initialization command has completed.
   bool rebuild(MTL::Buffer* terrain);
 
-  void light(MTL::CommandBuffer* cmd, MTL::Buffer* terrain, MTL::Texture* volume, float hour,
-             StageProfiler* profile);
+  void light(MTL::CommandBuffer* cmd, MTL::Buffer* terrain, MTL::Buffer* liquid,
+             MTL::Texture* volume, float hour, StageProfiler* profile);
 
   MTL::Texture* draw(MTL::CommandBuffer* cmd, MTL::RenderPipelineState* pipeline,
                      MTL::Texture* target, const simd_float4x4& vp, simd_float3 lower,
-                     simd_float3 upper, StageProfiler* profile);
+                     simd_float3 upper, simd_float3 eye, MTL::Texture* sky, float hour,
+                     StageProfiler* profile);
 };

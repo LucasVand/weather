@@ -151,11 +151,12 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
   const float hour = settings.mode == SimulationMode::Acoustic ? 12.f : settings.weather.hour;
   updateSky(command, hour, profile);
   if (scene.relight)
-    mesh_.light(command, atmosphere.terrain(), atmosphere.volume(), hour, profile);
+    mesh_.light(command, atmosphere.terrain(), atmosphere.liquid(), atmosphere.volume(), hour, profile);
   auto* surface = blank_.get();
   if (!settings.isSlice() && settings.mode == SimulationMode::Weather) {
     surface = mesh_.draw(command, pipelines_[size_t(Stage::Terrain)].get(), target,
-                         scene.camera.viewProjection, scene.world.min, scene.world.max, profile);
+                         scene.camera.viewProjection, scene.world.min, scene.world.max,
+                         scene.camera.eye, skyLut_.get(), hour, profile);
     if (!surface)
       return false;
   }
