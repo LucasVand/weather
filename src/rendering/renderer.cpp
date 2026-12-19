@@ -82,16 +82,37 @@ void Renderer::updateSky(MTL::CommandBuffer* command, float hour, StageProfiler*
   cachedHour_ = hour;
 }
 
+void Renderer::shadeLakeHits(MTL::CommandBuffer* command, const Scene& scene,
+                             StageProfiler* profile) {
+  auto encoder = profile ? profile->compute(command, Stage::LakeRays)
+                         : command->computeCommandEncoder();
+  encoder->setLabel(stageLabel(Stage::LakeRays));
+  encoder->setComputePipelineState(lakeRays_.get());
+  scene.atmosphere.bindLakeRays(encoder);
+  auto eyeGrid = (scene.camera.eye - scene.world.min) *
+                 (float(CellsAcross) / (scene.world.max.x - scene.world.min.x));
+  encoder->setBytes(&eyeGrid, sizeof(eyeGrid), 4);
+  encoder->setBytes(&scene.settings.weather, sizeof(WeatherParameters), BufferParameters);
+  encoder->setBuffer(lakeHits_.get(), 0, BufferLakeHits);
+  encoder->setBuffer(lakeQueue_.get(), 0, BufferLakeQueue);
+  encoder->setTexture(radiance_.get(), 1);
+  encoder->dispatchThreadgroups(lakeQueue_.get(), LakeDispatchOffset, MTL::Size(LakeGroupSize, 1, 1));
+  encoder->endEncoding();
+}
+
 // Keep water and clouds in a single tile pass on Apple GPUs. When sampling,
 // store and reload both attachments to measure each draw independently.
 bool Renderer::drawWeatherLayers(MTL::CommandBuffer* command, MTL::Texture* surface,
                                  const Scene& scene, StageProfiler* profile) {
   auto w = surface->width(), h = surface->height();
-  if (!radiance_ || !limits_ || radiance_->width() != w || radiance_->height() != h) {
+  if (!lakeHits_ || !radiance_ || !limits_ || radiance_->width() != w || radiance_->height() != h) {
     auto texture = [&](MTL::PixelFormat format, const char* label) {
       auto desc = MTL::TextureDescriptor::texture2DDescriptor(format, w, h, false);
       desc->setStorageMode(MTL::StorageModePrivate);
-      desc->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead);
+      auto usage = MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead;
+      if (format == MTL::PixelFormatRGBA16Float)
+        usage |= MTL::TextureUsageShaderWrite;
+      desc->setUsage(usage);
       auto result = NS::TransferPtr(surface->device()->newTexture(desc));
       if (result)
         result->setLabel(metalLabel(label));
@@ -99,9 +120,16 @@ bool Renderer::drawWeatherLayers(MTL::CommandBuffer* command, MTL::Texture* surf
     };
     radiance_ = texture(MTL::PixelFormatRGBA16Float, "Weather / Radiance and opacity");
     limits_ = texture(MTL::PixelFormatRG16Float, "Weather / Cloud and haze distances");
-    if (!radiance_ || !limits_)
+    lakeHits_ = makeLabeledBuffer(surface->device(), "Water / Compacted lake intersections",
+                                  w * h * LakeHitBytes, MTL::ResourceStorageModePrivate);
+    if (!radiance_ || !limits_ || !lakeHits_)
       return false;
   }
+  // Reset count and X on the GPU in command order. Y and Z stay at one.
+  auto reset = command->blitCommandEncoder();
+  reset->setLabel(metalLabel("Water / Reset lake queue"));
+  reset->fillBuffer(lakeQueue_.get(), NS::Range::Make(0, 2 * sizeof(uint32_t)), 0);
+  reset->endEncoding();
   auto pass = MTL::RenderPassDescriptor::renderPassDescriptor();
   auto color = pass->colorAttachments()->object(0);
   auto depth = pass->colorAttachments()->object(1);
@@ -122,8 +150,12 @@ bool Renderer::drawWeatherLayers(MTL::CommandBuffer* command, MTL::Texture* surf
     }
     encoder->pushDebugGroup(stageLabel(stage));
     encoder->setRenderPipelineState(pipelines_[size_t(stage)].get());
-    if (stage == Stage::Clouds)
+    if (stage == Stage::Clouds) {
       scene.atmosphere.bindCloudMask(encoder);
+    } else {
+      encoder->setFragmentBuffer(lakeHits_.get(), 0, BufferLakeHits);
+      encoder->setFragmentBuffer(lakeQueue_.get(), 0, BufferLakeQueue);
+    }
     drawVolume(encoder, scene, surface);
     encoder->popDebugGroup();
     if (profile || stage == Stage::Clouds) {
@@ -133,6 +165,7 @@ bool Renderer::drawWeatherLayers(MTL::CommandBuffer* command, MTL::Texture* surf
       depth->setLoadAction(MTL::LoadActionLoad);
     }
   }
+  shadeLakeHits(command, scene, profile);
   return true;
 }
 

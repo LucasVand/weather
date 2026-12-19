@@ -189,8 +189,9 @@ void Toolbar::performancePanel() {
         pass(Stage::SkyLut, "Sky lookup update");
         pass(Stage::Lighting, "Terrain lighting");
         pass(Stage::Terrain, "Terrain mesh");
-        pass(Stage::Water, "Water and reflections");
+        pass(Stage::Water, "Water and hit queue");
         pass(Stage::Clouds, "Clouds and rain");
+        pass(Stage::LakeRays, "Reflection + refraction");
         pass(Stage::Sky, "Sky and sun");
         pass(Stage::Haze, "Haze and composite");
         pass(Stage::Fields, "Volume overlay");

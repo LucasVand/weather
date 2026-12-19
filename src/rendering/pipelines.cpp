@@ -32,6 +32,12 @@ bool Renderer::initialize(MTL::Device* device, MTL::Library* library, MTL::Pixel
                    error ? error->localizedDescription()->utf8String() : "unknown error");
     return bool(result);
   };
+  lakeRays_ = makeComputePipeline(device, library, Stage::LakeRays, "shadeLakeHits");
+  const uint32_t initial[] = {0, 0, 1, 1};
+  lakeQueue_ = makeLabeledBuffer(device, "Water / Hit count and indirect dispatch grid",
+                                 initial, sizeof(initial), MTL::ResourceStorageModeShared);
+  if (!lakeRays_ || !lakeQueue_)
+    return false;
   skyScattering_ = makeComputePipeline(device, library, Stage::SkyLut, "buildSkyLut");
   auto sky =
       MTL::TextureDescriptor::texture2DDescriptor(MTL::PixelFormatRGBA16Float, 256, 128, false);

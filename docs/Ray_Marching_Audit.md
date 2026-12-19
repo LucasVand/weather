@@ -117,3 +117,13 @@ In wet zoom, one occupancy check per cloud sample took 10.20 ms for the whole dr
 With sampling enabled, the GPU stores and reloads the tile attachments between the water and cloud encoders for independent timestamps. Mean wet zoom times were 3.73 ms for water, 3.74 ms for clouds and rain, and 0.62 ms for haze and compositing. These timings include profiling overhead. All eight daytime and evening RGB frames matched between sampled and unsampled runs.
 
 The regular cloud step changes sample positions. Water and air are composited as layers, so thin transparent films mixed with clouds are approximate. Against the original renderer, the wet zoom image had a mean absolute RGB channel difference of 0.165 out of 255 and a maximum difference of 39. The clear views differed by at most one level. Check moving silhouettes and underwater views separately when changing the stepping or compositing rules.
+
+## Lake ray compaction
+
+The ordinary water draw appends only terminal lake hits. Thin films use local shading and the diagnostic field renderer retains inline lake shading. Each queue entry contains the grid-space intersection, sampled shadow factor and pixel coordinates. The worst case is one 20-byte record per pixel (39.55 MiB at 1920 × 1080). Only two 32-bit counters are cleared between frames.
+
+An atomic fetch-add assigns a unique index to each hit. Every 64th entry increments the indirect dispatch width, including index zero. The GPU launches a single compute pass after clouds and before haze. Its last group bounds-checks the count. Each thread blends its lake result behind the premultiplied foreground at its own pixel. The render panel measures **Water and hit queue** and **Reflection + refraction** separately. The tiny queue reset blit is outside those encoder timestamps.
+
+At 1080p the default view queued 16,886 hits (264 groups), and six zoom increments queued 97,900 (1,530 groups). A separate stress test aimed directly at the lake filled all 2,073,600 slots, then looking away produced zero hits and zero groups. A prototype that reserved slots per SIMD group overcounted hits at triangle boundaries and was discarded.
+
+In a temporary comparison using the same queue, separate reflection and refraction dispatches took 8.81 ms for the complete wet zoom draw versus 8.27 ms with one dispatch. The split also required another intermediate blend. The combined kernel shares point reconstruction, lighting and Fresnel inputs. Compaction avoids running a full-screen compute grid, but the earlier inline shader already skipped secondary rays for dry pixels. Measure complete frame cost before assuming fewer dispatched threads will speed up the draw.

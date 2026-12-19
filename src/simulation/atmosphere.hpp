@@ -43,6 +43,12 @@ public:
   MTL::Buffer* terrain() const { return terrain_.get(); }
   MTL::Texture* volume() const { return volume_.get(); }
 
+  void bindLakeRays(MTL::ComputeCommandEncoder* encoder) const {
+    encoder->setBuffer(terrain_.get(), 0, BufferTerrain);
+    encoder->setBuffer(hierarchy_.nodes(), 0, BufferOccupancy);
+    encoder->setTexture(volume_.get(), 0);
+  }
+
   void bindCloudMask(MTL::RenderCommandEncoder* encoder) const {
     encoder->setVertexBuffer(hierarchy_.nodes(), 0, BufferOccupancy);
   }

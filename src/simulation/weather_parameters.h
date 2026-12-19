@@ -50,6 +50,8 @@ enum WeatherBuffer {
   BufferOccupancy = 17,
   BufferLevel = 18,
   BufferWaterScale = 19,
+  BufferLakeHits = 20,
+  BufferLakeQueue = 21,
 };
 
 struct WeatherParameters {
@@ -61,4 +63,11 @@ struct WeatherParameters {
   float opacity, minimum, maximum;
   float initialWater, waterScale;
   int fullBasin;
+};
+
+// The last three words of the queue header are Metal indirect dispatch arguments.
+enum LakeQueueLayout {
+  LakeGroupSize = 64,
+  LakeHitBytes = 20,
+  LakeDispatchOffset = 4,
 };
