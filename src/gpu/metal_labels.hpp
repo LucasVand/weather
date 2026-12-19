@@ -16,7 +16,6 @@ enum class Stage {
   Faces,
   Liquid,
   Acoustic,
-  Dye,
   SunTransmission,
   SunMap,
   Illumination,
@@ -32,7 +31,6 @@ enum class Stage {
   Fields,
   Slice,
   Pressure,
-  DyeView,
   Wind,
   Grid,
   Bounds,
@@ -92,8 +90,6 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Acoustics / Seed pressure pulse");
   case Stage::Acoustic:
     return metalLabel("Acoustics / Advance pressure wave");
-  case Stage::Dye:
-    return metalLabel("Dye test / Advect tracer");
   case Stage::SunTransmission:
     return metalLabel("Lighting / Prepare per-cell sun transmission");
   case Stage::SunMap:
@@ -126,8 +122,6 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Overlay / Draw weather cross-section");
   case Stage::Pressure:
     return metalLabel("Acoustics / Render pressure volume");
-  case Stage::DyeView:
-    return metalLabel("Dye test / Display tracer");
   case Stage::Wind:
     return metalLabel("Overlay / Wind arrows");
   case Stage::Grid:

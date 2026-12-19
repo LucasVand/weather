@@ -13,8 +13,7 @@ void Toolbar::recordPerformance(const Performance& p, Uint64 now, double frameMs
     frame.render = p.stages.renderPerFrame;
     frame.stages = p.stages.times;
     steppedSinceRefresh_ |= frame.stages[size_t(Stage::Transport)].samples ||
-                            frame.stages[size_t(Stage::Acoustic)].samples ||
-                            frame.stages[size_t(Stage::Dye)].samples;
+                            frame.stages[size_t(Stage::Acoustic)].samples;
   }
   history_.push(frame);
   if (now - lastRefresh_ < 500'000'000)
@@ -42,8 +41,7 @@ void Toolbar::refreshPerformance() {
     snapshotSeconds_ = history_.seconds;
     simulationSnapshot_ = totals.stages;
     hasSimulationSample_ = simulationSnapshot_[size_t(Stage::Transport)].samples ||
-                           simulationSnapshot_[size_t(Stage::Acoustic)].samples ||
-                           simulationSnapshot_[size_t(Stage::Dye)].samples;
+                           simulationSnapshot_[size_t(Stage::Acoustic)].samples;
   }
   steppedSinceRefresh_ = false;
 }
@@ -154,7 +152,6 @@ void Toolbar::performancePanel() {
       if (table("Solver")) {
         stage(Stage::Initialize, "Initialization", true);
         stage(Stage::Acoustic, "Acoustic step", true);
-        stage(Stage::Dye, "Dye batch", true);
         stage(Stage::Outflow, "Moisture outflow");
         stage(Stage::Transport, "Atmospheric transport");
         stage(Stage::Divergence, "Divergence");
@@ -197,7 +194,6 @@ void Toolbar::performancePanel() {
         pass(Stage::Fields, "Volume overlay");
         pass(Stage::Slice, "Weather slice");
         pass(Stage::Pressure, "Pressure volume");
-        pass(Stage::DyeView, "Dye display");
         pass(Stage::Wind, "Wind arrows");
         pass(Stage::Grid, "Cell wireframe");
         pass(Stage::Bounds, "World bounds");

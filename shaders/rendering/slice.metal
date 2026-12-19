@@ -4,8 +4,8 @@ float4 renderSlice(WeatherRay in, constant WeatherParameters& w, device const Pa
 
   float2 uv = in.ray.xy;
   int mode = w.view;
-  if (mode == 10) {
-    mode = 5 + int(uv.x * 3);
+  if (mode == SliceComparison) {
+    mode = SliceHumidity + int(uv.x * 3);
     uv.x = fract(uv.x * 3);
     uv.y = (uv.y - 0.5) * 3 + 0.5;
     if (uv.x < 0.003)
@@ -21,30 +21,27 @@ float4 renderSlice(WeatherRay in, constant WeatherParameters& w, device const Pa
   float y = (p.y + 0.5) * dx;
   float v = 0;
   switch (mode) {
-  case 1:
+  case SliceVelocity:
     return float4(saturate(0.5 + centered(field, p) / 30), 1);
-  case 2:
+  case SlicePressure:
     v = pressure[i] * 0.02;
     break;
-  case 3:
-    v = field[i].flow.w;
-    break;
-  case 4:
+  case SliceDivergence:
     v = divergenceAt(field, p) * 500;
     break;
-  case 5:
+  case SliceHumidity:
     v = a.y / saturation(a.x, y);
     break;
-  case 6:
+  case SliceCloud:
     v = a.z * 1000;
     break;
-  case 7:
+  case SliceTemperature:
     v = (a.x - ambient(y)) * 0.25;
     break;
-  case 8:
+  case SliceRain:
     v = a.w * 2000;
     break;
-  case 9:
+  case SliceRainfall:
     v = budget[i].y;
     break;
   }

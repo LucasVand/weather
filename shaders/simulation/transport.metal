@@ -3,7 +3,7 @@ Parcel sampleAir(device const Parcel* field, device const uchar* ground, float3 
                  int3 destination) {
   int3 base = int3(floor(pos));
   float3 f = fract(pos);
-  Parcel sum = {float4(0), float4(0)};
+  Parcel sum = {float3(0), float4(0)};
   float weight = 0;
   for (int k = 0; k < 8; ++k) {
     int3 corner = int3(k & 1, (k >> 1) & 1, k >> 2);
@@ -89,7 +89,7 @@ kernel void transport(device const Parcel* old [[buffer(BufferInput)]],
   int3 p = int3(tid);
   int i = at(p);
   if (ground[i]) {
-    out[i] = Parcel{float4(0), float4(0)};
+    out[i] = Parcel{float3(0), float4(0)};
     return;
   }
   float3 speed = centered(old, p);

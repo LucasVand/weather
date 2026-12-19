@@ -17,10 +17,9 @@ class Atmosphere {
   VolumeHierarchy hierarchy_;
   float hierarchyWaterScale_ = -1;
   Pipeline transmission_, sunMap_;
-  Pipeline initialize_, transport_, divergence_, jacobi_, jacobiPair_, project_, light_, measure_,
-      dye_;
+  Pipeline initialize_, transport_, divergence_, jacobi_, jacobiPair_, project_, light_, measure_;
   Buffer field_, temporary_, terrain_, pressure_, scratch_, divergenceField_, budget_;
-  Buffer dyeRead_, dyeWrite_, totals_;
+  Buffer totals_;
   NS::SharedPtr<MTL::CommandBuffer> measurement_;
   double initialWater_ = 0;
   bool baseline_ = false;
@@ -29,11 +28,6 @@ class Atmosphere {
 
 public:
   bool initialize(MTL::Device* device, MTL::Library* library);
-
-  void shiftDye(MTL::CommandBuffer* command, SimulationSettings& settings, int steps,
-                StageProfiler* profile = nullptr);
-
-  MTL::Buffer* dye() const { return dyeRead_.get(); }
 
   void collect(SimulationSettings& settings);
 

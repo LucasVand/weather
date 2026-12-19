@@ -3,9 +3,9 @@ constant float dt = StepSeconds;
 constant float dx = CellMetres;
 constant float latent = 2.5e6 / 1004.0;
 
-// Positive-face velocities (m/s) and dye, then K and kg/kg of vapour, liquid and rain.
+// Positive-face velocities (m/s), then K and kg/kg of vapour, liquid and rain.
 struct Parcel {
-  float4 flow;
+  float3 flow;
   float4 water;
 };
 // Fine and coarse grids wrap horizontally and clamp at the floor and lid.

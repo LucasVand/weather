@@ -1,3 +1,4 @@
+#include "simulation/air_simulation.hpp"
 #include "simulation/atmosphere.hpp"
 #include "simulation/volume_hierarchy.hpp"
 #include <stdexcept>
@@ -181,13 +182,11 @@ static void checkModes() {
   s.reset = false;
   s.weather.overlay = 2;
   require(s.activeOverlay() == 2 && !s.isSlice(), "Weather overlay missing");
-  s.selectMode(SimulationMode::Dye);
-  require(s.reset && s.isSlice() && !s.activeOverlay(), "Dye must hide weather overlays");
   s.selectMode(SimulationMode::Acoustic);
-  require(!s.isSlice() && !s.activeOverlay(), "Acoustic view must be 3D");
+  require(s.reset && !s.isSlice() && !s.activeOverlay(), "Acoustic view must be 3D");
   s.selectMode(SimulationMode::Weather);
   s.reset = false;
-  s.weather.view = 1;
+  s.weather.view = SliceVelocity;
   s.selectMode(SimulationMode::Weather);
   require(!s.reset && s.isSlice() && !s.activeOverlay(), "Slice or mode reset mismatch");
 }
@@ -231,29 +230,24 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
   std::puts("GPU stage counts and profiled solver comparison passed");
 }
 
-static void checkDye(Atmosphere& air, MTL::CommandQueue* queue) {
-  SimulationSettings settings;
-  auto read = makeLabeledBuffer(queue->device(), "Dye test / Tracer readback",
-                                256 * 128 * sizeof(float), MTL::ResourceStorageModeShared);
-  for (int shift : {0, 1, 255}) {
-    auto command = queue->commandBuffer();
-    command->setLabel(metalLabel("Dye test / Verify periodic wrap"));
-    air.shiftDye(command, settings, shift);
-    settings.reset = false;
-    auto blit = command->blitCommandEncoder();
-    blit->setLabel(metalLabel("Dye test / Read back tracer"));
-    blit->copyFromBuffer(air.dye(), 0, read.get(), 0, read->length());
-    blit->endEncoding();
-    finish(command);
-    auto dye = static_cast<const float*>(read->contents());
-    for (int y = 0; y < 128; ++y) {
-      for (int x = 0; x < 256; ++x) {
-        int dx = ((x - settings.dyeStep + 256) % 256) - 64;
-        int dy = y - 64;
-        require(dye[x + 256 * y] == float(dx * dx + dy * dy < 400), "Dye wrap mismatch");
-      }
-    }
-  }
+static void checkAcoustic(MTL::Library* library, MTL::CommandQueue* queue) {
+  AirSimulation air;
+  require(air.initialize(queue->device(), library, {16, 8, 16}), "Acoustic setup failed");
+  require(!air.terrain() && !air.state(), "Inactive pressure mode allocated a grid");
+  auto command = queue->commandBuffer();
+  require(air.reset(command, 0.1f), "Pressure pulse allocation failed");
+  auto terrain = air.terrain();
+  auto first = air.state();
+  require(terrain && first, "Missing pressure pulse buffers");
+  air.step(command);
+  require(air.state() && air.state() != first, "Pressure step did not swap buffers");
+  finish(command);
+
+  command = queue->commandBuffer();
+  require(air.reset(command, 0.15f), "Pressure reset failed");
+  air.step(command);
+  finish(command);
+  require(terrain == air.terrain() && first == air.state(), "Pressure reset rebuilt the grid");
 }
 
 static void checkLiquid(MTL::Library* library, MTL::CommandQueue* queue) {
@@ -399,14 +393,14 @@ int main() try {
   checkModes();
   checkProfiling(air, queue.get());
   checkLiquid(library.get(), queue.get());
-  checkDye(air, queue.get());
+  checkAcoustic(library.get(), queue.get());
   checkDryStart(air, queue.get());
   auto rest = plume(air, queue.get(), 0.8f, false);
   require(rest.after < 1e-8 && rest.cloud == 0 && std::abs(rest.drift) < 1e-5, "Rest state drift");
   auto dry = plume(air, queue.get(), 0.6f, true);
   auto moist = plume(air, queue.get(), 0.9f, true);
   require(dry.cloud == 0 && moist.cloud > 0, "Expected earlier saturation in moist plume");
-  std::puts("Dye wrap, rest state and humidity comparison passed");
+  std::puts("Pressure pulse, rest state and humidity comparison passed");
   replay(air, queue.get(), false);
   replay(air, queue.get(), true);
   return 0;

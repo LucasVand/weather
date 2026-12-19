@@ -26,10 +26,6 @@ bool Application::initialize(SDL_MetalView view) {
       !acoustic_.initialize(device_.get(), library.get(), world_.max - world_.min))
     return false;
   perf_.stages.initialize(device_.get());
-  auto command = queue_->commandBuffer();
-  command->setLabel(stageLabel(Stage::AcousticTerrain));
-  acoustic_.buildTerrain(command);
-  command->commit();
   return toolbar_.initialize(window_, device_.get());
 }
 
@@ -41,13 +37,12 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   if (!settings_.reset && !count && !volumeChanged)
     return true;
   auto compute = queue_->commandBuffer();
-  if (settings_.mode == SimulationMode::Dye) {
-    compute->setLabel(metalLabel("Dye test / Update tracer"));
-    atmosphere_.shiftDye(compute, settings_, count, profile);
-  } else if (settings_.mode == SimulationMode::Acoustic) {
+  if (settings_.mode == SimulationMode::Acoustic) {
     compute->setLabel(metalLabel("Acoustics / Update pressure"));
-    if (settings_.reset)
-      acoustic_.reset(compute, settings_.pulseAmplitude, profile);
+    if (settings_.reset && !acoustic_.reset(compute, settings_.pulseAmplitude, profile)) {
+      SDL_Log("Could not allocate pressure pulse buffers");
+      return false;
+    }
     for (int i = 0; i < count; ++i)
       acoustic_.step(compute, profile);
   } else {
@@ -108,7 +103,6 @@ int Application::run(bool singleFrame) {
     auto profile = perf_.stages.begin(toolbar_.sampleGpu());
     if (!advance(count, profile, relight))
       return 1;
-    updateTitle();
 
     auto command = queue_->commandBuffer();
     command->setLabel(metalLabel("Frame / Render and present"));

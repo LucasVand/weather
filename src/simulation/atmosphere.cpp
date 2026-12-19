@@ -19,12 +19,7 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
   jacobi_ = makeComputePipeline(device, library, Stage::Jacobi, "jacobi");
   jacobiPair_ = makeComputePipeline(device, library, Stage::JacobiPair, "jacobiPair");
   project_ = makeComputePipeline(device, library, Stage::Projection, "projectRain");
-  dye_ = makeComputePipeline(device, library, Stage::Dye, "shiftDye");
   measure_ = makeComputePipeline(device, library, Stage::Diagnostics, "measureWeather");
-  dyeRead_ =
-      makeLabeledBuffer(device, "Dye / Tracer A", 256 * 128 * 4, MTL::ResourceStorageModePrivate);
-  dyeWrite_ =
-      makeLabeledBuffer(device, "Dye / Tracer B", 256 * 128 * 4, MTL::ResourceStorageModePrivate);
   totals_ = makeLabeledBuffer(device, "Diagnostics / Column and basin totals",
                               CellsAcross * CellsAcross * 48, MTL::ResourceStorageModeShared);
   transmission_ = makeComputePipeline(device, library, Stage::SunTransmission, "sunTransmission");
@@ -65,26 +60,9 @@ bool Atmosphere::initialize(MTL::Device* device, MTL::Library* library) {
   return transmission_ && sunMap_ && transmissionGrid_ && shadowMap_ &&
          moistureOutflow_ && liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
          restrict_ && relax_ && correct_ && coarseRhs_ && correction_ && coarseNext_ && measure_ &&
-         totals_ && dye_ && dyeRead_ && dyeWrite_ && initialize_ && transport_ && divergence_ &&
+         totals_ && initialize_ && transport_ && divergence_ &&
          jacobi_ && project_ && light_ && hierarchy_.initialize(device, library) && field_ &&
          temporary_ && terrain_ && pressure_ && scratch_ && divergenceField_ && budget_ && volume_;
-}
-
-void Atmosphere::shiftDye(MTL::CommandBuffer* command, SimulationSettings& settings, int steps,
-                          StageProfiler* profile) {
-  auto encoder = profile ? profile->compute(command, Stage::Dye) : command->computeCommandEncoder();
-  encoder->setLabel(dye_->label());
-  encoder->setComputePipelineState(dye_.get());
-  for (int n = settings.reset ? -1 : 0; n < steps; ++n) {
-    int reset = n < 0;
-    encoder->setBuffer(dyeRead_.get(), 0, 0);
-    encoder->setBuffer(dyeWrite_.get(), 0, 1);
-    encoder->setBytes(&reset, sizeof(reset), 2);
-    encoder->dispatchThreads(MTL::Size(256, 128, 1), MTL::Size(16, 8, 1));
-    std::swap(dyeRead_, dyeWrite_);
-    settings.dyeStep = reset ? 0 : (settings.dyeStep + 1) % 256;
-  }
-  encoder->endEncoding();
 }
 
 void Atmosphere::collect(SimulationSettings& settings) {

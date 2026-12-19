@@ -10,8 +10,7 @@ kernel void initializeWeather(device Parcel* output [[buffer(BufferOutput)]],
   int3 p = int3(tid);
   int i = at(p);
   float3 q = float3(p) + 0.5;
-  float z = w.flat ? 0 : q.z - 64;
-  float2 point = float2(q.x, z + 64);
+  float2 point = float2(q.x, w.flat ? CellsAcross * 0.5 : q.z);
   int height = surfaceHeight(point);
   int depth = height - p.y;
   ground[i] = terrainMaterial(point, height, depth);
@@ -28,12 +27,11 @@ kernel void initializeWeather(device Parcel* output [[buffer(BufferOutput)]],
   float y = q.y * dx;
   float t = ambient(y);
   float vapour = saturation(t, y) * w.humidity;
-  float dye = length(float3(q.x - 36, q.y - 10, z)) < 5 ? 1 : 0;
-  Parcel parcel = {float4(w.wind, 0, 0, dye), float4(t, vapour, 0, 0)};
+  Parcel parcel = {float3(w.wind, 0, 0), float4(t, vapour, 0, 0)};
   float east = fmod(q.x + 1, float(CellsAcross));
   if (p.y <= surfaceHeight(float2(east, point.y)) || (w.fullBasin && p.y <= lakeLevel))
     parcel.flow.x = 0;
   if (ground[i])
-    parcel = Parcel{float4(0), float4(0)};
+    parcel = Parcel{float3(0), float4(0)};
   output[i] = parcel;
 }

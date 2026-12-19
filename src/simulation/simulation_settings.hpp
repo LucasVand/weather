@@ -5,7 +5,7 @@ struct WeatherMetrics {
   double water, cloud, input, rain, drift, before, after, liquid, basinDepth;
 };
 
-enum class SimulationMode { Weather, Acoustic, Dye };
+enum class SimulationMode { Weather, Acoustic };
 
 struct SimulationSettings {
   WeatherMetrics metrics{};
@@ -29,7 +29,6 @@ struct SimulationSettings {
                             .waterScale = 1.0f,
                             .fullBasin = 1};
   SimulationMode mode = SimulationMode::Weather;
-  int dyeStep = 0;
   char diagnostics[256] = {};
   bool multigrid = false;
   int iterations = 16;
@@ -48,7 +47,7 @@ struct SimulationSettings {
     }
   }
   bool isSlice() const {
-    return mode == SimulationMode::Dye || (mode == SimulationMode::Weather && weather.view != 0);
+    return mode == SimulationMode::Weather && weather.view != 0;
   }
   int activeOverlay() const {
     return mode == SimulationMode::Weather && !isSlice() ? weather.overlay : 0;

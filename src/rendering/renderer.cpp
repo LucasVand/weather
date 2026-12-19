@@ -5,8 +5,6 @@
 
 namespace {
 Stage sceneStage(const SimulationSettings& settings) {
-  if (settings.mode == SimulationMode::Dye)
-    return Stage::DyeView;
   if (settings.mode == SimulationMode::Acoustic)
     return Stage::Pressure;
   if (settings.isSlice())
@@ -22,9 +20,6 @@ void fullscreen(MTL::RenderCommandEncoder* encoder, const OrbitCamera::Frame& ca
 void drawVolume(MTL::RenderCommandEncoder* encoder, const Scene& scene, MTL::Texture* surface) {
   const auto& [world, camera, settings, atmosphere, air, toolbar, relight] = scene;
   switch (settings.mode) {
-  case SimulationMode::Dye:
-    encoder->setFragmentBuffer(atmosphere.dye(), 0, 0);
-    break;
   case SimulationMode::Acoustic:
     encoder->setFragmentBuffer(air.terrain(), 0, 6);
     encoder->setFragmentBuffer(air.state(), 0, 0);

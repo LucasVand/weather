@@ -48,9 +48,10 @@ void drawWeatherView(SimulationSettings& settings) {
   ImGui::TextUnformatted(settings.diagnostics);
   ImGui::SeparatorText("View");
   const char* modes[] = {
-      "Cloud volume", "Velocity XYZ",      "Pressure",         "Dye",
+      "Cloud volume", "Velocity XYZ",      "Pressure",
       "Divergence",   "Relative humidity", "Cloud water",      "Temperature anomaly",
       "Rain",         "Ground rainfall",   "RH / Cloud / Temp"};
+  static_assert(IM_ARRAYSIZE(modes) == SliceCount);
   ImGui::Combo("Field", &w.view, modes, IM_ARRAYSIZE(modes));
   if (w.view) {
     int slice = int(w.slice);
@@ -58,7 +59,7 @@ void drawWeatherView(SimulationSettings& settings) {
       w.slice = slice;
     ImGui::Text("Depth %.2f km from Z origin", (w.slice + 0.5f) * float(CellMetres) / 1000.0);
     ImGui::SliderFloat("Field gain", &w.gain, 0.1f, 10, "%.1f", clamp);
-    if (w.view == 10)
+    if (w.view == SliceComparison)
       ImGui::TextUnformatted("Left to right: humidity, liquid, temperature");
   } else {
     if (ImGui::BeginCombo("Overlay", overlays[w.overlay].name)) {
@@ -156,14 +157,11 @@ void SettingsWindow::draw(SimulationSettings& settings) {
   };
   modeButton("Weather", SimulationMode::Weather);
   modeButton("Pressure pulse", SimulationMode::Acoustic);
-  modeButton("Dye wrap", SimulationMode::Dye);
   if (ImGui::Button("Reset"))
     settings.reset = true;
   ImGui::PushItemWidth(192);
   ImGui::SliderInt("Steps per frame", &settings.stepsPerFrame, 1, 4, "%d", clamp);
-  if (settings.mode == SimulationMode::Dye) {
-    ImGui::Text("256 x 128   |   Offset %d cells", settings.dyeStep);
-  } else if (settings.mode == SimulationMode::Acoustic) {
+  if (settings.mode == SimulationMode::Acoustic) {
     int percent = int(settings.pulseAmplitude * 100 + 0.5f);
     if (ImGui::SliderInt("Overpressure (reset)", &percent, 5, 20, "%d%%", clamp)) {
       settings.pulseAmplitude = percent / 100.0f;

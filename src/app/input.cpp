@@ -1,5 +1,4 @@
 #include "app/application.hpp"
-#include "ui/overlays.hpp"
 
 bool Application::handleInput(float seconds) {
   SDL_Event event;
@@ -34,16 +33,4 @@ bool Application::handleInput(float seconds) {
                 travel * (keys[SDL_SCANCODE_E] - keys[SDL_SCANCODE_Q]));
   }
   return true;
-}
-
-void Application::updateTitle() {
-  const int overlay = settings_.activeOverlay();
-  if (shownOverlay_ != overlay) {
-    shownOverlay_ = overlay;
-    const auto& info = overlays[overlay];
-    char title[180];
-    std::snprintf(title, sizeof(title), "%s (%s)   Blue %g   White %g   Red %g", info.name,
-                  info.units, info.low, (info.low + info.high) / 2, info.high);
-    SDL_SetWindowTitle(window_, overlay ? title : "Weather");
-  }
 }

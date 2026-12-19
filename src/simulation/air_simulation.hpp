@@ -1,20 +1,18 @@
 #pragma once
 #include "gpu/performance.hpp"
+#include "simulation/weather_parameters.h"
 #include <Metal/Metal.hpp>
 #include <simd/simd.h>
-#include <algorithm>
-#include <cstdio>
 
 class AirSimulation {
 public:
   // World axes: x and z horizontal, y vertical.
-  const simd_uint3 size{128, 64, 128};
+  static constexpr simd_uint3 size{CellsAcross, CellsHigh, CellsAcross};
 
   bool initialize(MTL::Device* device, MTL::Library* library, simd_float3 extent);
 
-  void buildTerrain(MTL::CommandBuffer* command);
-
-  void reset(MTL::CommandBuffer* command, float pulseAmplitude, StageProfiler* profile = nullptr);
+  [[nodiscard]] bool reset(MTL::CommandBuffer* command, float pulseAmplitude,
+                           StageProfiler* profile = nullptr);
 
   void step(MTL::CommandBuffer* command, StageProfiler* profile = nullptr);
 
@@ -22,6 +20,7 @@ public:
   MTL::Buffer* state() const { return buffers_[current_].get(); }
 
 private:
+  bool prepareGrid(MTL::CommandBuffer* command);
   void dispatch(MTL::ComputeCommandEncoder* encoder);
   NS::SharedPtr<MTL::ComputePipelineState> buildTerrain_, seed_, advance_;
   NS::SharedPtr<MTL::Buffer> terrain_;

@@ -11,6 +11,20 @@ enum WeatherScale {
   CellsPerKm = 1000 / CellMetres
 };
 
+enum SliceField {
+  SliceVolume,
+  SliceVelocity,
+  SlicePressure,
+  SliceDivergence,
+  SliceHumidity,
+  SliceCloud,
+  SliceTemperature,
+  SliceRain,
+  SliceRainfall,
+  SliceComparison,
+  SliceCount
+};
+
 enum BlockFlags {
   SolidBlock = 1,
   LiquidBlock = 2,
@@ -18,8 +32,7 @@ enum BlockFlags {
   RainBlock = 8,
   FilteredAir = 16,
   WaterMaterialBlock = 32,
-  VisibleLiquidBlock = 64,
-  ShadowCasters = SolidBlock | WaterMaterialBlock | CloudBlock | RainBlock
+  VisibleLiquidBlock = 64
 };
 
 // The geometric sum of the preceding levels, in bytes (one byte per node).
