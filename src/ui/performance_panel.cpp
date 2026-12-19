@@ -201,7 +201,7 @@ void Toolbar::performancePanel() {
         pass(Stage::Wind, "Wind arrows");
         pass(Stage::Grid, "Cell wireframe");
         pass(Stage::Bounds, "World bounds");
-        pass(Stage::UI, "Toolbar and panels");
+        pass(Stage::UI, "UI per window");
         ImGui::EndTable();
       }
     }

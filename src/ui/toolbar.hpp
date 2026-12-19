@@ -3,12 +3,14 @@
 #include "simulation/simulation_settings.hpp"
 #include <SDL3/SDL.h>
 #include <string>
+#include "ui/mac_menu.hpp"
+#include <array>
 
 class OrbitCamera;
 
 class Toolbar {
 public:
-  bool sampleGpu() const { return showStats_ && gpuSampling_; }
+  bool sampleGpu() const { return panels_[MacMenu::Performance].window && gpuSampling_; }
   enum class TerrainAction { None, Load, Save, Generated };
   TerrainAction terrainAction = TerrainAction::None;
   std::string environmentPath;
@@ -17,7 +19,8 @@ public:
   bool showGrid = false;
   bool initialize(SDL_Window* window, MTL::Device* device);
   bool handle(const SDL_Event& event);
-  void frame(SimulationSettings& settings, OrbitCamera& camera);
+  void frame(SimulationSettings& settings, OrbitCamera& camera, const OrbitCamera& defaultCamera);
+  void drawPanels(MTL::CommandBuffer*, MTL::RenderPipelineState*, StageProfiler*);
   void draw(MTL::RenderCommandEncoder* encoder, MTL::Texture* target);
   void recordPerformance(const Performance&, Uint64 now, double frameMs, unsigned steps);
   ~Toolbar();
@@ -25,13 +28,17 @@ public:
 private:
   struct ImGuiContext* context_ = nullptr;
   NS::SharedPtr<MTL::Texture> atlas_;
-  enum Page { Wind, Profiles, Physics, Display, Data, PageCount };
-  static constexpr const char* pages[PageCount] = {"Wind", "Profiles", "Physics", "Display", "Data"};
-  float legendStart_ = 10;
-  int requestedPage_ = -1;
-  bool showSimulation_ = false;
-  void simulationPanel(SimulationSettings& settings);
-  bool showStats_ = false;
+  struct Panel {
+    SDL_Window* window = nullptr;
+    SDL_MetalView view = nullptr;
+    ImGuiContext* context = nullptr;
+    void close();
+  };
+  std::array<Panel, MacMenu::PanelCount> panels_{};
+  void open(MacMenu::Action action);
+  void simulationPanel(SimulationSettings&, MacMenu::Action);
+  void terrainPanel(SimulationSettings&);
+  void encode(MTL::RenderCommandEncoder*, MTL::Texture*);
   bool gpuSampling_ = true;
   void performancePanel();
   void refreshPerformance();

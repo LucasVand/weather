@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <cstdio>
+#include <QuartzCore/QuartzCore.hpp>
 
 bool Toolbar::initialize(SDL_Window* window, MTL::Device* device) {
   IMGUI_CHECKVERSION();
@@ -27,19 +28,80 @@ bool Toolbar::initialize(SDL_Window* window, MTL::Device* device) {
     return false;
   atlas_->replaceRegion(MTL::Region(0, 0, width, height), 0, pixels, width * 4);
   io.Fonts->SetTexID(1);
+  MacMenu::install();
   return true;
 }
 
 Toolbar::~Toolbar() {
   if (!context_)
     return;
+  for (auto& panel : panels_)
+    panel.close();
   ImGui::SetCurrentContext(context_);
   if (ImGui::GetIO().BackendPlatformUserData)
     ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext(context_);
 }
 
+void Toolbar::Panel::close() {
+  if (context) {
+    ImGui::SetCurrentContext(context);
+    if (ImGui::GetIO().BackendPlatformUserData)
+      ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext(context);
+  }
+  if (view)
+    SDL_Metal_DestroyView(view);
+  if (window)
+    SDL_DestroyWindow(window);
+  *this = {};
+}
+
+void Toolbar::open(MacMenu::Action action) {
+  auto& panel = panels_[action];
+  if (panel.window) {
+    SDL_RestoreWindow(panel.window);
+    if (!SDL_GetHintBoolean(SDL_HINT_MAC_BACKGROUND_APP, false))
+      SDL_RaiseWindow(panel.window);
+    return;
+  }
+  const int height = action == MacMenu::Camera ? 210 : action == MacMenu::Playback ? 330 : 600;
+  panel.window = SDL_CreateWindow(MacMenu::titles[action], 420, height,
+      SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+  if (panel.window) {
+    SDL_SetWindowMinimumSize(panel.window, 390, 180);
+    panel.view = SDL_Metal_CreateView(panel.window);
+  }
+  if (panel.view) {
+    auto layer = static_cast<CA::MetalLayer*>(SDL_Metal_GetLayer(panel.view));
+    layer->setDevice(atlas_->device());
+    layer->setPixelFormat(MTL::PixelFormatBGRA8Unorm);
+    ImGui::SetCurrentContext(context_);
+    panel.context = ImGui::CreateContext(ImGui::GetIO().Fonts);
+    ImGui::SetCurrentContext(panel.context);
+    ImGui::GetIO().IniFilename = nullptr;
+    Controls::configure();
+    if (ImGui_ImplSDL3_InitForMetal(panel.window))
+      return;
+  }
+  SDL_Log("Could not open %s: %s", MacMenu::titles[action], SDL_GetError());
+  panel.close();
+}
+
 bool Toolbar::handle(const SDL_Event& event) {
+  if (auto window = SDL_GetWindowFromEvent(&event)) {
+    for (auto& panel : panels_) {
+      if (panel.window != window)
+        continue;
+      if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+        panel.close();
+      } else {
+        ImGui::SetCurrentContext(panel.context);
+        ImGui_ImplSDL3_ProcessEvent(&event);
+      }
+      return true;
+    }
+  }
   ImGui::SetCurrentContext(context_);
   ImGui_ImplSDL3_ProcessEvent(&event);
   auto& io = ImGui::GetIO();
@@ -56,139 +118,111 @@ bool Toolbar::handle(const SDL_Event& event) {
   }
 }
 
-void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
+void Toolbar::terrainPanel(SimulationSettings& settings) {
+  ImGui::Text("%d × %d × %d cells", settings.grid.width, settings.grid.width, settings.grid.height);
+  ImGui::BeginDisabled(terrainAction != TerrainAction::None);
+  if (ImGui::Button("Open terrain..."))
+    terrainAction = TerrainAction::Load;
+  ImGui::SameLine();
+  ImGui::BeginDisabled(settings.mode != SimulationMode::Weather || settings.reset);
+  if (ImGui::Button("Save terrain..."))
+    terrainAction = TerrainAction::Save;
+  ImGui::EndDisabled();
+  ImGui::TextDisabled("Loading restarts weather and pauses.");
+  ImGui::SeparatorText("Environments");
+  for (const auto& environment : TerrainFile::environments) {
+    if (ImGui::Button(environment.label, {-1, 0})) {
+      environmentPath = environment.path();
+      terrainAction = TerrainAction::Load;
+    }
+  }
+  ImGui::SeparatorText("Generate terrain");
+  for (int width : {64, 128, 256}) {
+    for (int height : {32, 64, 128}) {
+      GridSize grid{width, height};
+      if (!grid.supported())
+        continue;
+      char label[48];
+      std::snprintf(label, sizeof(label), "%d × %d × %d", width, width, height);
+      if (ImGui::Button(label, {-1, 0})) {
+        generatedGrid = grid;
+        terrainAction = TerrainAction::Generated;
+      }
+    }
+  }
+  ImGui::EndDisabled();
+}
+
+void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const OrbitCamera& defaultCamera) {
+  auto resetCamera = [&] { camera = defaultCamera; };
+  while (auto action = MacMenu::poll()) {
+    switch (*action) {
+    case MacMenu::TogglePlay: paused = !paused; break;
+    case MacMenu::Step: settings.stepOnce = paused; break;
+    case MacMenu::Restart: settings.reset = true; break;
+    case MacMenu::Weather: settings.selectMode(SimulationMode::Weather); break;
+    case MacMenu::Pulse:
+      settings.selectMode(SimulationMode::Acoustic);
+      open(MacMenu::Playback);
+      break;
+    case MacMenu::Load:
+    case MacMenu::Save:
+      if (terrainAction == TerrainAction::None)
+        terrainAction = *action == MacMenu::Load ? TerrainAction::Load : TerrainAction::Save;
+      break;
+    case MacMenu::Grid: showGrid = !showGrid; break;
+    case MacMenu::Fly: camera.toggleFree(); break;
+    case MacMenu::ResetCamera: resetCamera(); break;
+    default: open(*action); break;
+    }
+  }
+
+  // The main context owns the shared font atlas and must begin each frame first.
   ImGui::SetCurrentContext(context_);
   ImGui_ImplSDL3_NewFrame();
   ImGui::NewFrame();
-  const float width = ImGui::GetIO().DisplaySize.x;
-  bool compact = width < 760;
-  auto openPage = [&](int page) {
-    showSimulation_ = true;
-    requestedPage_ = page;
-  };
-  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2{8, 10});
-  if (ImGui::BeginMainMenuBar()) {
-    Controls::brand(compact);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2{8, 6});
-    if (ImGui::BeginMenu("Simulation")) {
-      if (ImGui::MenuItem("Controls", nullptr, showSimulation_))
-        showSimulation_ = !showSimulation_;
-      if (settings.mode == SimulationMode::Weather) {
-        ImGui::Separator();
-        constexpr const char* entries[] = {"Presets and wind", "Humidity and temperature",
-                                            "Surface, rain and pressure", "Display settings",
-                                            "Grid and diagnostics"};
-        for (int i = 0; i < PageCount; ++i)
-          if (ImGui::MenuItem(entries[i]))
-            openPage(i);
-      }
-      ImGui::Separator();
-      if (ImGui::BeginMenu("Mode")) {
-        if (ImGui::MenuItem("Weather", nullptr, settings.mode == SimulationMode::Weather))
-          settings.selectMode(SimulationMode::Weather);
-        if (ImGui::MenuItem("Pressure pulse", nullptr, settings.mode == SimulationMode::Acoustic)) {
-          settings.selectMode(SimulationMode::Acoustic);
-          showSimulation_ = true;
-        }
-        ImGui::EndMenu();
-      }
-      if (ImGui::MenuItem(paused ? "Play" : "Pause", "Space"))
-        paused = !paused;
-      if (ImGui::MenuItem("Step forward", "Right", false, paused))
-        settings.stepOnce = true;
-      if (ImGui::MenuItem("Restart", "R"))
-        settings.reset = true;
-      ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("Terrain", terrainAction == TerrainAction::None)) {
-      ImGui::TextDisabled("%d x %d x %d cells", settings.grid.width, settings.grid.width,
-                          settings.grid.height);
-      if (ImGui::BeginMenu("Environments")) {
-        for (const auto& environment : TerrainFile::environments) {
-          if (ImGui::MenuItem(environment.label)) {
-            environmentPath = environment.path();
-            terrainAction = TerrainAction::Load;
-          }
-        }
-        ImGui::EndMenu();
-      }
-      if (ImGui::MenuItem("Load terrain..."))
-        terrainAction = TerrainAction::Load;
-      if (ImGui::MenuItem("Save terrain...", nullptr, false,
-                          settings.mode == SimulationMode::Weather && !settings.reset))
-        terrainAction = TerrainAction::Save;
-      if (ImGui::BeginMenu("Generate terrain")) {
-        for (int widthCells : {64, 128, 256}) {
-          for (int layers : {32, 64, 128}) {
-            const GridSize grid{widthCells, layers};
-            if (!grid.supported())
-              continue;
-            char label[48];
-            std::snprintf(label, sizeof(label), "%d x %d x %d", widthCells, widthCells, layers);
-            const bool selected = !settings.weather.loadedTerrain && settings.grid == grid;
-            if (ImGui::MenuItem(label, nullptr, selected)) {
-              generatedGrid = grid;
-              terrainAction = TerrainAction::Generated;
-            }
-          }
-        }
-        ImGui::EndMenu();
-      }
-      ImGui::Separator();
-      ImGui::TextDisabled("Loading restarts weather and pauses.");
-      ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("View")) {
-      if (ImGui::BeginMenu("Overlay")) {
-        drawOverlayChoices(settings);
-        ImGui::EndMenu();
-      }
-      if (ImGui::MenuItem("Display settings", nullptr, false, settings.mode == SimulationMode::Weather))
-        openPage(Display);
-      ImGui::MenuItem("Cell wireframe", nullptr, &showGrid);
-      ImGui::Separator();
-      if (ImGui::MenuItem("Free flight", "F", camera.isFree()))
-        camera.toggleFree();
-      ImGui::TextDisabled(camera.isFree() ? "WASD to move, Q/E down/up" : "Drag to orbit, scroll to zoom");
-      ImGui::Separator();
-      ImGui::MenuItem("Performance", nullptr, &showStats_);
-      ImGui::EndMenu();
-    }
-    if (!compact)
-      ImGui::MenuItem("Performance", nullptr, &showStats_);
-    const bool clock = width >= 660 && settings.mode == SimulationMode::Weather;
-    ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), width - (clock ? 280.f : 216.f)));
-    if (clock) {
-      int seconds = int(settings.weather.time);
-      ImGui::TextDisabled("%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
-      Controls::hint("Elapsed simulation time");
-    }
-    ImGui::SetCursorPosY(4);
-    if (width >= 510 && ImGui::Button("Controls"))
-      showSimulation_ = !showSimulation_;
-    if (width >= 420) {
-      ImGui::SetCursorPosY(4);
-      ImGui::BeginDisabled(!paused);
-      if (ImGui::Button("Step"))
-        settings.stepOnce = true;
-      ImGui::EndDisabled();
-      Controls::hint("Advance one step while paused (Right arrow)");
-      ImGui::SetCursorPosY(4);
-      if (Controls::primary(paused ? "Play" : "Pause", 68))
-        paused = !paused;
-      Controls::hint("Space");
-    }
+
+  for (int i = 0; i < MacMenu::PanelCount; ++i) {
+    auto& panel = panels_[i];
+    if (!panel.window || (SDL_GetWindowFlags(panel.window) & SDL_WINDOW_MINIMIZED))
+      continue;
+    ImGui::SetCurrentContext(panel.context);
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+    ImGui::SetNextWindowPos({0, 0});
+    ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
+    ImGui::Begin(MacMenu::titles[i], nullptr, ImGuiWindowFlags_NoTitleBar |
+                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
     ImGui::PopStyleVar();
-    ImGui::EndMainMenuBar();
+    switch (i) {
+    case MacMenu::Performance:
+      ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {4, 1});
+      performancePanel();
+      ImGui::PopStyleVar();
+      break;
+    case MacMenu::Terrain: terrainPanel(settings); break;
+    case MacMenu::Camera: {
+      bool freeFlight = camera.isFree();
+      if (ImGui::Checkbox("Free flight", &freeFlight))
+        camera.toggleFree();
+      ImGui::TextWrapped(camera.isFree() ? "Drag to look around. Move with WASD and use Q/E to descend or climb."
+                                         : "Drag to orbit and scroll to zoom.");
+      if (ImGui::Button("Reset camera"))
+        resetCamera();
+      break;
+    }
+    default: simulationPanel(settings, static_cast<MacMenu::Action>(i)); break;
+    }
+    ImGui::End();
+    ImGui::Render();
   }
-  ImGui::PopStyleVar();
-  float legendLeft = 10;
-  if (showSimulation_) {
-    simulationPanel(settings);
-    legendLeft = legendStart_;
-  }
+  MacMenu::update(paused, settings.mode == SimulationMode::Weather, showGrid, camera.isFree(),
+                  terrainAction != TerrainAction::None, settings.reset);
+  ImGui::SetCurrentContext(context_);
   if (int overlay = settings.activeOverlay())
-    drawOverlayLegend(overlays[overlay], legendLeft);
+    drawOverlayLegend(overlays[overlay], 10);
+  ImGui::Render();
   if (settings.reset) {
     history_.frames.clear();
     renderSnapshot_ = {};
@@ -196,19 +230,44 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
     simulationSnapshot_ = {};
     hasSimulationSample_ = false;
   }
-  if (showStats_) {
-    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {4, 1});
-    if (Controls::inspector("Performance", showStats_, true))
-      performancePanel();
-    ImGui::End();
-    ImGui::PopStyleVar();
-  }
-  ImGui::Render();
 }
 
 void Toolbar::draw(MTL::RenderCommandEncoder* encoder, MTL::Texture* target) {
   ImGui::SetCurrentContext(context_);
+  encode(encoder, target);
+}
+
+void Toolbar::drawPanels(MTL::CommandBuffer* command, MTL::RenderPipelineState* pipeline,
+                         StageProfiler* profile) {
+  for (auto& panel : panels_) {
+    if (!panel.window || (SDL_GetWindowFlags(panel.window) & SDL_WINDOW_MINIMIZED))
+      continue;
+    ImGui::SetCurrentContext(panel.context);
+    auto layer = static_cast<CA::MetalLayer*>(SDL_Metal_GetLayer(panel.view));
+    auto drawable = layer->nextDrawable();
+    if (!drawable)
+      continue;
+    auto pass = MTL::RenderPassDescriptor::renderPassDescriptor();
+    auto color = pass->colorAttachments()->object(0);
+    color->setTexture(drawable->texture());
+    color->setLoadAction(MTL::LoadActionClear);
+    color->setStoreAction(MTL::StoreActionStore);
+    if (profile)
+      profile->render(pass, Stage::UI);
+    auto encoder = command->renderCommandEncoder(pass);
+    encoder->setLabel(metalLabel(SDL_GetWindowTitle(panel.window)));
+    encoder->setRenderPipelineState(pipeline);
+    encode(encoder, drawable->texture());
+    encoder->endEncoding();
+    command->presentDrawable(drawable);
+  }
+  ImGui::SetCurrentContext(context_);
+}
+
+void Toolbar::encode(MTL::RenderCommandEncoder* encoder, MTL::Texture* target) {
   auto* data = ImGui::GetDrawData();
+  if (!data || data->DisplaySize.x <= 0 || data->DisplaySize.y <= 0)
+    return;
   static_assert(sizeof(ImDrawVert) == 20 && sizeof(ImDrawIdx) == 2);
   encoder->setVertexBytes(&data->DisplaySize, sizeof(ImVec2), 1);
   encoder->setFragmentTexture(atlas_.get(), 0);

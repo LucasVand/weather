@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Weather LANGUAGES CXX)
+project(Weather LANGUAGES CXX OBJCXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     message(FATAL_ERROR "Weather requires macOS and Metal")
@@ -40,8 +40,10 @@ add_executable(weather
     src/ui/simulation_panel.cpp
     src/ui/overlays.cpp
     src/ui/toolbar.cpp
+    src/ui/mac_menu.mm
     src/ui/performance_panel.cpp)
-target_link_libraries(weather PRIVATE weather_core weather_controls SDL3::SDL3)
+set_source_files_properties(src/ui/mac_menu.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+target_link_libraries(weather PRIVATE "-framework AppKit" weather_core weather_controls SDL3::SDL3)
 
 add_executable(weather_check tests/weather_check.cpp src/gpu/metal.cpp)
 target_link_libraries(weather_check PRIVATE weather_core)

@@ -1,6 +1,6 @@
 # Weather
 
-A macOS weather simulation built with C++20, SDL3, Metal-cpp and Dear ImGui. The default world has 128 × 128 horizontal cells and 64 vertical layers. Each cell spans 100 m and a solver step advances two simulated seconds.
+A macOS weather simulation built with C++20, SDL3, Metal-cpp, AppKit and Dear ImGui. The default world has 128 × 128 horizontal cells and 64 vertical layers. Each cell spans 100 m and a solver step advances two simulated seconds.
 
 ## Build and run
 
@@ -17,19 +17,29 @@ Run `./build/release/weather` or `./build/debug/weather`. Debug disables optimiz
 
 Use `--no-focus` to open the window without taking keyboard focus. For a single test frame, run `./build/release/weather --no-focus --single-frame`.
 
-The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit, scroll to zoom and press Home to reset the camera. Choose **View → Free flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Home restores the default orbit view.
+The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit, scroll to zoom and press Home to reset the camera. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Home restores the default orbit view.
 
-Click **Controls** for simulation settings or jump to a tab from **Simulation**. Drag a slider or double-click its value to type. The clock shows elapsed simulation time. **Data** includes grid dimensions and diagnostics. **Run diagnostics** is off by default. It samples the water budget and velocity divergence up to twice per second and only refreshes a paused simulation when needed. Water drift uses the first sample after enabling diagnostics or resetting the world as its baseline.
+Open panels from the macOS menu bar. Each opens in a separate resizable window. Select it again to bring it forward. Closing a panel leaves the simulation running. Drag a slider or double-click its value to type.
+
+| Menu | Windows |
+| --- | --- |
+| Simulation | ⌘1 Playback and elapsed time, ⌘2 Presets and Wind, ⌘3 Humidity and Temperature, ⌘4 Surface, Rain and Pressure, ⌘5 Grid and Diagnostics |
+| Terrain | ⌘6 Terrain Library, ⌘O Open Terrain, ⌘S Save Terrain |
+| View | ⌘7 Display and Overlays, ⌘8 Camera, ⌘9 Performance |
+
+Use ⌘P to play or pause, ⌘. to step while paused and ⌘R to restart from any panel.
+
+**Run diagnostics** is off by default. It samples the water budget and velocity divergence up to twice per second and only refreshes a paused simulation when needed. Water drift uses the first sample after enabling diagnostics or resetting the world as its baseline.
 
 Each build directory contains a clangd `compile_commands.json` and the precompiled `sky.metallib`. Run `ctest --preset release` or `ctest --preset debug` for the solver regression suite and a one-frame render. The tests require Metal and the render test opens a window.
 
 ## Simulation conditions
 
-In weather mode, open **Controls → Profiles**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply and restart** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
+In weather mode, open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply and restart** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
 
 ### Weather presets
 
-Choose **Controls → Wind → Weather preset**, then **Apply and restart** and resume playback. Wind and surface exchange respond immediately. A reset applies both starting profiles. Editing the preset controls shows **Custom**. Presets preserve terrain, time of day, surface and rain parameters, and view settings.
+Choose **Simulation → Presets and Wind → Weather preset**, then **Apply and restart** and resume playback. Wind and surface exchange respond immediately. A reset applies both starting profiles. Editing the preset controls shows **Custom**. Presets preserve terrain, time of day, surface and rain parameters, and view settings.
 
 | Preset | What to look for |
 | --- | --- |
@@ -51,9 +61,9 @@ The [presets](src/simulation/weather_presets.hpp) configure air and wind without
 - **Wind shear** blends the horizontal background wind vectors from the floor to the upper altitude. The rain band uses westerlies of 2 m/s at the floor and 8 m/s at 5 km, parallel to the band. It targets 7 m/s peak inflow, 5 km circulation depth and a 60 s response. Along-band wind adjusts over 180 s.
 - **Surface drag** in Parameters slows horizontal flow at ground-contact cells. It uses the surface material's exchange coefficient and local speed. Set it to zero to disable friction.
 
-To inspect the rain band, select **Controls → Display → Overlay → Wind speed**, enable **Single arrow layer** and compare layer 16 (1.65 km) with layer 48 (4.85 km) on a grid at least 64 layers tall. Cyan arrows indicate northward flow and orange arrows southward for a north-south circulation. For east-west circulation the same colors indicate eastward and westward. White indicates a small component on the selected axis. The volume colors still show total speed throughout the world.
+To inspect the rain band, select **View → Display and Overlays → Overlay → Wind speed**, enable **Single arrow layer** and compare layer 16 (1.65 km) with layer 48 (4.85 km) on a grid at least 64 layers tall. Cyan arrows indicate northward flow and orange arrows southward for a north-south circulation. For east-west circulation the same colors indicate eastward and westward. White indicates a small component on the selected axis. The volume colors still show total speed throughout the world.
 
-**Controls → Physics** provides three live multipliers. Zero disables each process independently.
+**Simulation → Surface, Rain and Pressure** provides three live multipliers. Zero disables each process independently.
 
 - **Boundary mixing** exchanges heat, vapour and cloud droplets vertically within 1.2 km of local terrain or mapped water. Wind and unstable temperature gradients increase mixing. Ground height is cached at reset and does not track partial liquid levels.
 - **Cloud entrainment** exchanges heat and moisture across cloud gradients, especially near updrafts. Diluted droplets can evaporate during the next saturation adjustment.
@@ -61,19 +71,19 @@ To inspect the rain band, select **Controls → Display → Overlay → Wind spe
 
 Wind direction is the bearing the air comes from, clockwise from north (+Z). A wind from 270° blows east (+X). Air starts calm and the pressure solver redirects flow around terrain. The 2D cross-section uses only the east-west component.
 
-**Controls → Physics** controls surface energy and evaporation. The [surface model](shaders/simulation/surface.metal) tracks temperature separately from the air. It accounts for material albedo, thermal capacity, wetness, evaporation, wind, radiative cooling and heat exchange with the air and underlying ground. Direct sunlight uses the previous lighting update, including cloud and terrain shadows. Steps batched together share that shadow field. Coefficients are illustrative and snow does not melt.
+**Simulation → Surface, Rain and Pressure** controls surface energy and evaporation. The [surface model](shaders/simulation/surface.metal) tracks temperature separately from the air. It accounts for material albedo, thermal capacity, wetness, evaporation, wind, radiative cooling and heat exchange with the air and underlying ground. Direct sunlight uses the previous lighting update, including cloud and terrain shadows. Steps batched together share that shadow field. Coefficients are illustrative and snow does not melt.
 
-Water up to 10 mm deep on land darkens the top face and adds a view-dependent sky reflection and sun highlight. Deeper pools use volumetric water. **Controls → Display → Water height** exaggerates pool depths after this threshold. The Liquid water overlay shows the simulated amount, including thin films.
+Water up to 10 mm deep on land darkens the top face and adds a view-dependent sky reflection and sun highlight. Deeper pools use volumetric water. **View → Display and Overlays → Water height** exaggerates pool depths after this threshold. The Liquid water overlay shows the simulated amount, including thin films.
 
 ## Terrain files
 
-Use **Terrain → Save terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Load terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Terrain → Generate terrain** creates a procedural world at the selected size. Both actions restart the simulation paused.
+Use **Terrain → Save Terrain…** in weather mode to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. **Terrain → Terrain Library → Generate terrain** creates a procedural world at the selected size. Both actions restart the simulation paused.
 
 Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. Files must contain both air and solid ground. Loading uses the exact stored dimensions and material IDs. Unsupported sizes are rejected before replacing the current map.
 
 ### Included environments
 
-Choose **Terrain → Environments** to open any of the [nine gzip maps](terrain/). The number before each name is its original width.
+Choose **Terrain → Terrain Library → Environments** to open any of the [nine gzip maps](terrain/). The number before each name is its original width.
 
 | Width | Native span × height | Maps |
 | --- | --- | --- |
@@ -83,7 +93,7 @@ Choose **Terrain → Environments** to open any of the [nine gzip maps](terrain/
 
 ### Runtime grid sizes
 
-One executable supports all eight grid sizes. The Terrain menu lists horizontal dimensions first and vertical layers last. Each cell remains 100 m on a side.
+One executable supports all eight grid sizes. The Terrain Library lists horizontal dimensions first and vertical layers last. Each cell remains 100 m on a side.
 
 | Horizontal grid | Vertical layers |
 | --- | --- |
@@ -121,7 +131,7 @@ See the [project audit](docs/Project_Audit.md) for allocation costs, rendering c
 1. The application collects completed GPU work, processes input and decides how many physics steps to run.
 2. Each weather step transports heat and moisture, solves pressure, projects velocity, settles rain and transfers liquid. Lighting and volume occupancy run once after the batch. Changing the hour or extinction also refreshes lighting while paused.
 3. A weather reset waits for initialized terrain before rebuilding the mesh. Camera movement reuses the mesh. Each 3D weather frame rasterizes terrain color and depth before tracing clouds and water.
-4. The renderer draws the sky, selected scene, optional guides and toolbar. GPU sampling measures simulation and rendering passes separately. With sampling off, the scene uses a shared render encoder. The Performance panel can show average durations in milliseconds or as a percentage of average frame time. Timings may overlap.
+4. The renderer draws the sky, selected scene, optional guides and open panels. GPU sampling measures simulation and rendering passes separately. With sampling off, the scene uses a shared render encoder. The Performance panel can show average durations in milliseconds or as a percentage of average frame time. Timings may overlap.
 
 ## Extending the project
 

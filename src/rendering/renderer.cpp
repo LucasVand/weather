@@ -207,9 +207,11 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
       drawLines(begin(Stage::Grid), scene, Stage::Grid, surface);
     drawLines(begin(Stage::Bounds), scene, Stage::Bounds, surface);
   }
-  scene.toolbar.draw(begin(Stage::UI), target);
+  if (settings.activeOverlay())
+    scene.toolbar.draw(begin(Stage::UI), target);
   if (!profile)
     encoder->popDebugGroup();
   encoder->endEncoding();
+  scene.toolbar.drawPanels(command, pipelines_[size_t(Stage::UI)].get(), profile);
   return true;
 }

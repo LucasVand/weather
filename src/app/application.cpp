@@ -118,7 +118,7 @@ int Application::run(bool singleFrame) {
       return 0;
     lastInput = eventStart;
     terrainMenu();
-    toolbar_.frame(settings_, camera_);
+    toolbar_.frame(settings_, camera_, OrbitCamera(world_.center(), world_.radius()));
     const auto waitStart = SDL_GetTicksNS();
     perf_.events.record((waitStart - eventStart) * 1e-6);
     auto drawable = layer_->nextDrawable();

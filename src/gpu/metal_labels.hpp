@@ -129,7 +129,7 @@ inline NS::String* stageLabel(Stage stage) {
   case Stage::Bounds:
     return metalLabel("Overlay / World bounds and distance ticks");
   case Stage::UI:
-    return metalLabel("ImGui / Toolbar and panels");
+    return metalLabel("ImGui / UI per window");
   case Stage::PressureSolve:
     return metalLabel("Pressure / Complete solve");
   case Stage::Count:

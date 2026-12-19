@@ -21,8 +21,6 @@ int main(int argc, char** argv) {
   }
   auto window = SDL_CreateWindow(
       "Weather", 960, 540, SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-  if (noFocus)
-    SDL_ResetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN);
   auto view = window ? SDL_Metal_CreateView(window) : nullptr;
   int status = 1;
   if (view) {

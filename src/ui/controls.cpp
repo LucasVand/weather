@@ -13,7 +13,7 @@ void configure() {
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   io.ConfigNavCaptureKeyboard = false;
   const char* face = "/System/Library/Fonts/Supplemental/Arial.ttf";
-  if (std::filesystem::exists(face)) {
+  if (io.Fonts->Fonts.empty() && std::filesystem::exists(face)) {
     ImFontConfig config;
     config.RasterizerDensity = 2;
     io.Fonts->AddFontFromFileTTF(face, 16, &config);
@@ -45,22 +45,6 @@ void configure() {
     c[index] = {0.11f, 0.36f, 0.37f, 1};
 }
 
-void brand(bool compact) {
-  auto p = ImGui::GetCursorScreenPos();
-  auto* draw = ImGui::GetWindowDrawList();
-  float x = p.x + 11, y = p.y + ImGui::GetFrameHeight() / 2;
-  auto cloud = ImGui::GetColorU32(mint);
-  draw->AddCircleFilled({x + 6, y - 5}, 5, IM_COL32(255, 204, 107, 255));
-  draw->AddCircleFilled({x, y}, 6, cloud);
-  for (float dx : {-6.f, 6.f})
-    draw->AddCircleFilled({x + dx, y + 3}, 4, cloud);
-  draw->AddRectFilled({x - 6, y + 2}, {x + 6, y + 7}, cloud);
-  ImGui::Dummy({22, ImGui::GetFrameHeight()});
-  if (!compact)
-    ImGui::TextColored(mint, "Weather");
-  ImGui::Separator();
-}
-
 bool primary(const char* label, float width) {
   ImGui::PushStyleColor(ImGuiCol_Text, ink);
   ImGui::PushStyleColor(ImGuiCol_Button, mint);
@@ -69,20 +53,6 @@ bool primary(const char* label, float width) {
   bool clicked = ImGui::Button(label, {width, 0});
   ImGui::PopStyleColor(4);
   return clicked;
-}
-
-bool inspector(const char* title, bool& open, bool right) {
-  auto& viewport = *ImGui::GetMainViewport();
-  auto size = viewport.WorkSize;
-  // Include the menu on first appearance, before WorkSize updates.
-  float top = std::max(36.f, viewport.WorkPos.y) + 10;
-  float height = std::max(120.f, viewport.Size.y - top - 10);
-  float width = std::max(300.f, size.x - 20);
-  ImGui::SetNextWindowPos({right ? size.x - 10 : 10, top}, ImGuiCond_FirstUseEver,
-                          {right ? 1.f : 0.f, 0});
-  ImGui::SetNextWindowSizeConstraints({std::min(width, 370.f), 120}, {width, height});
-  ImGui::SetNextWindowSize({390, std::min(height, 640.f)}, ImGuiCond_FirstUseEver);
-  return ImGui::Begin(title, &open, ImGuiWindowFlags_NoCollapse);
 }
 
 void hint(const char* text) {

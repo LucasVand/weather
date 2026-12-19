@@ -242,37 +242,28 @@ void drawRainAndPressure(SimulationSettings& settings) {
 
 } // namespace
 
-void Toolbar::simulationPanel(SimulationSettings& settings) {
-  if (requestedPage_ >= 0)
-    ImGui::SetNextWindowFocus();
-  if (!Controls::inspector("Simulation controls", showSimulation_)) {
-    ImGui::End();
+void Toolbar::simulationPanel(SimulationSettings& settings, MacMenu::Action active) {
+  const bool weather = settings.mode == SimulationMode::Weather;
+  if (!weather && active != MacMenu::Playback) {
+    ImGui::TextWrapped("Switch to Weather Mode in the Simulation menu to use these controls.");
     return;
   }
-
-  auto pos = ImGui::GetWindowPos();
-  auto size = ImGui::GetWindowSize();
-  auto screen = ImGui::GetIO().DisplaySize;
-  legendStart_ = pos.x < 460 && pos.y + size.y > screen.y - 96 && pos.x + size.x < screen.x - 180
-                     ? pos.x + size.x + 10 : 10;
-
-  int active = Wind;
-  const bool weather = settings.mode == SimulationMode::Weather;
-  if (weather && ImGui::BeginTabBar("Controls")) {
-    for (int page = 0; page < PageCount; ++page) {
-      auto flags = requestedPage_ == page ? ImGuiTabItemFlags_SetSelected : 0;
-      if (ImGui::BeginTabItem(pages[page], nullptr, flags)) {
-        active = page;
-        ImGui::EndTabItem();
-      }
+  if (active == MacMenu::Playback) {
+    if (weather) {
+      int seconds = int(settings.weather.time);
+      ImGui::Text("Elapsed   %02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
     }
-    ImGui::EndTabBar();
-    requestedPage_ = -1;
-  }
-
-  // Keep playback and restart reachable even on tall grids.
-  float footer = 2 * ImGui::GetFrameHeightWithSpacing();
-  if (ImGui::BeginChild(weather ? pages[active] : "Pulse", {0, -footer})) {
+    if (Controls::primary(paused ? "Play" : "Pause", 100))
+      paused = !paused;
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!paused);
+    if (ImGui::Button("Step"))
+      settings.stepOnce = true;
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Restart"))
+      settings.reset = true;
+    Controls::slider("Steps per frame", &settings.stepsPerFrame, 1, 4, "%d");
     if (!weather) {
       ImGui::SeparatorText("Pressure pulse");
       int percent = int(settings.pulseAmplitude * 100 + 0.5f);
@@ -281,44 +272,46 @@ void Toolbar::simulationPanel(SimulationSettings& settings) {
         settings.reset = true;
       }
       Controls::slider("Pressure gain", &settings.pressureGain, 6, 24, "%.1f");
-    } else {
-      switch (active) {
-      case Wind:
-        drawConditions(settings);
-        break;
-      case Profiles:
-        drawProfiles(settings);
-        drawInitialConditions(settings);
-        break;
-      case Physics:
-        drawForcing(settings);
-        drawRainAndPressure(settings);
-        break;
-      case Display:
-        drawWeatherView(settings);
-        break;
-      case Data: {
-        auto grid = settings.grid;
-        ImGui::SeparatorText("Grid");
-        ImGui::Text("%d × %d × %d cells   ·   %d m per cell", grid.width, grid.width,
-                    grid.height, CellMetres);
-        ImGui::Text("%.1f km wide   ·   %.1f km high   ·   %d s per step",
-                    grid.width / double(CellsPerKm), grid.height / double(CellsPerKm), StepSeconds);
-        ImGui::SeparatorText("Diagnostics");
-        ImGui::Checkbox("Run diagnostics", &settings.diagnosticsEnabled);
-        if (settings.diagnosticsEnabled) {
-          ImGui::TextWrapped("%s", settings.diagnostics[0] ? settings.diagnostics : "Sampling...");
-          ImGui::TextDisabled("Drift since first sample or restart");
-        }
-        break;
+    }
+    return;
+  }
+  const bool apply = active == MacMenu::Wind || active == MacMenu::Profiles;
+  if (ImGui::BeginChild("Parameters", {0, apply ? -ImGui::GetFrameHeightWithSpacing() : 0})) {
+    switch (active) {
+    case MacMenu::Wind:
+      drawConditions(settings);
+      break;
+    case MacMenu::Profiles:
+      drawProfiles(settings);
+      drawInitialConditions(settings);
+      break;
+    case MacMenu::Physics:
+      drawForcing(settings);
+      drawRainAndPressure(settings);
+      break;
+    case MacMenu::Display:
+      ImGui::Checkbox("Cell wireframe", &showGrid);
+      drawWeatherView(settings);
+      break;
+    case MacMenu::Data: {
+      auto grid = settings.grid;
+      ImGui::SeparatorText("Grid");
+      ImGui::Text("%d × %d × %d cells   ·   %d m per cell", grid.width, grid.width,
+                  grid.height, CellMetres);
+      ImGui::Text("%.1f km wide   ·   %.1f km high   ·   %d s per step",
+                  grid.width / double(CellsPerKm), grid.height / double(CellsPerKm), StepSeconds);
+      ImGui::SeparatorText("Diagnostics");
+      ImGui::Checkbox("Run diagnostics", &settings.diagnosticsEnabled);
+      if (settings.diagnosticsEnabled) {
+        ImGui::TextWrapped("%s", settings.diagnostics[0] ? settings.diagnostics : "Sampling...");
+        ImGui::TextDisabled("Drift since first sample or restart");
       }
-      }
+      break;
+    }
+    default: break;
     }
   }
   ImGui::EndChild();
-  Controls::slider("Steps per frame", &settings.stepsPerFrame, 1, 4, "%d");
-  if (Controls::primary(weather && (active == Wind || active == Profiles)
-                            ? "Apply and restart" : "Restart simulation", -1))
+  if (apply && Controls::primary("Apply and restart", -1))
     settings.reset = true;
-  ImGui::End();
 }
