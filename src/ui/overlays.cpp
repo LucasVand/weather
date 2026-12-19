@@ -27,12 +27,12 @@ static ImU32 stopColor(int index) {
   return ImGui::ColorConvertFloat4ToU32({c.r, c.g, c.b, 1});
 }
 
-void drawOverlayLegend(const OverlayInfo& info) {
+void drawOverlayLegend(const OverlayInfo& info, float offset) {
   const auto display = ImGui::GetIO().DisplaySize;
-  const float width = std::min(450.f, display.x - 20);
+  const float width = std::min(450.f, display.x - offset - 10);
   if (width < 120) return;
 
-  ImGui::SetNextWindowPos({10, display.y - 10}, ImGuiCond_Always, {0, 1});
+  ImGui::SetNextWindowPos({offset, display.y - 10}, ImGuiCond_Always, {0, 1});
   ImGui::SetNextWindowSize({width, 86});
   ImGui::Begin("Overlay legend", nullptr, ImGuiWindowFlags_NoDecoration |
       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoFocusOnAppearing |

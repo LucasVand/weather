@@ -47,7 +47,7 @@ void Toolbar::refreshPerformance() {
 }
 
 void Toolbar::performancePanel() {
-  ImGui::TextUnformatted("Average window");
+  ImGui::TextUnformatted("Average over");
   auto option = [&](const char* label, float seconds) {
     ImGui::SameLine();
     if (ImGui::RadioButton(label, history_.seconds == seconds)) {
@@ -58,12 +58,12 @@ void Toolbar::performancePanel() {
   option("0.5 s", 0.5f);
   option("2.5 s", 2.5f);
   option("5 s", 5.f);
-  if (!fps_) {
-    ImGui::TextUnformatted("Collecting timings...");
-    return;
+  if (fps_) {
+    ImGui::Text("%.1f FPS      %.1f steps/s", fps_, steps_);
+    ImGui::TextDisabled("%.2f ms per frame     %.2f ms peak", 1000 / fps_, peak_);
+  } else {
+    ImGui::TextDisabled("Collecting timings...");
   }
-  ImGui::Text("%.1f FPS    %.1f steps/s    %s", fps_, steps_, paused ? "Paused" : "Running");
-  ImGui::Text("Frame  %.2f ms avg    %.2f ms peak", 1000 / fps_, peak_);
   ImGui::BeginDisabled(!available_);
   if (ImGui::Checkbox("GPU sampling", &gpuSampling_)) {
     gpuSimulation_ = gpuRender_ = {};
@@ -81,6 +81,10 @@ void Toolbar::performancePanel() {
   ImGui::Checkbox("% of avg frame", &framePercent_);
   if (!available_)
     ImGui::TextWrapped("Detailed Metal timestamps unavailable.");
+  else if (!gpuSampling_)
+    ImGui::TextDisabled("Enable GPU sampling for stage timings.");
+  if (!fps_)
+    return;
   const double frameMs = 1000 / fps_;
   if (ImGui::BeginTable("FrameSummary", 3, ImGuiTableFlags_RowBg)) {
     ImGui::TableSetupColumn("Per frame", ImGuiTableColumnFlags_WidthStretch);
@@ -213,12 +217,6 @@ void Toolbar::performancePanel() {
     ImGui::EndTabItem();
   }
   ImGui::EndTabBar();
-  if (available_)
-    ImGui::TextDisabled(gpuSampling_ ? "Sampling every frame adds GPU overhead."
-                                     : "Detailed GPU sampling is off.");
   if (framePercent_)
-    ImGui::TextWrapped(
-        "Each average is relative to frame time. Overlapping timings can exceed 100%%.");
-  else
-    ImGui::TextDisabled("Rolling averages refresh every 0.5 s");
+    ImGui::TextWrapped("Overlapping timings can exceed 100%% of frame time.");
 }

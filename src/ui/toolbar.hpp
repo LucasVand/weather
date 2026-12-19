@@ -25,6 +25,10 @@ public:
 private:
   struct ImGuiContext* context_ = nullptr;
   NS::SharedPtr<MTL::Texture> atlas_;
+  enum Page { Wind, Profiles, Physics, Display, Data, PageCount };
+  static constexpr const char* pages[PageCount] = {"Wind", "Profiles", "Physics", "Display", "Data"};
+  float legendStart_ = 10;
+  int requestedPage_ = -1;
   bool showSimulation_ = false;
   void simulationPanel(SimulationSettings& settings);
   bool showStats_ = false;

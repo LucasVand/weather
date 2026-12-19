@@ -22,4 +22,4 @@ inline constexpr OverlayInfo overlays[] = {
 };
 
 void drawOverlayChoices(SimulationSettings& settings);
-void drawOverlayLegend(const OverlayInfo& info);
+void drawOverlayLegend(const OverlayInfo& info, float offset);
