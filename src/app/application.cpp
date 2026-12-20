@@ -1,6 +1,7 @@
 #include "app/application.hpp"
 #include "gpu/grid_memory.hpp"
 #include <algorithm>
+#include <cstdio>
 #include <time.h>
 
 bool Application::initialize(CA::MetalLayer* layer) {
@@ -22,6 +23,11 @@ bool Application::initialize(CA::MetalLayer* layer) {
     return fail(
         std::string("Could not load the compiled shaders. Rebuild Weather with CMake.\n\n") +
         (error ? error->localizedDescription()->utf8String() : WEATHER_SHADER_LIBRARY));
+  auto errors = WeatherPresets::reload();
+  if (!errors.empty())
+    std::fprintf(stderr, "Weather profiles: %s\n", errors.c_str());
+  if (int index = WeatherPresets::indexOf("default.json"); index >= 0)
+    WeatherPresets::scenarios[index].apply(settings_);
   if (!configureGrid({}))
     return false;
   perf_.stages.initialize(device_.get());

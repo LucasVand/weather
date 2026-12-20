@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "High wisps",
+  "description": "Wind shear stretches a thin humid layer near 4 km above dry lowlands.",
+  "minimumLayers": 64,
+  "humidityPercent": [
+    50.0,
+    44.0,
+    40.0,
+    63.0,
+    98.0,
+    59.0,
+    32.0,
+    25.0,
+    20.0,
+    18.0,
+    16.0,
+    15.0,
+    15.0,
+    15.0
+  ],
+  "temperatureC": [
+    15.0,
+    8.5,
+    2.0,
+    -4.5,
+    -11.0,
+    -17.5,
+    -24.0,
+    -30.5,
+    -37.0,
+    -43.5,
+    -50.0,
+    -56.5,
+    -63.0,
+    -69.5
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 3.0,
+      "fromDegrees": 200.0
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 4.99208021,
+      "fromDegrees": 247.329895
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 11.7678089,
+      "fromDegrees": 269.34729
+    },
+    {
+      "heightM": 5000,
+      "speedMps": 19.0,
+      "fromDegrees": 275.0
+    }
+  ],
+  "turbulence": 1.0,
+  "upperVariation": 1.5,
+  "convergence": 0.5,
+  "convergenceCenter": 50,
+  "convergenceDepth": 5100.0,
+  "convergenceZ": 1,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.0006,
+  "conversion": 0.018,
+  "fallSpeed": 7,
+  "hour": 10,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

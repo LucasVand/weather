@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "High rain clouds",
+  "description": "Converging winds lift a deep moist layer above the plain into a thick rain deck.",
+  "minimumLayers": 64,
+  "humidityPercent": [
+    65.0,
+    68.0,
+    85.0,
+    99.0,
+    98.0,
+    89.0,
+    35.0,
+    25.0,
+    20.0,
+    18.0,
+    16.0,
+    15.0,
+    15.0,
+    15.0
+  ],
+  "temperatureC": [
+    15.0,
+    8.5,
+    2.0,
+    -4.5,
+    -11.0,
+    -17.5,
+    -24.0,
+    -30.5,
+    -37.0,
+    -43.5,
+    -50.0,
+    -56.5,
+    -63.0,
+    -69.5
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 10.0,
+      "fromDegrees": 205.0
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 8.93469906,
+      "fromDegrees": 222.612183
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 9.82608414,
+      "fromDegrees": 260.626312
+    },
+    {
+      "heightM": 5100,
+      "speedMps": 14.0,
+      "fromDegrees": 285.0
+    }
+  ],
+  "turbulence": 1.0,
+  "upperVariation": 3.0,
+  "convergence": 1.79999995,
+  "convergenceCenter": 50,
+  "convergenceDepth": 5300.0,
+  "convergenceZ": 1,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.0006,
+  "conversion": 0.018,
+  "fallSpeed": 7,
+  "hour": 10,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

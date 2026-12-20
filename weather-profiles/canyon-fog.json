@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "Canyon fog",
+  "description": "Light winds move humid air through the valleys under a temperature inversion.",
+  "minimumLayers": 32,
+  "humidityPercent": [
+    100.0,
+    100.0,
+    75.0,
+    30.0,
+    23.0,
+    20.0,
+    18.0,
+    16.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0
+  ],
+  "temperatureC": [
+    9.0,
+    3.0,
+    8.0,
+    -1.0,
+    -9.0,
+    -16.0,
+    -23.0,
+    -30.0,
+    -37.0,
+    -44.0,
+    -50.0,
+    -56.0,
+    -63.0,
+    -69.0
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 4.0,
+      "fromDegrees": 210.0
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 4.0,
+      "fromDegrees": 210.0
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 4.0,
+      "fromDegrees": 210.0
+    },
+    {
+      "heightM": 6000,
+      "speedMps": 4.0,
+      "fromDegrees": 210.0
+    }
+  ],
+  "turbulence": 0.699999988,
+  "upperVariation": 0.0,
+  "convergence": 2.4000001,
+  "convergenceCenter": 50,
+  "convergenceDepth": 1800.0,
+  "convergenceZ": 0,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.0006,
+  "conversion": 0.018,
+  "fallSpeed": 7,
+  "hour": 10,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

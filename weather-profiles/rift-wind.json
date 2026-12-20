@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "Rift wind",
+  "description": "A brisk west-northwesterly wind lifts unstable air over the rift walls.",
+  "minimumLayers": 32,
+  "humidityPercent": [
+    53.0,
+    57.0,
+    66.0,
+    84.0,
+    94.0,
+    75.0,
+    40.0,
+    30.0,
+    25.0,
+    20.0,
+    20.0,
+    20.0,
+    20.0,
+    20.0
+  ],
+  "temperatureC": [
+    15.0,
+    10.0,
+    5.0,
+    0.0,
+    -7.0,
+    -14.0,
+    -21.0,
+    -28.0,
+    -35.0,
+    -42.0,
+    -49.0,
+    -56.0,
+    -63.0,
+    -70.0
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 11.0,
+      "fromDegrees": 290.0
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 11.0,
+      "fromDegrees": 290.0
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 11.0,
+      "fromDegrees": 290.0
+    },
+    {
+      "heightM": 6000,
+      "speedMps": 11.0,
+      "fromDegrees": 290.0
+    }
+  ],
+  "turbulence": 1.0,
+  "upperVariation": 0.0,
+  "convergence": 0.0,
+  "convergenceCenter": 50,
+  "convergenceDepth": 1500.0,
+  "convergenceZ": 0,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.0006,
+  "conversion": 0.018,
+  "fallSpeed": 7,
+  "hour": 10,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

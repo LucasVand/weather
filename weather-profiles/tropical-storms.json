@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "Tropical storms",
+  "description": "Warm moist inflow converges over the islands. Stronger winds aloft shear rising clouds.",
+  "minimumLayers": 64,
+  "humidityPercent": [
+    86.0,
+    90.0,
+    91.0,
+    88.0,
+    80.0,
+    65.0,
+    46.0,
+    35.0,
+    30.0,
+    25.0,
+    20.0,
+    20.0,
+    20.0,
+    20.0
+  ],
+  "temperatureC": [
+    27.0,
+    17.0,
+    9.0,
+    2.0,
+    -5.0,
+    -12.0,
+    -19.0,
+    -26.0,
+    -33.0,
+    -40.0,
+    -47.0,
+    -54.0,
+    -61.0,
+    -68.0
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 9.0,
+      "fromDegrees": 110.0
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 4.81589937,
+      "fromDegrees": 129.863678
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 6.6002965,
+      "fromDegrees": 241.946594
+    },
+    {
+      "heightM": 5500,
+      "speedMps": 18.0,
+      "fromDegrees": 260.0
+    }
+  ],
+  "turbulence": 2.0,
+  "upperVariation": 2.5,
+  "convergence": 1.20000005,
+  "convergenceCenter": 50,
+  "convergenceDepth": 4600.0,
+  "convergenceZ": 1,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.0006,
+  "conversion": 0.018,
+  "fallSpeed": 7,
+  "hour": 10,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

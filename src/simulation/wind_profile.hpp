@@ -44,10 +44,23 @@ struct WindProfile {
   }
 
   void fit(GridSize grid) {
+    const auto original = levels;
     for (int i = int(levels.size()) - 1; i > 0; --i) {
       const int limit = i == int(levels.size()) - 1 ? grid.height * CellMetres
                                                     : levels[i + 1].metres - CellMetres;
-      levels[i].metres = std::min(levels[i].metres, limit);
+      if (levels[i].metres <= limit)
+        continue;
+      // Sample the original wind at the new lid instead of squeezing high winds downward.
+      int j = 1;
+      while (original[j].metres < limit)
+        ++j;
+      const auto& a = original[j - 1];
+      const auto& b = original[j];
+      const float t = float(limit - a.metres) / (b.metres - a.metres);
+      auto low = a.velocity(), high = b.velocity();
+      float east = std::lerp(low.east, high.east, t), north = std::lerp(low.north, high.north, t);
+      float from = std::atan2(-east, -north) * 180 / std::numbers::pi_v<float>;
+      levels[i] = {limit, std::min(35.f, std::hypot(east, north)), from < 0 ? from + 360 : from};
     }
   }
 

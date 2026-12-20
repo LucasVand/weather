@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "Trade wind cumulus",
+  "description": "A humid easterly breeze lifts warm air over the islands beneath a drier layer.",
+  "minimumLayers": 32,
+  "humidityPercent": [
+    90.0,
+    96.0,
+    79.0,
+    45.0,
+    32.0,
+    23.0,
+    20.0,
+    18.0,
+    16.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0
+  ],
+  "temperatureC": [
+    20.0,
+    9.8,
+    2.5,
+    -4.5,
+    -11.0,
+    -17.5,
+    -24.0,
+    -30.5,
+    -37.0,
+    -43.5,
+    -50.0,
+    -56.5,
+    -63.0,
+    -69.5
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 6.0,
+      "fromDegrees": 105.0
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 6.0,
+      "fromDegrees": 105.0
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 6.0,
+      "fromDegrees": 105.0
+    },
+    {
+      "heightM": 6000,
+      "speedMps": 6.0,
+      "fromDegrees": 105.0
+    }
+  ],
+  "turbulence": 1.0,
+  "upperVariation": 0.0,
+  "convergence": 1.5,
+  "convergenceCenter": 50,
+  "convergenceDepth": 2200.0,
+  "convergenceZ": 0,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.0006,
+  "conversion": 0.018,
+  "fallSpeed": 7,
+  "hour": 10,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

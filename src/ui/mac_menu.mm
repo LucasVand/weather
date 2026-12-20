@@ -37,12 +37,10 @@ static NSMenuItem* items[ResetCamera + 1];
 static NSMenu* weatherMenu;
 static NSMenu* sceneMenu;
 static NSMenu* pivotMenu;
+static int catalogRevision;
 
-static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
-  auto entry = [parent addItemWithTitle:title action:nil keyEquivalent:@""];
-  auto submenu = [[NSMenu alloc] initWithTitle:title];
-  submenu.autoenablesItems = NO;
-  entry.submenu = submenu;
+static void fillPresets(NSMenu* submenu, Action action) {
+  [submenu removeAllItems];
   auto addPreset = [&](NSMenu* group, int index, const char* name, const char* symbol,
                        int weather) {
     auto item = [group addItemWithTitle:[NSString stringWithUTF8String:name]
@@ -51,8 +49,12 @@ static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
     item.target = target;
     item.tag = action;
     item.representedObject = @(index);
-    item.toolTip = [NSString stringWithFormat:@"%s Restarts and pauses the simulation.",
-                                              WeatherPresets::scenarios[weather].description];
+    item.enabled = weather >= 0;
+    item.toolTip =
+        weather < 0
+            ? @"Weather profile missing or invalid."
+            : [NSString stringWithFormat:@"%s Restarts and pauses the simulation.",
+                                         WeatherPresets::scenarios[weather].description.c_str()];
     if (symbol)
       item.image = [NSImage imageWithSystemSymbolName:[NSString stringWithUTF8String:symbol]
                              accessibilityDescription:nil];
@@ -65,12 +67,31 @@ static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
       group.autoenablesItems = NO;
       [submenu addItemWithTitle:label action:nil keyEquivalent:@""].submenu = group;
       for (auto& scene : scenes)
-        addPreset(group, index++, scene.name, scene.symbol, scene.weather);
+        addPreset(group, index++, scene.name, scene.symbol, WeatherPresets::indexOf(scene.weather));
     }
   } else {
-    for (int i = 0; i < int(std::size(WeatherPresets::scenarios)); ++i)
-      addPreset(submenu, i, WeatherPresets::scenarios[i].name, nullptr, i);
+    for (int i = 0; i < int(std::size(WeatherPresets::scenarios)); ++i) {
+      const auto& profile = WeatherPresets::scenarios[i];
+      auto label = profile.name;
+      if ([submenu itemWithTitle:[NSString stringWithUTF8String:label.c_str()]])
+        label += " (" + profile.filename + ")";
+      addPreset(submenu, i, label.c_str(), nullptr, i);
+    }
   }
+}
+
+void refreshPresets() {
+  fillPresets(sceneMenu, ScenePreset);
+  fillPresets(weatherMenu, WeatherPreset);
+  ++catalogRevision;
+}
+
+static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
+  auto entry = [parent addItemWithTitle:title action:nil keyEquivalent:@""];
+  auto submenu = [[NSMenu alloc] initWithTitle:title];
+  submenu.autoenablesItems = NO;
+  entry.submenu = submenu;
+  fillPresets(submenu, action);
   return submenu;
 }
 
@@ -170,6 +191,15 @@ void install() {
       @"r");
   [sim addItem:NSMenuItem.separatorItem];
   weatherMenu = presetMenu(sim, @"Weather Presets", WeatherPreset);
+  add(sim, LoadProfile, @"Open a JSON file and restart paused on this terrain.",
+      @"Load Weather Profile…");
+  add(sim, SaveProfile, @"Add the current simulation settings to Weather Presets.",
+      @"Save Weather Profile…");
+  add(sim, ExportProfile, @"Write a JSON copy of the current settings anywhere.",
+      @"Export Weather Profile…");
+  add(sim, RefreshProfiles, @"Rescan the weather-profiles folder for new or edited files.",
+      @"Reload Weather Presets");
+  [sim addItem:NSMenuItem.separatorItem];
   add(sim, Wind, @"Set wind at four heights and choose where winds meet and lift air.", nil, @"2");
   add(sim, Profiles, @"Set starting humidity and temperature by altitude.", nil, @"3");
   add(sim, Physics, @"Tune surface exchange, sunlight, precipitation and solver accuracy.", nil,
@@ -197,11 +227,11 @@ void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, 
             bool reset, int layers) {
   struct State {
     bool paused, bounds, grid, flying, busy, reset;
-    int layers, pivotPercent;
+    int layers, pivotPercent, revision;
     bool operator==(const State&) const = default;
   };
   static std::optional<State> previous;
-  State current{paused, bounds, grid, flying, busy, reset, layers, pivotPercent};
+  State current{paused, bounds, grid, flying, busy, reset, layers, pivotPercent, catalogRevision};
   if (previous == current)
     return;
   previous = current;
@@ -223,8 +253,10 @@ void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, 
             ? [NSString
                   stringWithFormat:@"Requires at least %d vertical layers.", preset.minimumLayers]
             : [NSString stringWithFormat:@"%s Restarts on the current terrain and pauses.",
-                                         preset.description];
+                                         preset.description.c_str()];
   }
+  for (auto action : {LoadProfile, SaveProfile, ExportProfile, RefreshProfiles})
+    items[action].enabled = !busy;
   items[Load].enabled = !busy;
   items[Save].enabled = !busy && !reset;
 }

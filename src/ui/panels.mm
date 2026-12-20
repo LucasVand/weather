@@ -188,16 +188,21 @@ struct Interface {
       return;
     const auto& scene = MacMenu::scenes[choice - 1];
     terrain = FirstMap + scene.environment;
-    preset = scene.weather;
+    preset = WeatherPresets::indexOf(scene.weather);
   }
 
   void applyScene(Toolbar* toolbar, SimulationSettings* s) {
     if (toolbar->terrainAction != Toolbar::TerrainAction::None)
       return;
+    if (preset < 0 || preset >= int(WeatherPresets::scenarios.size()))
+      return;
+    auto grid = terrain == Current   ? s->grid
+                : terrain == Default ? defaultGrid
+                                     : TerrainFile::presetGrids[presetSize];
+    if (grid.height < WeatherPresets::scenarios[preset].minimumLayers)
+      return;
     if (terrain == Current) {
       const auto& scenario = WeatherPresets::scenarios[preset];
-      if (s->grid.height < scenario.minimumLayers)
-        return;
       scenario.apply(*s);
       s->reset = true;
       s->stepOnce = false;
@@ -244,8 +249,12 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
   for (auto& e : TerrainFile::environments)
     [environments addObject:str(e.label)];
   auto presets = [NSMutableArray array];
-  for (auto& scenario : WeatherPresets::scenarios)
-    [presets addObject:str(scenario.name)];
+  for (auto& scenario : WeatherPresets::scenarios) {
+    auto title = str(scenario.name.c_str());
+    if ([presets containsObject:title])
+      title = [title stringByAppendingFormat:@" (%s)", scenario.filename.c_str()];
+    [presets addObject:title];
+  }
 
   f.section(@"Choose a scene");
   f.note(@"Scroll sideways to browse terrain previews. Select a pairing, then choose Load Scene to "
@@ -282,11 +291,16 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
       card.layer.borderWidth = 3;
       card.layer.borderColor = NSColor.controlAccentColor.CGColor;
     }
-    bindAction(card, str(WeatherPresets::scenarios[scene.weather].description), ^(id sender) {
-      ui->galleryOffset = [sender enclosingScrollView].contentView.bounds.origin.x;
-      ui->suggest(i + 1);
-      panel->dirty = true;
-    });
+    int match = WeatherPresets::indexOf(scene.weather);
+    card.enabled = match >= 0;
+    bindAction(card,
+               match < 0 ? @"Missing weather profile"
+                         : str(WeatherPresets::scenarios[match].description.c_str()),
+               ^(id sender) {
+                 ui->galleryOffset = [sender enclosingScrollView].contentView.bounds.origin.x;
+                 ui->suggest(i + 1);
+                 panel->dirty = true;
+               });
     [strip addSubview:card];
   }
   [strip scrollPoint:NSMakePoint(ui->galleryOffset, 0)];
@@ -338,20 +352,30 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
                panel->dirty = true;
              });
   }
+  if (!presets.count) {
+    f.note(@"No profiles found. Save a weather profile from Simulation, then reopen this panel.");
+    return;
+  }
   f.choice(@"Weather", presets, ui->preset,
-           @"Sets starting profiles, background wind and convergence.", ^(int i) {
+           @"Loads all simulation settings from a weather profile.", ^(int i) {
              ui->suggestion = 0;
              ui->preset = i;
              panel->dirty = true;
            });
+  if (ui->preset < 0) {
+    f.note(@"Missing or invalid weather profile. Choose another profile above.");
+    return;
+  }
   auto& scenario = WeatherPresets::scenarios[ui->preset];
-  f.note(str(scenario.description), 42);
+  f.note(str(scenario.description.c_str()), 42);
   bool valid = grid.height >= scenario.minimumLayers;
   f.note(valid
              ? [NSString stringWithFormat:@"%d × %d × %d cells  ·  %.1f km high%@", grid.width,
                                           grid.width, grid.height, grid.height / double(CellsPerKm),
                                           grid.width == 256 ? @"  ·  Higher GPU load" : @""]
-             : @"This preset needs at least 64 vertical layers. Select a taller map.",
+             : [NSString stringWithFormat:
+                             @"This preset needs at least %d vertical layers. Select a taller map.",
+                             scenario.minimumLayers],
          32);
   auto apply = f.button(
       ui->terrain ? @"Load Scene" : @"Apply Weather and Restart",
@@ -666,6 +690,18 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
       ui->terrain = Interface::Current;
       ui->preset = command->index;
       ui->applyScene(this, s);
+      break;
+    case MacMenu::LoadProfile:
+    case MacMenu::SaveProfile:
+    case MacMenu::ExportProfile:
+    case MacMenu::RefreshProfiles:
+      if (terrainAction == TerrainAction::None && MacMenu::profileAction(action, settings)) {
+        if (action == MacMenu::LoadProfile)
+          paused = true;
+        ui->suggest(0);
+        ui->preset = 0;
+        ui->invalidate();
+      }
       break;
     case MacMenu::Screenshot:
       exportScreenshot = true;

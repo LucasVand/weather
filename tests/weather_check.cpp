@@ -124,41 +124,72 @@ static void checkWindProfiles() {
         require(profile.levels[i].metres >= profile.levels[i - 1].metres + CellMetres,
                 "Wind levels overlap");
     }
-    for (const auto& scene : WeatherPresets::scenarios) {
-      scene.windProfile(grid).sample(samples.data(), grid);
-      auto low = WindLevel{0, scene.wind, scene.from}.velocity();
-      auto high = WindLevel{0, scene.upperWind, scene.upperFrom}.velocity();
-      for (int y = 0; y < grid.height; ++y) {
-        float t = scene.shearHeight > 0
-                      ? std::min(1.f, (y + .5f) * float(CellMetres) / scene.shearHeight)
-                      : 0;
-        require(std::abs(samples[y].east - std::lerp(low.east, high.east, t)) < 1e-4f &&
-                    std::abs(samples[y].north - std::lerp(low.north, high.north, t)) < 1e-4f,
-                "Weather scenario wind changed");
-      }
-    }
   }
 }
 
 static void checkWeatherPresets() {
-  SimulationSettings settings;
-  settings.weather.loadedTerrain = 1;
-  settings.weather.hour = 16;
-  settings.weather.overlay = 3;
-  settings.reset = false;
-  require(WeatherPresets::scenarios[0].matches(settings), "Default preset drifted from startup");
-  for (const auto& scenario : WeatherPresets::scenarios) {
-    settings.weather.convergenceCenter = 15;
-    scenario.apply(settings);
-    require(scenario.matches(settings), "Weather preset did not restore its controls");
-    require(settings.weather.loadedTerrain && settings.weather.hour == 16 &&
-                settings.weather.overlay == 3 && !settings.reset,
-            "Preset changed terrain, time, display or reset state");
-    for (float rh : settings.weather.humidity)
-      require(rh >= 0 && rh <= 100, "Preset contains invalid humidity");
-    settings.startingTemperature[0] += 1;
-    require(!scenario.matches(settings), "Manual profile edits should show Custom");
+  using namespace WeatherPresets;
+  require(indexOf("default.json") >= 0 && scenarios.size() >= 21,
+          "Bundled weather profiles missing");
+  auto path = (std::filesystem::temp_directory_path() /
+               ("weather-profile-" + std::to_string(getpid()) + ".json"))
+                  .string();
+  for (const auto& scenario : scenarios) {
+    require(save(path, scenario).empty(), "Could not export profile");
+    Scenario restored;
+    require(load(path, restored).empty(), "Could not read exported profile");
+    require(restored.name == scenario.name && restored.parameters.wind == scenario.parameters.wind,
+            "Wind or name lost in JSON round trip");
+    SimulationSettings settings;
+    settings.weather.loadedTerrain = 1;
+    settings.weather.overlay = 3;
+    settings.reset = false;
+    restored.apply(settings);
+    require(settings.weather.loadedTerrain && settings.weather.overlay == 3 && !settings.reset,
+            "Profile changed terrain, display or reset state");
+    require(std::equal(std::begin(settings.weather.humidity), std::end(settings.weather.humidity),
+                       scenario.parameters.weather.humidity) &&
+                std::equal(std::begin(settings.startingTemperature),
+                           std::end(settings.startingTemperature),
+                           scenario.parameters.startingTemperature),
+            "Atmosphere profiles changed");
   }
+  Scenario custom;
+  custom.name = "Custom";
+  auto& s = custom.parameters;
+  s.weather.hour = 18.5f;
+  s.weather.cycle = 0;
+  s.solarSpeed = 90;
+  s.weather.cooling = 0.3f;
+  s.weather.threshold = 0.002f;
+  s.weather.conversion = 0.1f;
+  s.stepsPerFrame = 4;
+  s.pressureTolerance = 0.00005f;
+  require(save(path, custom).empty(), "Cannot save custom settings");
+  Scenario restored;
+  auto error = load(path, restored);
+  require(error.empty(), error.c_str());
+  SimulationSettings result;
+  restored.apply(result);
+  require(result.weather.hour == 18.5f && !result.weather.cycle && result.solarSpeed == 90 &&
+              result.weather.cooling == 0.3f && result.weather.threshold == s.weather.threshold &&
+              result.weather.conversion == s.weather.conversion && result.stepsPerFrame == 4 &&
+              result.pressureTolerance == s.pressureTolerance,
+          "Custom settings lost in export");
+  for (auto invalid :
+       {"not JSON", "{}",
+        R"({"name":"bad","description":"","version":1,"minimumLayers":32,"humidityPercent":[]})"}) {
+    std::ofstream(path) << invalid;
+    require(!load(path, restored).empty() && restored.name == "Custom",
+            "Bad JSON replaced current profile");
+  }
+  std::filesystem::remove(path);
+  const auto& rain = scenarios.at(indexOf("converging-rain-band.json"));
+  result.grid = {64, 32};
+  rain.apply(result);
+  require(result.wind.levels.back().metres == 3200 &&
+              std::abs(result.wind.levels.back().speed - 5.84f) < 1e-4f,
+          "Shallow terrain changed the rain band's wind gradient");
 }
 
 // The unit circulation must conserve volume before terrain projection, even
@@ -550,7 +581,7 @@ static void checkViews() {
 static void checkPressure(Atmosphere& air, MTL::CommandQueue* queue) {
   auto run = [&](float tolerance) {
     SimulationSettings s{.grid = air.grid(), .diagnosticsEnabled = true};
-    WeatherPresets::scenarios[WeatherPresets::CoastalLift].apply(s);
+    WeatherPresets::scenarios.at(WeatherPresets::indexOf("coastal-lift.json")).apply(s);
     s.pressureTolerance = tolerance;
     auto reset = queue->commandBuffer();
     air.update(reset, s, 0);
@@ -926,7 +957,7 @@ static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSiz
               air.installTerrain(map.ids),
           "Benchmark terrain unavailable");
   SimulationSettings s{.grid = grid, .diagnosticsEnabled = true};
-  WeatherPresets::scenarios[WeatherPresets::CoastalLift].apply(s);
+  WeatherPresets::scenarios.at(WeatherPresets::indexOf("coastal-lift.json")).apply(s);
   s.weather.loadedTerrain = true;
   StageProfiler profiler;
   profiler.initialize(queue->device());
@@ -961,6 +992,8 @@ static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSiz
 }
 
 int main(int argc, char** argv) try {
+  auto errors = WeatherPresets::reload();
+  require(errors.empty(), errors.c_str());
   constexpr uint64_t GiB = 1ull << 30;
   require(gridMemoryError({256}, 1920 * 1080, GiB, 4 * GiB, GiB).empty(), "Large grid should fit");
   require(!gridMemoryError({256}, 1920 * 1080, GiB, 2 * GiB, GiB).empty(),

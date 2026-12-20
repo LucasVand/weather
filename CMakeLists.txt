@@ -13,13 +13,14 @@ add_library(weather_core STATIC
     src/gpu/performance.cpp
     src/simulation/atmosphere.cpp
     src/simulation/terrain_file.cpp
+    src/simulation/weather_presets.mm
     src/simulation/multigrid.cpp
     src/simulation/weather_step.cpp)
 target_compile_features(weather_core PUBLIC cxx_std_20)
 target_include_directories(weather_core PUBLIC src)
 target_include_directories(weather_core SYSTEM PUBLIC "${metal_cpp_SOURCE_DIR}")
 target_compile_definitions(weather_core PUBLIC
-    WEATHER_TERRAIN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/terrain" WEATHER_SHADER_LIBRARY="${shader_library}")
+    WEATHER_PROFILE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/weather-profiles" WEATHER_TERRAIN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/terrain" WEATHER_SHADER_LIBRARY="${shader_library}")
 target_link_libraries(weather_core PUBLIC ZLIB::ZLIB "-framework Metal" "-framework QuartzCore" "-framework Foundation")
 add_dependencies(weather_core weather_shaders)
 
@@ -28,6 +29,7 @@ add_executable(weather
     src/gpu/metal.cpp
     src/app/application.cpp
     src/app/terrain_menu.mm
+    src/ui/profile_actions.mm
     src/rendering/lake_ray_queue.cpp
     src/rendering/pipelines.cpp
     src/rendering/renderer.cpp
@@ -36,7 +38,7 @@ add_executable(weather
     src/ui/panels.mm
     src/ui/mac_menu.mm
     src/ui/performance_panel.mm)
-set_source_files_properties(src/main.mm src/app/terrain_menu.mm src/ui/mac_menu.mm src/ui/profile_editor.mm src/ui/panels.mm src/ui/performance_panel.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+set_source_files_properties(src/ui/profile_actions.mm src/simulation/weather_presets.mm src/main.mm src/app/terrain_menu.mm src/ui/mac_menu.mm src/ui/profile_editor.mm src/ui/panels.mm src/ui/performance_panel.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 target_compile_definitions(weather PRIVATE WEATHER_VERSION="${PROJECT_VERSION}" WEATHER_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(weather PROPERTIES OUTPUT_NAME "${PROJECT_NAME}")
 target_link_libraries(weather PRIVATE "-framework AppKit" "-framework UniformTypeIdentifiers" weather_core)

@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "Island showers",
+  "description": "Moist southeasterlies rise over the volcanic slopes and produce localized showers.",
+  "minimumLayers": 32,
+  "humidityPercent": [
+    89.0,
+    96.0,
+    95.0,
+    80.0,
+    45.0,
+    30.0,
+    25.0,
+    23.0,
+    21.0,
+    20.0,
+    20.0,
+    20.0,
+    20.0,
+    20.0
+  ],
+  "temperatureC": [
+    20.0,
+    9.8,
+    2.5,
+    -4.5,
+    -11.0,
+    -17.5,
+    -24.0,
+    -30.5,
+    -37.0,
+    -43.5,
+    -50.0,
+    -56.5,
+    -63.0,
+    -69.5
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 11.0,
+      "fromDegrees": 130.0
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 11.0,
+      "fromDegrees": 130.0
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 11.0,
+      "fromDegrees": 130.0
+    },
+    {
+      "heightM": 6000,
+      "speedMps": 11.0,
+      "fromDegrees": 130.0
+    }
+  ],
+  "turbulence": 1.0,
+  "upperVariation": 0.0,
+  "convergence": 2.0,
+  "convergenceCenter": 50,
+  "convergenceDepth": 3500.0,
+  "convergenceZ": 0,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.0006,
+  "conversion": 0.018,
+  "fallSpeed": 7,
+  "hour": 10,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

@@ -22,6 +22,10 @@ enum Action {
   Load,
   Save,
   Screenshot,
+  LoadProfile,
+  SaveProfile,
+  ExportProfile,
+  RefreshProfiles,
   Bounds,
   Grid,
   Fly,
@@ -51,29 +55,31 @@ struct Scene {
   const char* name;
   const char* symbol;
   int environment;
-  WeatherPresets::Preset weather;
+  const char* weather;
   std::optional<float> hour = std::nullopt;
 };
 
-// Indices into TerrainFile::environments and WeatherPresets::scenarios.
+// Terrain indices and weather profile filenames stay independent of menu order.
 inline constexpr Scene scenes[] = {
-    {"Trade clouds over Coral Atoll", "cloud.sun", 0, WeatherPresets::TradeWinds},
-    {"Clouds over Glacier Pass", "cloud", 3, WeatherPresets::GlacierWind},
-    {"Rain over Braided Delta", "cloud.rain", 4, WeatherPresets::DeltaRain},
-    {"High clouds over Fjord Coast", "cloud.fog", 6, WeatherPresets::FjordLift},
-    {"Low stratus over Mirror Crater", "cloud.fog", 1, WeatherPresets::CraterInversion},
-    {"Summer thermals over Mesa Springs", "cloud.sun", 2, WeatherPresets::MesaThermals},
-    {"Showers over Volcanic Isles", "cloud.rain", 5, WeatherPresets::IslandShowers},
-    {"Ridge clouds over Great Rift", "cloud.sun", 7, WeatherPresets::RiftWind},
-    {"Mist over Inland Sea", "cloud.fog", 8, WeatherPresets::LakeMist},
-    {"High rain clouds over Willow Plain", "cloud.heavyrain", 9, WeatherPresets::HighRain},
-    {"Wisps over Silver Steppe", "wind", 10, WeatherPresets::Wisps},
-    {"Rain Shadow", "mountain.2", 11, WeatherPresets::CoastalLift, 10.f},
-    {"Misty Badlands", "sunrise", 12, WeatherPresets::CanyonFog, 7.f},
-    {"Storm Archipelago", "cloud.heavyrain", 13, WeatherPresets::TropicalStorm, 13.f},
+    {"Trade clouds over Coral Atoll", "cloud.sun", 0, "trade-wind-cumulus.json"},
+    {"Clouds over Glacier Pass", "cloud", 3, "glacier-wind.json"},
+    {"Rain over Braided Delta", "cloud.rain", 4, "delta-rain.json"},
+    {"High clouds over Fjord Coast", "cloud.fog", 6, "fjord-lift.json"},
+    {"Low stratus over Mirror Crater", "cloud.fog", 1, "crater-inversion.json"},
+    {"Summer thermals over Mesa Springs", "cloud.sun", 2, "mesa-thermals.json"},
+    {"Showers over Volcanic Isles", "cloud.rain", 5, "island-showers.json"},
+    {"Ridge clouds over Great Rift", "cloud.sun", 7, "rift-wind.json"},
+    {"Mist over Inland Sea", "cloud.fog", 8, "lake-mist.json"},
+    {"High rain clouds over Willow Plain", "cloud.heavyrain", 9, "high-rain-clouds.json"},
+    {"Wisps over Silver Steppe", "wind", 10, "high-wisps.json"},
+    {"Rain Shadow", "mountain.2", 11, "coastal-lift.json", 10.f},
+    {"Misty Badlands", "sunrise", 12, "canyon-fog.json", 7.f},
+    {"Storm Archipelago", "cloud.heavyrain", 13, "tropical-storms.json", 13.f},
 };
 
 void install();
+void refreshPresets();
+bool profileAction(Action action, SimulationSettings& settings);
 void request(Action action, int index = 0);
 void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, bool busy,
             bool reset, int layers);

@@ -20,6 +20,12 @@ Weather starts paused. Choose **Scene → Scene Presets → 128 × 128 × 64 →
 
 Open **Scene → Choose Scene…** (⌘N) to browse terrain thumbnails and pair a landscape with a weather preset. To keep the terrain and restart with different conditions, use **Simulation → Weather Presets**.
 
+### Weather profiles
+
+In **Simulation**, choose **Save Weather Profile…** to add your settings to [weather-profiles/](weather-profiles/), **Export Weather Profile…** to share a JSON copy, or **Load Weather Profile…** to restart paused on the current terrain.
+
+Profiles store starting humidity and temperature, four wind levels, convergence, surface and rain physics, sunlight, water initialization, pressure tolerance and steps per frame. They omit the live air and water state, terrain and camera. After adding or editing JSON files by hand, choose **Reload Weather Presets**. Keep the shipped filenames intact so scene pairings still work. [default.json](weather-profiles/default.json) sets startup conditions.
+
 | Control | Action |
 | --- | --- |
 | Space / → / R | Play or pause / step forward while paused / restart |
