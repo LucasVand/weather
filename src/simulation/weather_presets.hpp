@@ -99,7 +99,7 @@ enum Preset {
 };
 
 inline constexpr Scenario scenarios[] = {
-    {"Default", "Moderate westerly winds and a dry upper atmosphere."},
+    {"Default", "Westerly winds lift moist air over the hills, forming clouds below a drier upper layer."},
     {"Clear and dry",
      "Dry, stable air with a light breeze. A baseline for clear skies.",
      {48, 42, 35, 30, 26, 23, 20, 18, 16, 15, 15, 15, 15, 15},

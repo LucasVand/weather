@@ -11,7 +11,7 @@ struct SimulationSettings {
   // Keep edits separate until reset so live temperature anomalies retain their reference.
   float startingTemperature[ProfileLevels] = {15,    8.5, 2,     -4.5, -11,   -17.5, -24,
                                               -30.5, -37, -43.5, -50,  -56.5, -63,   -69.5};
-  WeatherParameters weather{.humidity = {68, 70, 70, 55, 35, 30, 25, 23, 21, 20, 20, 20, 20, 20},
+  WeatherParameters weather{.humidity = {72, 80, 88, 82, 50, 30, 25, 23, 21, 20, 20, 20, 20, 20},
                             .temperature = {},
                             .turbulence = 0,
                             .convergence = 0,
