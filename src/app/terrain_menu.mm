@@ -46,7 +46,7 @@ void Application::fileActions() {
       return;
     }
     weather.loadedTerrain = false;
-    window.title = @"Default terrain";
+    window.title = @"Twin Lakes";
   } else {
     const bool save = action == Action::Save;
     action = Action::None;

@@ -245,7 +245,7 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
   auto* panel = &ui->panels[MacMenu::Terrain];
   constexpr auto Default = Interface::Default;
   constexpr auto FirstMap = Interface::FirstMap;
-  auto environments = [NSMutableArray arrayWithObjects:@"Current terrain", @"Default terrain", nil];
+  auto environments = [NSMutableArray arrayWithObjects:@"Current terrain", @"Twin Lakes", nil];
   for (auto& e : TerrainFile::environments)
     [environments addObject:str(e.label)];
   auto presets = [NSMutableArray array];
@@ -311,7 +311,7 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
              panel->dirty = true;
            });
   f.choice(@"Terrain", environments, ui->terrain,
-           @"Keep this map, resize the default terrain, or load a bundled environment.", ^(int i) {
+           @"Keep this map, resize Twin Lakes, or load a bundled environment.", ^(int i) {
              ui->suggestion = 0;
              if (i == Default && ui->terrain != Default)
                ui->defaultGrid = s->grid;

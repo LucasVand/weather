@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
                             NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
                     backing:NSBackingStoreBuffered
                       defer:NO];
-    window.title = @"Default terrain";
+    window.title = @"Twin Lakes";
     window.releasedWhenClosed = NO;
     window.contentMinSize = NSMakeSize(440, 280);
     [window center];
