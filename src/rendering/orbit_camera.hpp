@@ -47,7 +47,23 @@ public:
   }
 
   void zoom(float steps) {
-    distance_ = std::clamp(distance_ * std::exp(-steps * 0.12f), radius_ * 0.1f, radius_ * 30);
+    distance_ = zoomTarget_ = zoomDistance(steps);
+  }
+
+  void scrollTrackpad(float points) {
+    // AppKit supplies high-resolution movement, including momentum events.
+    constexpr float pointsPerWheelStep = 40.f;
+    zoomTarget_ = zoomDistance(points / pointsPerWheelStep);
+  }
+
+  void updateZoom(float seconds) {
+    if (distance_ == zoomTarget_)
+      return;
+    // Smooth short bursts without adding a second momentum curve.
+    constexpr float responseSeconds = 0.035f;
+    distance_ += (zoomTarget_ - distance_) * (1.f - std::exp(-seconds / responseSeconds));
+    if (std::abs(distance_ - zoomTarget_) < zoomTarget_ * 1e-5f)
+      distance_ = zoomTarget_;
   }
 
   struct Frame {
@@ -84,5 +100,11 @@ private:
   bool free_ = false;
   simd_float3 target_, flightOffset_{};
   float radius_, distance_;
+  float zoomTarget_ = distance_;
+
+  float zoomDistance(float steps) const {
+    return std::clamp(zoomTarget_ * std::exp(-steps * 0.12f), radius_ * 0.1f, radius_ * 30);
+  }
+
   float yaw_ = 0.65f, pitch_ = 0.35f;
 };

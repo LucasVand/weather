@@ -414,6 +414,25 @@ static void checkViews() {
             "Orbit moved away from the selected pivot");
   };
   checkPivot();
+  const auto start = camera.frame(1).eye;
+  auto wheel = camera;
+  wheel.zoom(1);
+  camera.scrollTrackpad(0.5f);
+  camera.updateZoom(1.f / 120);
+  require(simd_length(camera.frame(1).eye - start) > 0, "Fractional scrolling was lost");
+  camera.scrollTrackpad(39.5f);
+  auto slower = camera;
+  camera.updateZoom(1.f / 60);
+  slower.updateZoom(1.f / 30);
+  auto mid = camera.frame(1).eye;
+  require(simd_length(mid - start) < simd_length(wheel.frame(1).eye - start),
+          "Trackpad zoom jumped to its target");
+  camera.updateZoom(1.f / 60);
+  require(simd_length(camera.frame(1).eye - slower.frame(1).eye) < 1e-5f,
+          "Zoom smoothing depends on frame rate");
+  camera.updateZoom(1);
+  require(simd_length(camera.frame(1).eye - wheel.frame(1).eye) < 1e-5f,
+          "Trackpad zoom lost accumulated movement");
   camera.orbit(125, 35);
   camera.zoom(4);
   checkPivot();

@@ -25,7 +25,11 @@
 }
 - (void)mouseDragged:(NSEvent*)event { _app->orbit(event.deltaX, event.deltaY); }
 - (void)scrollWheel:(NSEvent*)event {
-  _app->zoom(event.deltaY * (event.directionInvertedFromDevice ? -1 : 1));
+  const float direction = event.directionInvertedFromDevice ? -1.f : 1.f;
+  if (event.hasPreciseScrollingDeltas)
+    _app->scrollTrackpad(direction * event.scrollingDeltaY);
+  else
+    _app->zoom(direction * event.deltaY);
 }
 - (void)sendKey:(NSEvent*)event down:(BOOL)down {
   NSString* chars = event.charactersIgnoringModifiers.lowercaseString;

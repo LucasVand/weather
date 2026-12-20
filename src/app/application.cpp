@@ -107,7 +107,9 @@ bool Application::tick(bool singleFrame) {
   atmosphere_.collect(settings_);
   const auto eventStart = nowNs();
   if (!previousFrame_) previousFrame_ = eventStart;
-  float travel = 8.f * std::min(0.1f, float(eventStart - lastInput_) * 1e-9f);
+  const float elapsed = std::min(0.1f, float(eventStart - lastInput_) * 1e-9f);
+  camera_.updateZoom(elapsed);
+  const float travel = 8.f * elapsed;
   camera_.fly(travel * (held_['w'] - held_['s']), travel * (held_['d'] - held_['a']),
               travel * (held_['e'] - held_['q']));
   lastInput_ = eventStart;

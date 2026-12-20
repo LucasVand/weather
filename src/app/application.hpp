@@ -13,6 +13,7 @@ public:
   void key(char key, bool down);
   void clearKeys() { held_.reset(); }
   void orbit(float x, float y) { camera_.orbit(x, y); }
+  void scrollTrackpad(float points) { camera_.scrollTrackpad(points); }
   void zoom(float steps) { camera_.zoom(steps); }
 
 private:
