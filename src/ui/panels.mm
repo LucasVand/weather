@@ -321,6 +321,8 @@ void profiles(Form& f, Interface* ui, SimulationSettings* s) {
     std::copy_n(profile.begin(), ProfileLevels, w->humidity);
     ui->panels[MacMenu::Profiles].dirty = true;
   });
+  f.slider(@"Variation aloft (°C)", w->upperVariation, 0, 3, 1,
+           @"Add warm and cool patches above 1.8 km at restart, keeping the same amount of water vapor.");
   f.choice(@"Temperature profile", @[@"Choose…", @"Standard", @"Convective"], 0,
            @"Convective air cools faster with altitude, making it easier for warm air to rise.", ^(int i) {
     if (!i) return;

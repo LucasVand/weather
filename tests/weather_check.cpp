@@ -235,6 +235,15 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   settings.reset = true;
   update(0);
   require(std::abs(probe[4] - 287.65) < 0.001, "Incorrect temperature at 550 m");
+  const auto upper = data + 8 * index(12, 29, 20);
+  const float upperTemperature = upper[4], upperVapour = upper[5];
+  w.upperVariation = 2;
+  settings.reset = true;
+  update(0);
+  require(std::abs(upper[4] - upperTemperature) > 0.001 && upper[5] == upperVapour &&
+              upper[6] == 0 && upper[7] == 0 && std::abs(probe[4] - 287.65) < 0.001,
+          "Variation aloft must only change upper air temperature without seeding clouds or rain");
+  w.upperVariation = 0;
   const float initialVapour = probe[5];
   w.turbulence = 0.5f;
   settings.reset = true;

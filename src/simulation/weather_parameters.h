@@ -87,7 +87,7 @@ struct WindArrowOptions {
 struct WeatherParameters {
   float humidity[ProfileLevels];
   float temperature[ProfileLevels]; // Active reference profile in Celsius.
-  float turbulence, convergence, convergenceCenter, convergenceDepth;
+  float turbulence, upperVariation, convergence, convergenceCenter, convergenceDepth;
   int convergenceZ;
   float circulationSeconds, surfaceDrag;
   float surfaceScale, evaporationScale, wind, windFrom;

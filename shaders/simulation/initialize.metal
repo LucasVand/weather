@@ -49,6 +49,17 @@ kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayer
   // Perturb temperature only. Buoyancy generates motion without adding water.
   if (w.turbulence > 0 && q.y * dx < 1500)
     parcel.water.x += w.turbulence * thermalPattern(p, w) * (1 - smoothstep(300.0, 1500.0, q.y * dx));
+  // Periodic warm and cool air aloft, elongated east-west. Keep the layer's
+  // vapour mass unchanged and let the solver handle saturation and lift.
+  if (w.upperVariation > 0 && q.y * dx > 1800) {
+    float3 phase = q * (2 * M_PI_F / 64.0);
+    float2 domain = q.xz * (2 * M_PI_F / CellsAcross);
+    phase.z += 0.18 * sin(domain.x + domain.y) + 0.09 * cos(2 * domain.x - domain.y);
+    float wave = 0.55 * sin(phase.x + 3 * phase.z + phase.y)
+               + 0.30 * cos(2 * phase.x - 5 * phase.z + 2 * phase.y)
+               + 0.15 * sin(3 * phase.x + 7 * phase.z);
+    parcel.water.x += w.upperVariation * wave * smoothstep(1800.0, 2800.0, q.y * dx);
+  }
   if (ground[i])
     parcel = Parcel{};
   output[i] = parcel;

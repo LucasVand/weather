@@ -66,8 +66,12 @@ Choose **File → Choose Scene…**, select the terrain and weather, then apply 
 | Rift wind | Clouds forming as air rises over the walls of Great Rift |
 | Lake mist | Low cloud along the shores of Inland Sea |
 | Delta rain | Broken showers moving across Braided Delta in changing winds |
+| High rain clouds | Thick cloud above Willow Plain’s meandering river with rain developing beneath it |
+| High wisps | Thin, wind-sheared cloud near 4 km over Silver Steppe’s grassland and lake |
 
 The [presets](src/simulation/weather_presets.hpp) configure air and wind without seeding cloud water. Terrain and elapsed time affect the outcome. Default starts at 68% relative humidity at the world floor. Converging rain band starts at 68%, reaching 90% at 3 km. Low stratus retains its humid surface layer. There is no minimum cloud height.
+
+Willow Plain and Silver Steppe use **Variation aloft** in **Simulation → Humidity and Temperature**. At restart, this adds warm and cool patches above 1.8 km while preserving water vapor. Both profiles need at least 64 vertical cells. Allow about 8–10 simulated minutes for them to develop.
 
 ### Wind and surface controls
 
@@ -101,9 +105,9 @@ Files store one material ID per cell, including full water cells. Loaded water c
 
 ### Included environments
 
-All nine landscapes are available at **64 × 64 × 64**, **128 × 128 × 64** and **256 × 256 × 128** cells. Under **File → Choose Scene…**, select a bundled terrain or suggested scene to reveal its grid size selector.
+All eleven landscapes are available at **64 × 64 × 64**, **128 × 128 × 64** and **256 × 256 × 128** cells. Under **File → Choose Scene…**, select a bundled terrain or suggested scene to reveal its grid size selector.
 
-The [27 gzip maps](terrain/) include Coral Atoll, Mirror Crater, Mesa Springs, Glacier Pass, Braided Delta, Volcanic Isles, Fjord Coast, Great Rift and Inland Sea. Size variants sample the original terrain columns at the new horizontal cell centers. This changes horizontal distances while preserving the sampled elevations and water depths.
+The [33 gzip maps](terrain/) include Coral Atoll, Mirror Crater, Mesa Springs, Glacier Pass, Braided Delta, Volcanic Isles, Fjord Coast, Great Rift, Inland Sea, Willow Plain and Silver Steppe. The two plains have one cell of land relief and use a common shoreline layout across sizes. Other size variants sample the original terrain columns at the new horizontal cell centers. This changes horizontal distances while preserving the sampled elevations and water depths.
 
 ### Runtime grid sizes
 

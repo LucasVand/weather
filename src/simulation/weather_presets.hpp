@@ -32,6 +32,7 @@ struct Scenario {
   float upperWind = 5;
   float upperFrom = 270;
   float shearHeight = 0;
+  float upperVariation = 0;
 
   float inflowDepth(GridSize grid) const {
     return std::min(depth, float(grid.height * CellMetres));
@@ -40,7 +41,7 @@ struct Scenario {
   bool matches(const SimulationSettings& settings) const {
     const auto& w = settings.weather;
     return w.circulationSeconds == defaults.weather.circulationSeconds &&
-           w.shearHeight == shearHeight &&
+           w.shearHeight == shearHeight && w.upperVariation == upperVariation &&
            (shearHeight == 0 || (w.upperWind == upperWind && w.upperFrom == upperFrom)) &&
            w.wind == wind && w.windFrom == from && w.turbulence == turbulence &&
            w.convergence == inflow && w.convergenceCenter == 50 &&
@@ -56,6 +57,7 @@ struct Scenario {
     w.upperWind = upperWind;
     w.upperFrom = upperFrom;
     w.shearHeight = shearHeight;
+    w.upperVariation = upperVariation;
     w.wind = wind;
     w.windFrom = from;
     w.turbulence = turbulence;
@@ -70,7 +72,7 @@ struct Scenario {
 enum Preset {
   Default, Clear, Stratus, Convection, MountainCap, ElevatedLayer, RainBand,
   TradeWinds, GlacierWind, FjordLift, CraterInversion, MesaThermals, IslandShowers,
-  RiftWind, LakeMist, DeltaRain, PresetCount
+  RiftWind, LakeMist, DeltaRain, HighRain, Wisps, PresetCount
 };
 
 inline constexpr Scenario scenarios[] = {
@@ -111,6 +113,12 @@ inline constexpr Scenario scenarios[] = {
     {"Delta rain", "Humid southwesterlies turn northwesterly aloft, carrying showers across the delta.",
      {94, 98, 87, 65, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20},
      convective, 12, 230, 2, 0, 3000, true, 32, 12, 300, 5000},
+    {"High rain clouds", "Converging winds lift a deep moist layer above the plain into a thick rain deck.",
+     {65, 68, 85, 99, 98, 89, 35, 25, 20, 18, 16, 15, 15, 15},
+     standard, 10, 205, 1, 1.8f, 5300, true, 64, 14, 285, 5100, 3},
+    {"High wisps", "Wind shear stretches a thin humid layer near 4 km above dry lowlands.",
+     {50, 44, 40, 63, 98, 59, 32, 25, 20, 18, 16, 15, 15, 15},
+     standard, 3, 200, 1, 0.5f, 5100, true, 64, 19, 275, 5000, 1.5f},
 };
 static_assert(std::size(scenarios) == PresetCount);
 }

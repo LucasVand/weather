@@ -35,6 +35,8 @@ inline constexpr Scene scenes[] = {
     {"Showers over Volcanic Isles", "cloud.rain", 5, WeatherPresets::IslandShowers},
     {"Ridge clouds over Great Rift", "cloud.sun", 7, WeatherPresets::RiftWind},
     {"Mist over Inland Sea", "cloud.fog", 8, WeatherPresets::LakeMist},
+    {"High rain clouds over Willow Plain", "cloud.heavyrain", 9, WeatherPresets::HighRain},
+    {"Wisps over Silver Steppe", "wind", 10, WeatherPresets::Wisps},
 };
 
 void install();
