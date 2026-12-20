@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
-project(WEATHER LANGUAGES CXX OBJCXX)
+project(Weather LANGUAGES CXX OBJCXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    message(FATAL_ERROR "WEATHER requires macOS and Metal")
+    message(FATAL_ERROR "Weather requires macOS and Metal")
 endif()
 
 find_package(ZLIB REQUIRED)

@@ -51,6 +51,7 @@ int main(int argc, char** argv) {
       noFocus |= std::string_view(argv[i]) == "--no-focus";
       singleFrame |= std::string_view(argv[i]) == "--single-frame";
     }
+    NSProcessInfo.processInfo.processName = @"Weather";
     [NSApplication sharedApplication];
     NSWindow.allowsAutomaticWindowTabbing = NO;
     [NSApp setActivationPolicy:noFocus ? NSApplicationActivationPolicyAccessory
@@ -59,7 +60,7 @@ int main(int argc, char** argv) {
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                   NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
         backing:NSBackingStoreBuffered defer:NO];
-    window.title = @"WEATHER";
+    window.title = @"Weather";
     window.releasedWhenClosed = NO;
     window.contentMinSize = NSMakeSize(440, 280);
     [window center];

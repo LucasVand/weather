@@ -79,18 +79,18 @@ static void add(NSMenu* menu, Action action, NSString* hint, NSString* title = n
 
 void install() {
   if (!NSApp.mainMenu)
-    NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"WEATHER"];
+    NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"Weather"];
   target = [WeatherMenuTarget new];
-  auto app = menu(@"WEATHER", 0);
+  auto app = menu(@"Weather", 0);
   app.autoenablesItems = YES;
-  [app addItemWithTitle:@"About WEATHER" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+  [app addItemWithTitle:@"About Weather" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
   [app addItem:NSMenuItem.separatorItem];
-  [app addItemWithTitle:@"Hide WEATHER" action:@selector(hide:) keyEquivalent:@"h"];
+  [app addItemWithTitle:@"Hide Weather" action:@selector(hide:) keyEquivalent:@"h"];
   auto hideOthers = [app addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
   hideOthers.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
   [app addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
   [app addItem:NSMenuItem.separatorItem];
-  [app addItemWithTitle:@"Quit WEATHER" action:@selector(terminate:) keyEquivalent:@"q"];
+  [app addItemWithTitle:@"Quit Weather" action:@selector(terminate:) keyEquivalent:@"q"];
   auto scene = menu(@"Scene", 1);
   add(scene, Terrain, @"Pair an environment with weather, or change only the weather.", @"Choose Scene…", @"n");
   sceneMenu = presetMenu(scene, @"Scene Presets", ScenePreset);

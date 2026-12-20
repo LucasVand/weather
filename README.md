@@ -1,4 +1,4 @@
-# WEATHER
+# Weather
 
 A macOS weather simulation built with C++20, Objective-C++, AppKit and Metal-cpp. The default world has 128 × 128 horizontal cells and 64 vertical layers. Each cell spans 100 m and a solver step advances two simulated seconds.
 
@@ -9,7 +9,7 @@ With Xcode, the Metal compiler and CMake installed, run these commands from the 
 ```sh
 cmake --preset release
 cmake --build --preset release -j 4
-./build/release/WEATHER
+./build/release/Weather
 ```
 
 The simulation starts paused. Open **Scene → Scene Presets → 128 × 128 × 64 → High rain clouds over Willow Plain** and press **Space**. Drag to orbit and scroll to zoom. Clouds and rain take several simulated minutes to develop.
@@ -24,15 +24,15 @@ Use Release for profiling. To build Debug alongside it for stepping through C++ 
 cmake --preset debug && cmake --build --preset debug -j 4
 ```
 
-Run `./build/release/WEATHER` or `./build/debug/WEATHER`. Debug disables optimization, generates matching `.dSYM` bundles beside the executables and embeds shader sources in the Metal library.
+Run `./build/release/Weather` or `./build/debug/Weather`. Debug disables optimization, generates matching `.dSYM` bundles beside the executables and embeds shader sources in the Metal library.
 
-Use `--no-focus` to open the window without taking keyboard focus. For a single test frame, run `./build/release/WEATHER --no-focus --single-frame`.
+Use `--no-focus` to open the window without taking keyboard focus. For a single test frame, run `./build/release/Weather --no-focus --single-frame`.
 
 ## Scenes and controls
 
 Choose a grid size under **Scene → Scene Presets** for a ready-made terrain and weather pairing. **Simulation → Weather Presets** changes the weather on the same terrain. Both commands restart the simulation and leave it paused.
 
-For more control, choose **Scene → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → WEATHER Help**.
+For more control, choose **Scene → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
 
 The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Choose **View → Orbit Pivot** to set the height above the grid floor (15% by default). Drag to orbit and scroll to zoom. The selected height stays in effect across camera resets and scene changes. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Leaving free flight refocuses on the orbit pivot. Home restores the default orbit view.
 
