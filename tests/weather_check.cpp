@@ -1,5 +1,6 @@
 #include "rendering/orbit_camera.hpp"
 #include "simulation/weather_presets.hpp"
+#include "simulation/condensation.h"
 #include "simulation/atmosphere.hpp"
 #include "simulation/volume_hierarchy.hpp"
 #include "simulation/terrain_file.hpp"
@@ -152,6 +153,24 @@ static void checkCirculation(const GridLibrary& library, MTL::CommandQueue* queu
 
 // A small flat world isolates the humidity profile, wind spin-up and surface
 // energy from mountain lift. At noon the elevated blocker shades (8, 1, 8).
+static void checkCondensationLevel() {
+  using namespace Condensation;
+  for (float t : {-20.f, 0.f, 20.f, 35.f}) {
+    float saturated = saturationLog(t);
+    require(liftMetres(t, saturated) == 0 && liftMetres(t, saturated + 0.01f) == 0,
+            "Saturated air should need no further lift");
+    float previous = 0;
+    for (float rh : {0.95f, 0.70f, 0.35f}) {
+      float vapour = saturated + std::log(rh);
+      float lift = liftMetres(t, vapour);
+      require(lift > previous && dewPoint(vapour) < t, "Drier parcels should require more lift");
+      require(std::abs(saturationLog(t - lift * 0.0098f) - (vapour - lift / 8500.f)) < 1e-5f,
+              "Parcel did not saturate at predicted LCL");
+      previous = lift;
+    }
+  }
+}
+
 static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   SimulationSettings settings;
   settings.grid = {64, 32};
@@ -235,13 +254,13 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   settings.reset = true;
   update(0);
   require(std::abs(probe[4] - 287.65) < 0.001, "Incorrect temperature at 550 m");
-  const auto upper = data + 8 * index(12, 29, 20);
-  const float upperTemperature = upper[4], upperVapour = upper[5];
+  const auto upperProbe = data + 8 * index(12, 29, 20);
+  const float upperTemperature = upperProbe[4], upperVapour = upperProbe[5];
   w.upperVariation = 2;
   settings.reset = true;
   update(0);
-  require(std::abs(upper[4] - upperTemperature) > 0.001 && upper[5] == upperVapour &&
-              upper[6] == 0 && upper[7] == 0 && std::abs(probe[4] - 287.65) < 0.001,
+  require(std::abs(upperProbe[4] - upperTemperature) > 0.001 && upperProbe[5] == upperVapour &&
+              upperProbe[6] == 0 && upperProbe[7] == 0 && std::abs(probe[4] - 287.65) < 0.001,
           "Variation aloft must only change upper air temperature without seeding clouds or rain");
   w.upperVariation = 0;
   const float initialVapour = probe[5];
@@ -273,6 +292,28 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
     require(parcel(16)[1] > 0 && parcel(48)[1] < 0,
             "Convergence should lift air at the selected position with compensating descent");
   }
+
+  // Isolate evaporation in a dry, stationary parcel with both liquid species.
+  w.convergence = w.cooling = w.mixing = w.entrainment = w.fallSpeed = 0;
+  settings.reset = true;
+  update(0);
+  auto* parcel = static_cast<float*>(readback->contents()) + 8 * index(32, 5, 32);
+  parcel[5] = 0;
+  parcel[6] = 0.0001f;
+  parcel[7] = 0.001f;
+  float temperature = parcel[4];
+  auto upload = queue->commandBuffer();
+  auto blit = upload->blitCommandEncoder();
+  blit->copyFromBuffer(readback.get(), 0, air.parcels(), 0, ids.size() * 32);
+  blit->endEncoding();
+  finish(upload);
+  update(1);
+  require(probe[6] < 1e-7f && probe[7] > 0.00098f && probe[7] < 0.001f,
+          "Cloud should evaporate before rain, and falling drops should persist");
+  require(std::abs(probe[5] + probe[6] + probe[7] - 0.0011f) < 1e-8f,
+          "Evaporation did not conserve water");
+  require(std::abs(probe[4] + probe[5] * (2.5e6f / 1004.f) - temperature) < 0.001f,
+          "Evaporative cooling did not match the vapour gain");
 }
 
 static void checkDiagnostics(Atmosphere& air, MTL::CommandQueue* queue) {
@@ -832,6 +873,7 @@ int main(int argc, char** argv) try {
   checkTerrainFile(air, queue.get());
   checkHierarchy(shaders, queue.get());
   checkWeatherPresets();
+  checkCondensationLevel();
   checkCirculation(shaders, queue.get());
   checkConditions(library.get(), queue.get());
   checkDiagnostics(air, queue.get());

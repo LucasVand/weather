@@ -28,10 +28,18 @@ Parcel sampleAir(device const Parcel* field, device const uchar* ground, float3 
 }
 
 void equilibrate(thread float4& air, float pressure) {
-  float deficit = saturationAtPressure(air.x, pressure) - air.y;
-  if (deficit >= 0 && air.z + air.w == 0)
+  float saturationMix = saturationAtPressure(air.x, pressure);
+  float deficit = saturationMix - air.y;
+  if (deficit == 0 || (deficit > 0 && air.z + air.w == 0))
     return;
-  float lo = -min(air.z + air.w, max(deficit, 0.0));
+  // Cloud droplets equilibrate first. Falling drops evaporate more slowly,
+  // with a 120 s timescale in dry air and no evaporation at saturation.
+  float available = air.z;
+  if (deficit > air.z && air.w > 0) {
+    float dryness = saturate((deficit - air.z) / saturationMix);
+    available += air.w * (1 - exp(-dt * dryness / 120.0));
+  }
+  float lo = -min(available, max(deficit, 0.0));
   float hi = min(air.y, max(-deficit, 0.0));
   for (int k = 0; k < 12; k++) {
     float mid = 0.5 * (lo + hi);
@@ -41,8 +49,9 @@ void equilibrate(thread float4& air, float pressure) {
       hi = mid;
   }
   float dq = (lo + hi) * 0.5;
-  float liquid = max(dq, -air.z);
-  air += float4(latent * dq, -dq, liquid, dq - liquid);
+  float cloudChange = max(dq, -air.z);
+  float rainLoss = cloudChange - dq;
+  air += float4(latent * dq, -dq, cloudChange, -rainLoss);
   air.yzw = max(air.yzw, 0.0);
 }
 

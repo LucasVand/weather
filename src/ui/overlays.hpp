@@ -19,4 +19,5 @@ inline constexpr OverlayInfo overlays[] = {
     {"Temperature anomaly", "K", -5, 5},
     {"Projection pressure", "Pa", -100, 100},
     {"Liquid water", "mm", 0, 2},
+    {"Lift to LCL", "m", 0, 4000, 8},
 };

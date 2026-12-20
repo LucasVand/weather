@@ -53,7 +53,13 @@ Each build directory contains a clangd `compile_commands.json` and the precompil
 
 ## Simulation conditions
 
-Open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, then edit starting relative humidity in percent at each kilometre above the world floor. The solver interpolates between controls at cell centres, including the interval across the grid top. **Apply Profiles and Restart** restarts the current terrain with the edited profile. The temperature column sets the initial air temperature in °C and the reference for buoyancy and temperature anomalies. Standard cools by 6.5 °C/km. Convective cools by 10.2 °C in the first kilometre, encouraging warm parcels to rise. Extreme profiles can produce unrealistic velocities and cloud accumulation at the closed lid.
+Open **Simulation → Humidity and Temperature** (⌘3). Drag the red temperature or blue relative humidity points horizontally. For exact values, select **Parcel altitude** and edit the fields. The dashed teal curve tracks dew point. The solver interpolates between kilometre levels, including the last point above the grid. **Apply Profiles and Restart** resets the current terrain with the edited atmosphere.
+
+The purple line shows the **lifting condensation level (LCL)** for air starting at the selected altitude. The readout gives both the lift required and the resulting height above the grid floor. The estimate assumes an unmixed parcel cooling at 9.8 °C/km in the solver’s background pressure profile. It excludes turbulence and terrain. Air must actually rise that far to condense.
+
+To inspect the running simulation, choose **View → Display and Overlays → Lift to LCL**. Each cell shows the additional lift to saturation in metres, capped at 4,000 m for display. Saturated air reads zero. Completely dry air uses the top of the scale.
+
+For higher mountain clouds, try **Elevated moisture** with **Stable lower air**. Relative humidity rises from 46% at the floor to 95% at 4 km. Temperature falls by 5 °C/km through the first 3 km, compared with 6.5 °C/km for Standard. These profiles can leave air near slopes unsaturated. They impose no minimum cloud height.
 
 ### Weather presets
 
@@ -71,7 +77,7 @@ Choose **Scene → Choose Scene…**, select the terrain and weather, then apply
 | Elevated cloud layer | Clouds near a humid layer at 4–5 km, available on grids at least 64 cells tall |
 | Converging rain band | Moist inflow from north and south with showers near the meeting line |
 | Trade wind cumulus | Low clouds drifting across Coral Atoll |
-| Glacier wind | Caps spilling over the summits of Glacier Pass |
+| Glacier wind | Elevated cloud over the passes and summits of Glacier Pass |
 | Fjord lift | High clouds over the ridges of Fjord Coast, available on grids at least 64 cells tall |
 | Crater inversion | A shallow cloud bank wrapping around Mirror Crater |
 | Mesa thermals | Updrafts and cloud growth above Mesa Springs |
@@ -100,6 +106,8 @@ Willow Plain and Silver Steppe use **Variation aloft** in **Simulation → Humid
 In **View → Display and Overlays** (⌘7), toggle **Cloud Volume** independently of the overlay. Lower **Opacity** to see more of the scene through the colors. Hiding clouds leaves rain, shadows and the simulation unchanged.
 
 To inspect the rain band, select **View → Display and Overlays → Overlay → Wind speed**, enable **Single arrow layer** and compare layer 16 (1.65 km) with layer 48 (4.85 km) on a grid at least 64 layers tall. Cyan arrows indicate northward flow and orange arrows southward for a north-south circulation. For east-west circulation the same colors indicate eastward and westward. White indicates a small component on the selected axis. The volume colors still show total speed throughout the world.
+
+Cloud droplets adjust toward saturation before falling rain evaporates. The model limits rain evaporation using the remaining humidity deficit, with a 120-second evaporation timescale in completely dry air and no evaporation at saturation. This is a simplified rate for all drop sizes. Evaporation returns water to the air and cools it by the corresponding latent heat.
 
 **Simulation → Surface, Rain and Pressure** provides three live multipliers. Zero disables each process independently.
 

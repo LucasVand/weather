@@ -31,10 +31,11 @@ add_executable(weather
     src/rendering/pipelines.cpp
     src/rendering/renderer.cpp
     src/rendering/terrain_mesh.cpp
+    src/ui/profile_editor.mm
     src/ui/panels.mm
     src/ui/mac_menu.mm
     src/ui/performance_panel.mm)
-set_source_files_properties(src/main.mm src/app/terrain_menu.mm src/ui/mac_menu.mm src/ui/panels.mm src/ui/performance_panel.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+set_source_files_properties(src/main.mm src/app/terrain_menu.mm src/ui/mac_menu.mm src/ui/profile_editor.mm src/ui/panels.mm src/ui/performance_panel.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 set_target_properties(weather PROPERTIES OUTPUT_NAME "${PROJECT_NAME}")
 target_link_libraries(weather PRIVATE "-framework AppKit" weather_core)
 

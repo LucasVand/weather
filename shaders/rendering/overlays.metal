@@ -1,4 +1,5 @@
 #include "../../src/ui/overlay_palette.h"
+#include "../../src/simulation/condensation.h"
 
 float3 overlayColor(float t) {
   OverlayColor mid = overlayStop(1);
@@ -42,12 +43,19 @@ float4 overlaySample(int3 p, constant WeatherParameters& w, device const Parcel*
   case 8:
     value = pressure[i];
     break;
+  case 10: {
+    float vapour = airPressure(height) * air.y / (0.622f + air.y);
+    value = vapour > 0 ? Condensation::liftMetres(air.x - 273.15f, log(vapour / 610.94f)) : w.maximum;
+    break;
+  }
   }
   float t = saturate((value - w.minimum) / (w.maximum - w.minimum));
   // Emphasize departures from neutral, so quiet air cannot mask a plume.
   float strength = abs(2 * t - 1);
   if (w.overlay == 5 || w.overlay == 6)
     strength = 8 * t;
+  else if (w.overlay == 10)
+    strength = 0.15 + (1 - t);
   else if (w.overlay == 4 || w.overlay >= 7)
     strength *= 3;
   else

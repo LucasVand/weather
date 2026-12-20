@@ -16,6 +16,9 @@ inline constexpr Profile convective = [] {
   return t;
 }();
 
+inline constexpr Profile elevatedHumidity{46, 50, 58, 74, 95, 85, 40, 30, 25, 20, 20, 20, 20, 20};
+inline constexpr Profile stableTemperature{15, 10, 5, 0, -7, -14, -21, -28, -35, -42, -49, -56, -63, -70};
+
 struct Scenario {
   const char* name;
   const char* description;
@@ -95,9 +98,9 @@ inline constexpr Scenario scenarios[] = {
     {"Trade wind cumulus", "A humid easterly breeze lifts warm air over the islands beneath a drier layer.",
      {90, 96, 79, 45, 32, 23, 20, 18, 16, 15, 15, 15, 15, 15}, convective, 6, 105, 1, 1.5f, 2200},
     {"Glacier wind", "Strong southwesterlies push moist air up mountain passes and over the summits.",
-     {77, 89, 96, 86, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20}, standard, 11, 230},
+     elevatedHumidity, stableTemperature, 11, 230},
     {"Fjord lift", "Southwesterly flow over coastal ridges lifts a humid layer at 4–5 km.",
-     {75, 70, 65, 85, 96, 95, 60, 40, 30, 25, 20, 20, 20, 20}, standard, 12, 225, 0, 0, 1500, false, 64},
+     {40, 45, 50, 60, 97, 89, 60, 40, 30, 25, 20, 20, 20, 20}, stableTemperature, 12, 225, 0, 0, 1500, false, 64},
     {"Crater inversion", "Southeasterlies carry low cloud around the crater rim beneath warmer air.",
      {99, 99, 80, 32, 25, 22, 20, 18, 16, 15, 15, 15, 15, 15},
      {12, 5, 6, -2, -10, -17, -24, -30, -37, -43, -50, -56, -63, -69},
@@ -107,7 +110,7 @@ inline constexpr Scenario scenarios[] = {
     {"Island showers", "Moist southeasterlies rise over the volcanic slopes and produce localized showers.",
      {89, 96, 95, 80, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20}, convective, 11, 130, 1, 2, 3500},
     {"Rift wind", "A brisk west-northwesterly wind lifts unstable air over the rift walls.",
-     {68, 83, 94, 91, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20}, convective, 11, 290, 1},
+     {53, 57, 66, 84, 94, 75, 40, 30, 25, 20, 20, 20, 20, 20}, stableTemperature, 11, 290, 1},
     {"Lake mist", "A damp northwesterly flow forms banks of low cloud along the lakeshore.",
      {96, 99, 86, 55, 40, 30, 25, 23, 21, 20, 20, 20, 20, 20}, standard, 6, 300, 0.5f, 2, 2000},
     {"Delta rain", "Humid southwesterlies turn northwesterly aloft, carrying showers across the delta.",
@@ -120,7 +123,7 @@ inline constexpr Scenario scenarios[] = {
      {50, 44, 40, 63, 98, 59, 32, 25, 20, 18, 16, 15, 15, 15},
      standard, 3, 200, 1, 0.5f, 5100, true, 64, 19, 275, 5000, 1.5f},
     {"Coastal lift", "Moist westerlies climb the coastal range and dry out on the desert side.",
-     {88, 93, 83, 53, 38, 30, 25, 23, 21, 20, 20, 20, 20, 20}, standard, 9, 270, 0.5f, 0, 1500, false, 32, 5, 270, 4000},
+     elevatedHumidity, stableTemperature, 11, 270, 0.5f, 0, 1500, false, 32, 5, 270, 4000, 1.0f},
     {"Canyon fog", "Light winds move humid air through the valleys under a temperature inversion.",
      {100, 100, 75, 30, 23, 20, 18, 16, 15, 15, 15, 15, 15, 15},
      {9, 3, 8, -1, -9, -16, -23, -30, -37, -44, -50, -56, -63, -69},

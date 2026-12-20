@@ -1,4 +1,5 @@
 #include "ui/form.hpp"
+#include "ui/profile_editor.hpp"
 #include "ui/toolbar.hpp"
 #include "rendering/orbit_camera.hpp"
 #include "simulation/terrain_file.hpp"
@@ -69,7 +70,7 @@ struct Panel {
 
   void open(MacMenu::Action id, bool background) {
     if (!window) {
-      window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,468,540)
+      window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,id == MacMenu::Profiles ? 568 : 468,540)
           styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                     NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
           backing:NSBackingStoreBuffered defer:NO];
@@ -312,30 +313,31 @@ void wind(Form& f, Interface* ui, SimulationSettings* s) {
 void profiles(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
   f.section(@"Starting atmosphere");
-  f.note(@"Each level is measured from the grid floor. Values between levels are interpolated. Restart to apply your changes.");
-  f.button(@"Apply Profiles and Restart", @"Reinitialize the atmosphere with these humidity and temperature values.", ^{ s->reset = true; }, true);
-  f.choice(@"Humidity profile", @[@"Choose…", @"Dry", @"Default", @"Moist"], 0, @"Replace all humidity levels before restarting.", ^(int i) {
-    if (!i) return;
+  f.note(@"Drag points horizontally. The purple line marks the lifting condensation level (LCL) for the selected parcel.", 38);
+  profileEditor(f, *s);
+  f.button(@"Apply Profiles and Restart", @"Reinitialize the atmosphere with these values.", ^{ s->reset = true; }, true);
+  f.section(@"Starting profiles");
+  f.choice(@"Humidity profile", @[@"Choose…", @"Dry", @"Default", @"Moist", @"Elevated moisture"], 0, @"Replace all humidity levels before restarting.", ^(int i) {
+    if (i <= 0) return;
     constexpr WeatherPresets::Profile dry{70,65,55,45,35,30,25,23,21,20,20,20,20,20};
     constexpr WeatherPresets::Profile moist{88,88,82,72,60,52,45,40,35,30,28,25,23,20};
-    auto& profile = i==1 ? dry : i==3 ? moist : WeatherPresets::normal;
+    constexpr WeatherPresets::Profile options[] = {dry, WeatherPresets::normal, moist, WeatherPresets::elevatedHumidity};
+    const auto& profile = options[i - 1];
     std::copy_n(profile.begin(), ProfileLevels, w->humidity);
+    ui->panels[MacMenu::Profiles].dirty = true;
+  });
+  f.choice(@"Temperature profile", @[@"Choose…", @"Standard", @"Convective", @"Stable lower air"], 0,
+           @"Convective air cools faster with altitude, making it easier for warm air to rise.", ^(int i) {
+    if (i <= 0) return;
+    constexpr WeatherPresets::Profile options[] = {
+        WeatherPresets::standard, WeatherPresets::convective, WeatherPresets::stableTemperature};
+    const auto& profile = options[i - 1];
+    std::copy_n(profile.begin(), ProfileLevels, s->startingTemperature);
     ui->panels[MacMenu::Profiles].dirty = true;
   });
   f.slider(@"Variation aloft (°C)", w->upperVariation, 0, 3, 1,
            @"Add warm and cool patches above 1.8 km at restart, keeping the same amount of water vapor.");
-  f.choice(@"Temperature profile", @[@"Choose…", @"Standard", @"Convective"], 0,
-           @"Convective air cools faster with altitude, making it easier for warm air to rise.", ^(int i) {
-    if (!i) return;
-    auto& profile = i==1 ? WeatherPresets::standard : WeatherPresets::convective;
-    std::copy_n(profile.begin(), ProfileLevels, s->startingTemperature);
-    ui->panels[MacMenu::Profiles].dirty = true;
-  });
-  for (int level = 0; level <= (s->grid.height + CellsPerKm - 1)/CellsPerKm; ++level) {
-    f.section([NSString stringWithFormat:@"%d km",level]);
-    f.slider(@"Humidity (%)", w->humidity[level], 0, 100, 0, @"Relative humidity at this height. At 100% the air is saturated.");
-    f.slider(@"Temperature (°C)", s->startingTemperature[level], -80, 45, 1, @"Initial air temperature and buoyancy reference at this level.");
-  }
+  f.note(@"Heights start at the grid floor. LCL assumes lift without mixing and excludes temperature variations. The last point sets the slope through the grid top.", 54);
 }
 
 void physics(Form& f, SimulationSettings* s) {
@@ -376,6 +378,8 @@ void display(Form& f, Interface* ui, SimulationSettings* s) {
     w->maximum = overlays[i].high;
     p->dirty = true;
   });
+  if (w->overlay == 10)
+    f.note(@"Lift to the lifting condensation level (LCL) from each cell. Zero means saturated. The scale ends at 4,000 m.", 40);
   if (w->overlay)
     f.slider(@"Opacity (%)", w->opacity, 5, 100, 0, @"Lower the opacity to see deeper into the volume.", 100);
   if (w->overlay == 2) {
@@ -550,7 +554,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
     scroll.documentView = doc;
     if (first)
       [panel.window setContentSize:NSMakeSize(panel.window.contentView.bounds.size.width,
-          std::clamp(f.y+16, 190., 620.))];
+          std::clamp(f.y+16, 190., i == MacMenu::Profiles ? 760. : 620.))];
     [scroll.contentView scrollToPoint:origin];
     panel.refresh();
   }

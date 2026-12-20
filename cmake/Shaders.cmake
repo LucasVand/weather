@@ -11,6 +11,6 @@ add_custom_command(OUTPUT "${shader_library}"
     COMMAND xcrun -sdk macosx metal ${metal_flags} -c "${CMAKE_CURRENT_SOURCE_DIR}/shaders/weather.metal" -o weather.air
     COMMAND xcrun -sdk macosx metallib weather.air -o "${shader_library}"
     BYPRODUCTS weather.air
-    DEPENDS "${CMAKE_CURRENT_LIST_FILE}" ${shader_sources} src/simulation/weather_parameters.h src/ui/overlay_palette.h
+    DEPENDS "${CMAKE_CURRENT_LIST_FILE}" ${shader_sources} src/simulation/weather_parameters.h src/simulation/condensation.h src/ui/overlay_palette.h
     VERBATIM)
 add_custom_target(weather_shaders DEPENDS "${shader_library}")
