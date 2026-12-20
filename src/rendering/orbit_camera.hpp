@@ -1,4 +1,5 @@
 #pragma once
+#include "rendering/world_bounds.hpp"
 #include <algorithm>
 #include <cmath>
 #include <simd/simd.h>
@@ -8,23 +9,28 @@ public:
   OrbitCamera(simd_float3 target, float radius)
       : target_(target), radius_(radius), distance_(3 * radius) {}
 
+  explicit OrbitCamera(const WorldBounds& world) : OrbitCamera(world.floorCenter(), world.radius()) {}
+
   void orbit(float dx, float dy) {
     const auto before = frame(1).eye;
     yaw_ = std::remainder(yaw_ - dx * 0.007f, 6.2831853f);
     pitch_ = std::clamp(pitch_ + dy * 0.007f, -1.55f, 1.55f);
     if (free_)
-      target_ += before - frame(1).eye;
+      flightOffset_ += before - frame(1).eye;
   }
 
   bool isFree() const { return free_; }
-  void toggleFree() { free_ = !free_; }
+  void toggleFree() {
+    free_ = !free_;
+    flightOffset_ = {};
+  }
 
   void fly(float forward, float right, float up) {
     if (!free_)
       return;
     const auto basis = frame(1).skyRayBasis;
-    target_ += forward * basis.columns[2] + right * simd_normalize(basis.columns[0]) +
-               simd_float3{0, up, 0};
+    flightOffset_ += forward * basis.columns[2] + right * simd_normalize(basis.columns[0]) +
+                     simd_float3{0, up, 0};
   }
 
   void zoom(float steps) {
@@ -42,7 +48,7 @@ public:
                               std::cos(pitch_) * std::cos(yaw_)};
     const simd_float3 right = {std::cos(yaw_), 0, -std::sin(yaw_)};
     const auto up = simd_cross(back, right);
-    const auto eye = target_ + distance_ * back;
+    const auto eye = target_ + flightOffset_ + distance_ * back;
     simd_float4x4 view = {{{right.x, up.x, back.x, 0},
                            {right.y, up.y, back.y, 0},
                            {right.z, up.z, back.z, 0},
@@ -61,7 +67,7 @@ public:
 
 private:
   bool free_ = false;
-  simd_float3 target_;
+  simd_float3 target_, flightOffset_{};
   float radius_, distance_;
   float yaw_ = 0.65f, pitch_ = 0.35f;
 };

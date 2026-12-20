@@ -1,4 +1,5 @@
 #pragma once
+#include "simulation/weather_presets.hpp"
 #include <optional>
 
 namespace MacMenu {
@@ -20,20 +21,20 @@ struct Scene {
   const char* name;
   const char* symbol;
   int environment;
-  int weather;
+  WeatherPresets::Preset weather;
 };
 
 // Indices into TerrainFile::environments and WeatherPresets::scenarios.
 inline constexpr Scene scenes[] = {
-    {"Clear skies over Coral Atoll", "sun.max", 0, 1},
-    {"Clouds over Glacier Pass", "cloud", 3, 4},
-    {"Rain over Braided Delta", "cloud.rain", 4, 6},
-    {"High clouds over Fjord Coast", "cloud.fog", 6, 5},
-    {"Low stratus over Mirror Crater", "cloud.fog", 1, 2},
-    {"Summer thermals over Mesa Springs", "cloud.sun", 2, 3},
-    {"Showers over Volcanic Isles", "cloud.rain", 5, 6},
-    {"Thermals over Great Rift", "cloud.sun", 7, 3},
-    {"Fog over Inland Sea", "cloud.fog", 8, 2},
+    {"Trade clouds over Coral Atoll", "cloud.sun", 0, WeatherPresets::TradeWinds},
+    {"Clouds over Glacier Pass", "cloud", 3, WeatherPresets::GlacierWind},
+    {"Rain over Braided Delta", "cloud.rain", 4, WeatherPresets::DeltaRain},
+    {"High clouds over Fjord Coast", "cloud.fog", 6, WeatherPresets::FjordLift},
+    {"Low stratus over Mirror Crater", "cloud.fog", 1, WeatherPresets::CraterInversion},
+    {"Summer thermals over Mesa Springs", "cloud.sun", 2, WeatherPresets::MesaThermals},
+    {"Showers over Volcanic Isles", "cloud.rain", 5, WeatherPresets::IslandShowers},
+    {"Ridge clouds over Great Rift", "cloud.sun", 7, WeatherPresets::RiftWind},
+    {"Mist over Inland Sea", "cloud.fog", 8, WeatherPresets::LakeMist},
 };
 
 void install();

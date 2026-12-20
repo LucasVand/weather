@@ -21,7 +21,7 @@ Choose a grid size under **File → Scene Presets** for a ready-made terrain and
 
 For more control, choose **File → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
 
-The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit, scroll to zoom and press Home to reset the camera. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Home restores the default orbit view.
+The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit the center of the grid floor, scroll to zoom and press Home to reset the camera. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Leaving free flight refocuses on the floor center. Home restores the default orbit view.
 
 Open panels from the macOS menu bar. Each opens in a separate resizable window. Select it again to bring it forward. Closing a panel leaves the simulation running. Drag a slider or type in its value field and press Return.
 
@@ -44,6 +44,8 @@ Open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, 
 
 ### Weather presets
 
+Scene presets pair each landscape with a weather profile. Try **Trade clouds over Coral Atoll** for low island clouds, **Showers over Volcanic Isles** for localized rain or **High clouds over Fjord Coast** for clouds above the ridges. Allow several simulated minutes for clouds to develop.
+
 Choose **File → Choose Scene…**, select the terrain and weather, then apply and resume playback. Presets set the starting humidity, temperature and wind conditions. They preserve time of day, surface and rain parameters. Loading a new map with a preset switches back to the 3D cloud view.
 
 | Preset | What to look for |
@@ -55,6 +57,15 @@ Choose **File → Choose Scene…**, select the terrain and weather, then apply 
 | Mountain cap clouds | Cloud concentrated around ridges in moist westerly flow |
 | Elevated cloud layer | Clouds near a humid layer at 4–5 km, available on grids at least 64 cells tall |
 | Converging rain band | Moist inflow from north and south with showers near the meeting line |
+| Trade wind cumulus | Low clouds drifting across Coral Atoll |
+| Glacier wind | Caps spilling over the summits of Glacier Pass |
+| Fjord lift | High clouds over the ridges of Fjord Coast, available on grids at least 64 cells tall |
+| Crater inversion | A shallow cloud bank wrapping around Mirror Crater |
+| Mesa thermals | Updrafts and cloud growth above Mesa Springs |
+| Island showers | Localized rain on the slopes of Volcanic Isles |
+| Rift wind | Clouds forming as air rises over the walls of Great Rift |
+| Lake mist | Low cloud along the shores of Inland Sea |
+| Delta rain | Broken showers moving across Braided Delta in changing winds |
 
 The [presets](src/simulation/weather_presets.hpp) configure air and wind without seeding cloud water. Terrain and elapsed time affect the outcome. Default starts at 68% relative humidity at the world floor. Converging rain band starts at 68%, reaching 90% at 3 km. Low stratus retains its humid surface layer. There is no minimum cloud height.
 

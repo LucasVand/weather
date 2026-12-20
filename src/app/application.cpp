@@ -49,7 +49,7 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
   renderer_ = std::move(renderer);
   atmosphere_ = std::move(atmosphere);
   world_ = bounds;
-  camera_ = OrbitCamera(world_.center(), world_.radius());
+  camera_ = OrbitCamera(world_);
   settings_.grid = grid;
   settings_.windLayer = std::min(settings_.windLayer, grid.height - 1);
   settings_.weather.convergenceDepth =
@@ -93,7 +93,7 @@ void Application::key(char key, bool down) {
   if (!down) return;
   switch (key) {
   case 'f': camera_.toggleFree(); break;
-  case 'h': camera_ = OrbitCamera(world_.center(), world_.radius()); break;
+  case 'h': camera_ = OrbitCamera(world_); break;
   case ' ': toolbar_.paused = !toolbar_.paused; break;
   case 'r': settings_.reset = true; break;
   case 'n': settings_.stepOnce = true; break;
@@ -112,7 +112,7 @@ bool Application::tick(bool singleFrame) {
               travel * (held_['e'] - held_['q']));
   lastInput_ = eventStart;
   terrainMenu();
-  toolbar_.frame(settings_, camera_, OrbitCamera(world_.center(), world_.radius()));
+  toolbar_.frame(settings_, camera_, OrbitCamera(world_));
   const auto waitStart = nowNs();
   perf_.events.record((waitStart - eventStart) * 1e-6);
   auto drawable = layer_->nextDrawable();

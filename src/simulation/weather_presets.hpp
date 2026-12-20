@@ -67,6 +67,12 @@ struct Scenario {
   }
 };
 
+enum Preset {
+  Default, Clear, Stratus, Convection, MountainCap, ElevatedLayer, RainBand,
+  TradeWinds, GlacierWind, FjordLift, CraterInversion, MesaThermals, IslandShowers,
+  RiftWind, LakeMist, DeltaRain, PresetCount
+};
+
 inline constexpr Scenario scenarios[] = {
     {"Default", "Moderate westerly winds and a dry upper atmosphere."},
     {"Clear and dry", "Dry, stable air with a light breeze. A baseline for clear skies.",
@@ -84,5 +90,27 @@ inline constexpr Scenario scenarios[] = {
     {"Converging rain band", "North and south winds meet below a moist layer. Westerlies carry showers along the band.",
      {68, 70, 78, 90, 50, 30, 25, 23, 21, 20, 20, 20, 20, 20},
      standard, 2, 270, 0.2f, 7, 5000, true, 32, 8, 270, 5000},
+    {"Trade wind cumulus", "A humid easterly breeze lifts warm air over the islands beneath a drier layer.",
+     {90, 96, 79, 45, 32, 23, 20, 18, 16, 15, 15, 15, 15, 15}, convective, 6, 105, 1, 1.5f, 2200},
+    {"Glacier wind", "Strong southwesterlies push moist air up mountain passes and over the summits.",
+     {77, 89, 96, 86, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20}, standard, 11, 230},
+    {"Fjord lift", "Southwesterly flow over coastal ridges lifts a humid layer at 4–5 km.",
+     {75, 70, 65, 85, 96, 95, 60, 40, 30, 25, 20, 20, 20, 20}, standard, 12, 225, 0, 0, 1500, false, 64},
+    {"Crater inversion", "Southeasterlies carry low cloud around the crater rim beneath warmer air.",
+     {99, 99, 80, 32, 25, 22, 20, 18, 16, 15, 15, 15, 15, 15},
+     {12, 5, 6, -2, -10, -17, -24, -30, -37, -43, -50, -56, -63, -69},
+     5, 120, 0.15f, 3, 1200},
+    {"Mesa thermals", "Warm updrafts reach a moist layer near 2 km as winds converge over the mesas.",
+     {70, 85, 95, 78, 40, 30, 25, 23, 21, 20, 20, 20, 20, 20}, convective, 6, 250, 1, 3, 3200, true},
+    {"Island showers", "Moist southeasterlies rise over the volcanic slopes and produce localized showers.",
+     {89, 96, 95, 80, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20}, convective, 11, 130, 1, 2, 3500},
+    {"Rift wind", "A brisk west-northwesterly wind lifts unstable air over the rift walls.",
+     {68, 83, 94, 91, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20}, convective, 11, 290, 1},
+    {"Lake mist", "A damp northwesterly flow forms banks of low cloud along the lakeshore.",
+     {96, 99, 86, 55, 40, 30, 25, 23, 21, 20, 20, 20, 20, 20}, standard, 6, 300, 0.5f, 2, 2000},
+    {"Delta rain", "Humid southwesterlies turn northwesterly aloft, carrying showers across the delta.",
+     {94, 98, 87, 65, 45, 30, 25, 23, 21, 20, 20, 20, 20, 20},
+     convective, 12, 230, 2, 0, 3000, true, 32, 12, 300, 5000},
 };
+static_assert(std::size(scenarios) == PresetCount);
 }

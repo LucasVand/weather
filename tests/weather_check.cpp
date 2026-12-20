@@ -1,3 +1,4 @@
+#include "rendering/orbit_camera.hpp"
 #include "simulation/weather_presets.hpp"
 #include "simulation/atmosphere.hpp"
 #include "simulation/volume_hierarchy.hpp"
@@ -395,6 +396,24 @@ static void checkPerformanceWindow() {
 }
 
 static void checkViews() {
+  WorldBounds bounds{{-6, 2, -9}, {10, 10, 7}};
+  OrbitCamera camera(bounds);
+  auto checkPivot = [&] {
+    auto frame = camera.frame(1.6f);
+    auto toFloor = simd_float3{2, 2, -1} - frame.eye;
+    require(simd_length(simd_normalize(toFloor) - frame.skyRayBasis.columns[2]) < 1e-5f,
+            "Orbit moved away from the center of the grid floor");
+  };
+  checkPivot();
+  camera.orbit(125, 35);
+  camera.zoom(4);
+  checkPivot();
+  camera.toggleFree();
+  camera.fly(8, -2, 3);
+  camera.orbit(-50, 20);
+  camera.toggleFree();
+  checkPivot();
+
   SimulationSettings s;
   require(s.weather.showClouds && !s.activeOverlay(), "Expected clouds without an overlay");
   s.weather.overlay = 2;
