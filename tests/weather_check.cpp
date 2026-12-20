@@ -1,4 +1,5 @@
 #include "rendering/orbit_camera.hpp"
+#include "gpu/grid_memory.hpp"
 #include "simulation/weather_presets.hpp"
 #include "simulation/condensation.h"
 #include "simulation/atmosphere.hpp"
@@ -843,6 +844,11 @@ static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue, G
 }
 
 int main(int argc, char** argv) try {
+  constexpr uint64_t GiB = 1ull << 30;
+  require(gridMemoryError({256}, 1920 * 1080, GiB, 4 * GiB, GiB).empty(), "Large grid should fit");
+  require(!gridMemoryError({256}, 1920 * 1080, GiB, 2 * GiB, GiB).empty(), "Include old scene in budget");
+  require(!gridMemoryError({256}, 1, 0, 0, GiB / 8).empty(), "Check maximum air buffer size");
+  require(!gridMemoryError({64}, 4096 * 4096, 0, 0, GiB / 4).empty(), "Check maximum water buffer size");
   auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
   auto device = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
   require(device.get(), "Metal unavailable");

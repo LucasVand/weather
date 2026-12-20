@@ -11,6 +11,19 @@ static std::deque<MacMenu::Command> pending;
 @end
 
 @implementation WeatherMenuTarget
+- (void)aboutWeather:(id)sender {
+  auto credits = [[NSAttributedString alloc] initWithString:
+      @"MIT License · Weather contributors\nMetal-cpp © Apple Inc. · Apache 2.0\nzlib by Jean-loup Gailly and Mark Adler"
+      attributes:@{NSForegroundColorAttributeName:NSColor.labelColor}];
+  [NSApp orderFrontStandardAboutPanelWithOptions:@{
+      NSAboutPanelOptionApplicationName: @"Weather",
+      NSAboutPanelOptionApplicationVersion: @WEATHER_VERSION,
+      NSAboutPanelOptionVersion: @"",
+      NSAboutPanelOptionCredits: credits,
+      NSAboutPanelOptionApplicationIcon: NSApp.applicationIconImage
+  }];
+}
+
 - (void)dispatchWeatherCommand:(NSMenuItem*)item {
   // Process commands outside AppKit's nested menu tracking loop.
   MacMenu::request(static_cast<MacMenu::Action>(item.tag), [item.representedObject intValue]);
@@ -83,7 +96,7 @@ void install() {
   target = [WeatherMenuTarget new];
   auto app = menu(@"Weather", 0);
   app.autoenablesItems = YES;
-  [app addItemWithTitle:@"About Weather" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+  [app addItemWithTitle:@"About Weather" action:@selector(aboutWeather:) keyEquivalent:@""].target = target;
   [app addItem:NSMenuItem.separatorItem];
   [app addItemWithTitle:@"Hide Weather" action:@selector(hide:) keyEquivalent:@"h"];
   auto hideOthers = [app addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
@@ -97,6 +110,9 @@ void install() {
   [scene addItem:NSMenuItem.separatorItem];
   add(scene, Load, @"Replace the terrain with a saved .gz map and pause.", @"Open Terrain…", @"o");
   add(scene, Save, @"Save terrain and initial water cells, without atmospheric data.", @"Save Terrain…", @"s");
+  [scene addItem:NSMenuItem.separatorItem];
+  add(scene, Screenshot, @"Save the rendered scene as a PNG without window controls or panels.",
+      @"Export Screenshot…", @"e");
   [scene addItem:NSMenuItem.separatorItem];
   auto close = [scene addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
   close.target = nil;
@@ -149,6 +165,7 @@ void install() {
   add(windows, Performance, @"Compare average frame, simulation and rendering times.", nil, @"9");
   auto help = menu(@"Help", NSApp.mainMenu.numberOfItems);
   NSApp.helpMenu = help;
+  add(help, Model, @"Explore the physical scale, equations and limits of the model.");
   add(help, Guide, @"Learn how to start a scene and interpret the controls.", nil, @"?");
 }
 

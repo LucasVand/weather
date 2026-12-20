@@ -32,7 +32,7 @@ Use `--no-focus` to open the window without taking keyboard focus. For a single 
 
 Choose a grid size under **Scene → Scene Presets** for a ready-made terrain and weather pairing. **Simulation → Weather Presets** changes the weather on the same terrain. Both commands restart the simulation and leave it paused.
 
-For more control, choose **Scene → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
+For more control, choose **Scene → Choose Scene…** or press **⌘N**. Scroll horizontally through the terrain thumbnails and pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
 
 The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Choose **View → Orbit Pivot** to set the height above the grid floor (15% by default). Drag to orbit and scroll to zoom. The selected height stays in effect across camera resets and scene changes. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Leaving free flight refocuses on the orbit pivot. Home restores the default orbit view.
 
@@ -41,7 +41,7 @@ Open panels from the macOS menu bar. Each opens in a separate resizable window. 
 | Menu | Windows |
 | --- | --- |
 | Simulation | ⌘1 Playback and elapsed time, ⌘2 Wind and Turbulence, ⌘3 Humidity and Temperature, ⌘4 Surface, Rain and Pressure, ⌘5 Grid and Diagnostics |
-| Scene | ⌘N Choose Scene, ⌘O Open Terrain, ⌘S Save Terrain |
+| Scene | ⌘N Choose Scene, ⌘O Open Terrain, ⌘S Save Terrain, ⌘E Export Screenshot |
 | View | ⌘7 Display and Overlays, ⌘8 Camera, World Wireframe, Cell Wireframe |
 | Window | ⌘6 Scene Chooser, ⌘9 Performance |
 
@@ -179,3 +179,15 @@ See the [project audit](docs/Project_Audit.md) for allocation costs, rendering c
 - **Physics:** add a kernel under `shaders/simulation` and include it in [weather.metal](shaders/weather.metal). Register its pipeline in `Atmosphere::initialize` and dispatch it in the appropriate step helper. Bind any new resources for both combined and sampled encoders.
 - **Graphics:** register a pipeline in [pipelines.cpp](src/rendering/pipelines.cpp) and select its stage in the renderer. Add the corresponding label in `src/gpu/metal_labels.hpp` and timing row in `src/ui/performance_panel.mm`.
 - **Tests:** add solver and view checks to [weather_check.cpp](tests/weather_check.cpp). Check both pressure solvers when changing the pressure or transport path.
+
+## Screenshots and release information
+
+Use **Scene → Export Screenshot…** (⌘E) to save a PNG at the render window’s pixel resolution. The capture includes visible 3D overlays and wireframes. Native controls, legends and panels stay out of the image.
+
+**Weather → About Weather** shows the version and credits. **Help → About the Simulation** explains the physical scale, cloud formation and model limitations. Before changing grid sizes, Weather checks the GPU buffer limit and estimates the memory needed while both scenes coexist. If the new grid exceeds the budget, try a smaller grid or window.
+
+Build and run from the checkout. The executable references local shaders, terrain and thumbnail paths. Reconfigure and rebuild after moving the project.
+
+## License
+
+Weather is available under the [MIT License](LICENSE). See [third-party acknowledgements](THIRD_PARTY.md) for dependency notices.

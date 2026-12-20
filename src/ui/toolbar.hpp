@@ -14,6 +14,7 @@ public:
   TerrainAction terrainAction = TerrainAction::None;
   std::string environmentPath;
   GridSize generatedGrid;
+  bool exportScreenshot = false;
   bool paused = true;
   bool showBounds = false;
   bool showGrid = false;

@@ -1,17 +1,26 @@
 #import <AppKit/AppKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "app/application.hpp"
 #include "simulation/terrain_file.hpp"
 #include "simulation/weather_presets.hpp"
 #include <utility>
 
-static void terrainError(const char* text) {
+static void showError(NSString* title, const char* text) {
   auto alert = [NSAlert new];
-  alert.messageText = @"Terrain Error";
+  alert.messageText = title;
   alert.informativeText = [NSString stringWithUTF8String:text];
   [alert runModal];
 }
 
-void Application::terrainMenu() {
+void Application::fileActions() {
+  if (std::exchange(toolbar_.exportScreenshot, false)) {
+    auto panel = [NSSavePanel savePanel];
+    panel.title = @"Export Screenshot";
+    panel.allowedContentTypes = @[UTTypePNG];
+    panel.nameFieldStringValue = @"Weather.png";
+    if ([panel runModal] == NSModalResponseOK && panel.URL.fileSystemRepresentation)
+      screenshotPath_ = panel.URL.fileSystemRepresentation;
+  }
   using Action = Toolbar::TerrainAction;
   auto& action = toolbar_.terrainAction;
   if (action == Action::None)
@@ -24,7 +33,7 @@ void Application::terrainMenu() {
   if (action == Action::Generated) {
     action = Action::None;
     if (!configureGrid(toolbar_.generatedGrid)) {
-      terrainError("Could not create grid.");
+      showError(@"Could not create grid", error_.c_str());
       return;
     }
     weather.loadedTerrain = false;
@@ -51,13 +60,13 @@ void Application::terrainMenu() {
         TerrainFile::Map map;
         error = TerrainFile::load(path, map);
         if (error.empty() && !configureGrid(map.grid, map.ids))
-          error = "Could not allocate the terrain grid.";
+          error = error_;
       }
     } catch (const std::exception& e) {
       error = e.what();
     }
     if (!error.empty())
-      terrainError(error.c_str());
+      showError(@"Terrain Error", error.c_str());
     if (save || !error.empty())
       return;
     weather.loadedTerrain = true;
@@ -70,4 +79,32 @@ void Application::terrainMenu() {
   settings_.reset = true;
   settings_.stepOnce = false;
   toolbar_.paused = true;
+}
+
+void Application::saveScreenshot(MTL::Texture* texture) {
+  NSString* path = [NSString stringWithUTF8String:screenshotPath_.c_str()];
+  screenshotPath_.clear();
+  if (!texture) {
+    showError(@"Screenshot Error", "Could not render the screenshot. Try a smaller window.");
+    return;
+  }
+  const auto width = texture->width(), height = texture->height();
+  auto bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nil pixelsWide:width
+      pixelsHigh:height bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+      colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:width * 4 bitsPerPixel:32];
+  if (!bitmap.bitmapData) {
+    showError(@"Screenshot Error", "Insufficient memory to encode the screenshot.");
+    return;
+  }
+  auto pixels = bitmap.bitmapData;
+  texture->getBytes(pixels, width * 4, MTL::Region::Make2D(0, 0, width, height), 0);
+  // The renderer writes BGRA. Export an opaque RGBA image.
+  for (size_t i = 0; i < width * height * 4; i += 4) {
+    std::swap(pixels[i], pixels[i + 2]);
+    pixels[i + 3] = 255;
+  }
+  NSData* png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+  NSError* error = nil;
+  if (![png writeToFile:path options:NSDataWritingAtomic error:&error])
+    showError(@"Screenshot Error", error ? error.localizedDescription.UTF8String : "Could not encode the PNG.");
 }

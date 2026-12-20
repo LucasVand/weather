@@ -4,13 +4,13 @@
 
 namespace MacMenu {
 enum Action {
-  Playback, Wind, Profiles, Physics, Data, Terrain, Display, Camera, Performance, Guide, PanelCount,
-  TogglePlay, Step, Restart, Load, Save, Bounds, Grid, Fly, ResetCamera, OrbitPivot, ScenePreset, WeatherPreset
+  Playback, Wind, Profiles, Physics, Data, Terrain, Display, Camera, Performance, Guide, Model, PanelCount,
+  TogglePlay, Step, Restart, Load, Save, Screenshot, Bounds, Grid, Fly, ResetCamera, OrbitPivot, ScenePreset, WeatherPreset
 };
 inline constexpr const char* titles[PanelCount] = {
     "Playback", "Wind and Turbulence", "Humidity and Temperature", "Surface, Rain and Pressure",
     "Grid and Diagnostics", "Scene Chooser", "Display and Overlays", "Camera", "Performance",
-    "Weather Help"};
+    "Weather Help", "About the Simulation"};
 
 struct Command {
   Action action;

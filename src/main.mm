@@ -2,6 +2,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 #include "app/application.hpp"
 #include <string_view>
+#include "ui/app_icon.hpp"
 
 @interface WeatherView : NSView <NSWindowDelegate>
 @property(nonatomic) Application* app;
@@ -53,6 +54,7 @@ int main(int argc, char** argv) {
     }
     NSProcessInfo.processInfo.processName = @"Weather";
     [NSApplication sharedApplication];
+    NSApp.applicationIconImage = weatherIcon();
     NSWindow.allowsAutomaticWindowTabbing = NO;
     [NSApp setActivationPolicy:noFocus ? NSApplicationActivationPolicyAccessory
                                       : NSApplicationActivationPolicyRegular];
@@ -76,8 +78,20 @@ int main(int argc, char** argv) {
     [view resizeDrawable];
     Application app((__bridge void*)window);
     view.app = &app;
-    if (!app.initialize(static_cast<CA::MetalLayer*>((__bridge void*)layer)))
+    auto reportFailure = [&](NSString* title, NSString* message) {
+      std::fprintf(stderr, "%s: %s\n", title.UTF8String, message.UTF8String);
+      if (!noFocus && !singleFrame) {
+        auto alert = [NSAlert new];
+        alert.alertStyle = NSAlertStyleCritical;
+        alert.messageText = title;
+        alert.informativeText = message;
+        [alert addButtonWithTitle:@"Quit"];
+        [alert runModal];
+      }
       return 1;
+    };
+    if (!app.initialize(static_cast<CA::MetalLayer*>((__bridge void*)layer)))
+      return reportFailure(@"Weather could not start", @(app.error().c_str()));
     [NSApp finishLaunching];
     [window makeFirstResponder:view];
     if (noFocus) {
@@ -101,6 +115,9 @@ int main(int argc, char** argv) {
     [timer invalidate];
     window.delegate = nil;
     view.app = nullptr;
-    return status;
+    if (status)
+      return reportFailure(@"Weather could not render the scene",
+          @"The GPU could not prepare or draw this frame. Try a smaller grid or window and check the terminal for Metal errors.");
+    return 0;
   }
 }

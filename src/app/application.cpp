@@ -1,38 +1,45 @@
 #include "app/application.hpp"
+#include "gpu/grid_memory.hpp"
 #include <algorithm>
 #include <time.h>
 
 bool Application::initialize(CA::MetalLayer* layer) {
   device_ = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
   if (!device_)
-    return false;
+    return fail("No Metal device was found. Weather requires a Metal-capable Mac.");
   layer_ = layer;
   if (!layer_)
-    return false;
+    return fail("Could not create the Metal display layer.");
   layer_->setDevice(device_.get());
   layer_->setPixelFormat(MTL::PixelFormatBGRA8Unorm);
   queue_ = NS::TransferPtr(device_->newCommandQueue());
   if (!queue_)
-    return false;
+    return fail("Metal could not create a command queue. Try closing other GPU applications.");
   queue_->setLabel(metalLabel("Weather / Simulation and rendering"));
   NS::Error* error = nullptr;
   library_ = NS::TransferPtr(device_->newLibrary(metalLabel(WEATHER_SHADER_LIBRARY), &error));
-  if (!library_) {
-    std::fprintf(stderr, "Metal library failed: %s",
-            error ? error->localizedDescription()->utf8String() : WEATHER_SHADER_LIBRARY);
-    return false;
-  }
+  if (!library_)
+    return fail(std::string("Could not load the compiled shaders. Rebuild Weather with CMake.\n\n") +
+                (error ? error->localizedDescription()->utf8String() : WEATHER_SHADER_LIBRARY));
   if (!configureGrid({}))
     return false;
   perf_.stages.initialize(device_.get());
-  return toolbar_.initialize(window_);
+  return toolbar_.initialize(window_) || fail("Could not initialize the window and menus.");
 }
 
 bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain) {
+  error_.clear();
   if (!grid.supported())
-    return false;
+    return fail("Unsupported grid dimensions.");
   if (atmosphere_.terrain() && grid == settings_.grid)
-    return terrain.empty() || atmosphere_.installTerrain(terrain);
+    return terrain.empty() || atmosphere_.installTerrain(terrain) || fail("Could not install terrain.");
+
+  const auto size = layer_->drawableSize();
+  const uint64_t pixels = uint64_t(size.width) * uint64_t(size.height);
+  error_ = gridMemoryError(grid, pixels, device_->currentAllocatedSize(),
+                           device_->recommendedMaxWorkingSetSize(), device_->maxBufferLength());
+  if (!error_.empty())
+    return false;
 
   // Build a complete replacement before retiring the current scene. Metal retains
   // resources referenced by earlier commands until their last draw finishes.
@@ -44,7 +51,7 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
   if (!renderer.initialize(device_.get(), shaders, layer_->pixelFormat()) ||
       !atmosphere.initialize(device_.get(), shaders) ||
       (!terrain.empty() && !atmosphere.installTerrain(terrain)))
-    return false;
+    return fail("Could not initialize Metal pipelines or grid buffers. Try a smaller scene and check the terminal for shader errors.");
 
   renderer_ = std::move(renderer);
   atmosphere_ = std::move(atmosphere);
@@ -113,14 +120,29 @@ bool Application::tick(bool singleFrame) {
   camera_.fly(travel * (held_['w'] - held_['s']), travel * (held_['d'] - held_['a']),
               travel * (held_['e'] - held_['q']));
   lastInput_ = eventStart;
-  terrainMenu();
+  fileActions();
   toolbar_.frame(settings_, camera_);
   const auto waitStart = nowNs();
   perf_.events.record((waitStart - eventStart) * 1e-6);
-  auto drawable = layer_->nextDrawable();
+  // Keep the drawable framebuffer-only. Read back a separate target only on export.
+  auto drawable = screenshotPath_.empty() ? layer_->nextDrawable() : nullptr;
+  NS::SharedPtr<MTL::Texture> capture;
+  if (!screenshotPath_.empty()) {
+    auto size = layer_->drawableSize();
+    auto desc = MTL::TextureDescriptor::texture2DDescriptor(layer_->pixelFormat(),
+        size.width, size.height, false);
+    desc->setStorageMode(MTL::StorageModeShared);
+    desc->setUsage(MTL::TextureUsageRenderTarget);
+    capture = NS::TransferPtr(device_->newTexture(desc));
+    if (!capture) {
+      saveScreenshot(nullptr);
+      return !singleFrame;
+    }
+    capture->setLabel(metalLabel("Screenshot / Scene color"));
+  }
   const auto encodeStart = nowNs();
   perf_.drawable.record((encodeStart - waitStart) * 1e-6);
-  if (!drawable)
+  if (!drawable && !capture)
     return !singleFrame;
   bool relight = false;
   int count = toolbar_.paused ? int(settings_.stepOnce) : settings_.stepsPerFrame;
@@ -129,7 +151,7 @@ bool Application::tick(bool singleFrame) {
     return false;
   auto command = queue_->commandBuffer();
   command->setLabel(metalLabel("Frame / Render and present"));
-  auto texture = drawable->texture();
+  auto texture = capture ? capture.get() : drawable->texture();
   const auto frame = camera_.frame(float(texture->width()) / texture->height());
   Scene scene{world_, frame, settings_, atmosphere_, toolbar_, relight};
   if (profile)
@@ -138,7 +160,7 @@ bool Application::tick(bool singleFrame) {
     return false;
   if (profile)
     profile->finish(command);
-  command->presentDrawable(drawable);
+  if (drawable) command->presentDrawable(drawable);
   command->commit();
   perf_.cpu.record((clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) * 1e-6);
   const uint64_t now = nowNs();
@@ -146,6 +168,10 @@ bool Application::tick(bool singleFrame) {
   toolbar_.recordPerformance(perf_, now, (now - previousFrame_) * 1e-6, count);
   previousFrame_ = now;
   perf_.endFrame();
+  if (capture) {
+    command->waitUntilCompleted();
+    saveScreenshot(command->status() == MTL::CommandBufferStatusCompleted ? capture.get() : nullptr);
+  }
   if (singleFrame) {
     command->waitUntilCompleted();
     return command->status() == MTL::CommandBufferStatusCompleted;

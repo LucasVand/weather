@@ -140,6 +140,7 @@ struct Interface {
     if (![time isEqual:clock.stringValue]) clock.stringValue = time;
   }
   enum { Current, Default, FirstMap };
+  CGFloat galleryOffset = 0;
   int presetSize = 1;
   int terrain = Current, preset = 0, suggestion = 0;
 
@@ -204,22 +205,50 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
     [presets addObject:str(scenario.name)];
 
   f.section(@"Choose a scene");
-  f.note(@"Start with a suggested pairing or choose your own terrain and weather below. Nothing changes until you apply it.");
-  auto suggestionsList = [NSMutableArray arrayWithObject:@"Custom"];
-  auto icons = [NSMutableArray arrayWithObject:@"slider.horizontal.3"];
-  for (const auto& scene : MacMenu::scenes) {
-    [suggestionsList addObject:str(scene.name)];
-    [icons addObject:str(scene.symbol)];
+  f.note(@"Scroll sideways to browse terrain previews. Select a pairing, then choose Load Scene to start paused.");
+  auto gallery = [NSScrollView new];
+  gallery.drawsBackground = NO;
+  gallery.hasHorizontalScroller = YES;
+  gallery.autohidesScrollers = YES;
+  constexpr CGFloat stride = 180;
+  auto strip = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, stride * std::size(MacMenu::scenes), 144)];
+  gallery.documentView = strip;
+  f.place(gallery, 0, f.width, 159);
+  f.y += 166;
+  auto sceneNames = [NSMutableArray arrayWithObject:@"Custom"];
+  for (int i = 0; i < int(std::size(MacMenu::scenes)); ++i) {
+    auto scene = MacMenu::scenes[i];
+    auto path = [NSString stringWithFormat:@WEATHER_ROOT "/assets/scenes/%d.png", scene.environment];
+    auto image = [[NSImage alloc] initWithContentsOfFile:path];
+    auto card = [[NSButton alloc] initWithFrame:NSMakeRect(stride * i, 6, stride - 8, 136)];
+    [sceneNames addObject:str(scene.name)];
+    card.title = str(TerrainFile::environments[scene.environment].label);
+    card.accessibilityLabel = str(scene.name);
+    card.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+    card.bordered = NO;
+    card.image = image;
+    card.imagePosition = NSImageAbove;
+    card.imageScaling = NSImageScaleProportionallyUpOrDown;
+    card.cell.wraps = YES;
+    card.wantsLayer = YES;
+    card.layer.cornerRadius = 8;
+    if (ui->suggestion == i + 1) {
+      card.layer.borderWidth = 3;
+      card.layer.borderColor = NSColor.controlAccentColor.CGColor;
+    }
+    bindAction(card, str(WeatherPresets::scenarios[scene.weather].description), ^(id sender) {
+      ui->galleryOffset = [sender enclosingScrollView].contentView.bounds.origin.x;
+      ui->suggest(i + 1);
+      panel->dirty = true;
+    });
+    [strip addSubview:card];
   }
-  auto suggestions = f.choice(@"Suggested scenes", suggestionsList, ui->suggestion,
-      @"Choose a starting point. You can change either part before loading.", ^(int i) {
+  [strip scrollPoint:NSMakePoint(ui->galleryOffset, 0)];
+  f.choice(@"Suggested scene", sceneNames, ui->suggestion, @"Jump to a terrain and weather pairing.", ^(int i) {
     ui->suggest(i);
+    ui->galleryOffset = std::max(0, i - 1) * stride;
     panel->dirty = true;
   });
-  for (int i = 0; i < suggestions.numberOfItems; ++i) {
-    auto item = [suggestions itemAtIndex:i];
-    item.image = [NSImage imageWithSystemSymbolName:icons[i] accessibilityDescription:nil];
-  }
   f.choice(@"Terrain", environments, ui->terrain, @"Keep this map, resize the default terrain, or load a bundled environment.", ^(int i) {
     ui->suggestion = 0;
     if (i == Default && ui->terrain != Default)
@@ -396,6 +425,17 @@ void display(Form& f, Interface* ui, SimulationSettings* s) {
   f.slider(@"Extinction (m²/kg)", w->extinction, 1, 150, 1, @"How much sunlight cloud droplets block per unit mass.");
 }
 
+void modelGuide(Form& f) {
+  f.section(@"Scale and time");
+  f.note([NSString stringWithFormat:@"Cells are %d m on each side. One solver step advances %d simulated seconds. A 128 × 128 × 64 grid spans 12.8 × 12.8 km and reaches 6.4 km above the grid floor.", CellMetres, StepSeconds], 60);
+  f.section(@"Air and pressure");
+  f.note(@"Wind transports heat and moisture. Buoyancy lifts warmer air. The pressure solve estimates a correction so that air flowing into a cell roughly balances air flowing out (∇ · u ≈ 0). More iterations can reduce the remaining imbalance.", 82);
+  f.section(@"Clouds and rain");
+  f.note(@"Relative humidity = 100 × vapor content / saturation content. Rising air cools, lowering the saturation threshold. Excess vapor condenses, releasing heat. Cloud droplets can evaporate or become rain that falls toward the surface.", 84);
+  f.section(@"Model limits");
+  f.note(@"This is an experimental local simulation. Horizontal boundaries wrap around. Terrain and airflow are resolved at cell scale. Droplet growth and turbulence use approximations. Presets start from idealized profiles and cannot predict real weather.", 86);
+}
+
 void guide(Form& f) {
   f.section(@"Start a scene");
   f.note(@"Choose Scene → Scene Presets → 128 × 128 × 64 → Rain over Braided Delta and press ⌘P to play. Use Scene → Choose Scene (⌘N) for custom pairings.", 52);
@@ -446,6 +486,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
       ui->preset = command->index;
       ui->applyScene(this, s);
       break;
+    case MacMenu::Screenshot: exportScreenshot = true; break;
     case MacMenu::TogglePlay: paused = !paused; break;
     case MacMenu::Step: settings.stepOnce = paused; break;
     case MacMenu::Restart: settings.reset = true; break;
@@ -510,6 +551,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
     case MacMenu::Profiles: profiles(f, ui, s); break;
     case MacMenu::Physics: physics(f, s); break;
     case MacMenu::Display: display(f, ui, s); break;
+    case MacMenu::Model: modelGuide(f); break;
     case MacMenu::Guide: guide(f); break;
     case MacMenu::Camera: {
       auto flight = f.check(@"Free flight", cam->isFree(), @"Leave orbit and move through the simulation.", ^(bool v) {
