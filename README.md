@@ -21,7 +21,7 @@ Choose a grid size under **File → Scene Presets** for a ready-made terrain and
 
 For more control, choose **File → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → Weather Help**.
 
-The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit the center of the grid floor, scroll to zoom and press Home to reset the camera. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Leaving free flight refocuses on the floor center. Home restores the default orbit view.
+The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Drag to orbit a horizontally centered point 15% above the grid floor, scroll to zoom and press Home to reset the camera. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Leaving free flight refocuses on the orbit pivot. Home restores the default orbit view.
 
 Open panels from the macOS menu bar. Each opens in a separate resizable window. Select it again to bring it forward. Closing a panel leaves the simulation running. Drag a slider or type in its value field and press Return.
 

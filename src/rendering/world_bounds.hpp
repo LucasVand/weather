@@ -5,7 +5,9 @@
 struct WorldBounds {
   simd_float3 min, max;
 
-  simd_float3 floorCenter() const { return {(min.x + max.x) * 0.5f, min.y, (min.z + max.z) * 0.5f}; }
+  simd_float3 orbitPivot() const {
+    return min + (max - min) * simd_float3{0.5f, 0.15f, 0.5f};
+  }
   float radius() const { return simd_length(max - min) * 0.5f; }
 
   std::array<simd_float3, 8> corners() const {

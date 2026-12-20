@@ -400,9 +400,9 @@ static void checkViews() {
   OrbitCamera camera(bounds);
   auto checkPivot = [&] {
     auto frame = camera.frame(1.6f);
-    auto toFloor = simd_float3{2, 2, -1} - frame.eye;
-    require(simd_length(simd_normalize(toFloor) - frame.skyRayBasis.columns[2]) < 1e-5f,
-            "Orbit moved away from the center of the grid floor");
+    auto toPivot = simd_float3{2, 3.2f, -1} - frame.eye;
+    require(simd_length(simd_normalize(toPivot) - frame.skyRayBasis.columns[2]) < 1e-5f,
+            "Orbit moved away from the centered pivot at 15% of grid height");
   };
   checkPivot();
   camera.orbit(125, 35);

@@ -9,7 +9,7 @@ public:
   OrbitCamera(simd_float3 target, float radius)
       : target_(target), radius_(radius), distance_(3 * radius) {}
 
-  explicit OrbitCamera(const WorldBounds& world) : OrbitCamera(world.floorCenter(), world.radius()) {}
+  explicit OrbitCamera(const WorldBounds& world) : OrbitCamera(world.orbitPivot(), world.radius()) {}
 
   void orbit(float dx, float dy) {
     const auto before = frame(1).eye;
