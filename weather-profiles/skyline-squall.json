@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "Skyline squall",
+  "description": "Warm air rises over the canal district as converging winds feed a band of afternoon showers.",
+  "minimumLayers": 32,
+  "humidityPercent": [
+    74,
+    85,
+    91,
+    84,
+    59,
+    38,
+    25.0,
+    23.0,
+    21.0,
+    20.0,
+    20.0,
+    20.0,
+    20.0,
+    20.0
+  ],
+  "temperatureC": [
+    20.0,
+    9.8,
+    2.5,
+    -4.5,
+    -11.0,
+    -17.5,
+    -24.0,
+    -30.5,
+    -37.0,
+    -43.5,
+    -50.0,
+    -56.5,
+    -63.0,
+    -69.5
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 3,
+      "fromDegrees": 220
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 5,
+      "fromDegrees": 235
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 10,
+      "fromDegrees": 263
+    },
+    {
+      "heightM": 6000,
+      "speedMps": 17,
+      "fromDegrees": 284
+    }
+  ],
+  "turbulence": 1.7,
+  "upperVariation": 1.2,
+  "convergence": 4,
+  "convergenceCenter": 50,
+  "convergenceDepth": 3400,
+  "convergenceZ": 0,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.00025,
+  "conversion": 0.04,
+  "fallSpeed": 7,
+  "hour": 14,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

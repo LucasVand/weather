@@ -30,6 +30,8 @@ inline constexpr Environment environments[] = {
     {"Inland Sea", "inland-sea"},         {"Willow Plain", "willow-plain"},
     {"Silver Steppe", "silver-steppe"},   {"Rain Shadow", "rain-shadow"},
     {"Misty Badlands", "misty-badlands"}, {"Storm Archipelago", "storm-archipelago"},
+    {"Needle Sound", "needle-sound"},     {"Canal Heights", "canal-heights"},
+    {"Crown Cirque", "crown-cirque"},
 };
 
 // Empty error string means success. Failed reads leave the destination untouched.

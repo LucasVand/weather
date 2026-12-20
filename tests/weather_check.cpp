@@ -934,15 +934,16 @@ static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue, G
     if (!error.empty())
       throw std::runtime_error(std::string(environment.label) + ": " + error);
     require(map.grid == grid, "Environment was resized");
-    // Original grid widths and solid summit heights from the first nine maps (062cfe6).
+    // Authored grid widths and solid summit heights (first nine from 062cfe6).
     // A ratio check alone misses a whole family scaled from the wrong source width.
     static constexpr struct {
       const char* slug;
       int width, peak;
     } originals[] = {
-        {"coral-atoll", 64, 16},    {"mesa-springs", 64, 23},  {"mirror-crater", 64, 23},
-        {"braided-delta", 128, 20}, {"glacier-pass", 128, 44}, {"volcanic-isles", 128, 31},
-        {"fjord-coast", 256, 37},   {"great-rift", 256, 37},   {"inland-sea", 256, 33},
+        {"coral-atoll", 64, 16},    {"mesa-springs", 64, 23},   {"mirror-crater", 64, 23},
+        {"braided-delta", 128, 20}, {"glacier-pass", 128, 44},  {"volcanic-isles", 128, 31},
+        {"fjord-coast", 256, 37},   {"great-rift", 256, 37},    {"inland-sea", 256, 33},
+        {"needle-sound", 64, 20},   {"canal-heights", 128, 39}, {"crown-cirque", 256, 110},
     };
     for (auto& original : originals)
       if (original.width == grid.width && !std::strcmp(original.slug, environment.slug))

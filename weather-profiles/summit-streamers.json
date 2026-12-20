@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "Summit streamers",
+  "description": "Fast westerlies lift two moist layers over the cirque and carry clouds through the passes.",
+  "minimumLayers": 32,
+  "humidityPercent": [
+    58,
+    73,
+    86,
+    75,
+    51,
+    39,
+    64,
+    90,
+    78,
+    39,
+    25,
+    20.0,
+    20.0,
+    20.0
+  ],
+  "temperatureC": [
+    15.0,
+    8.5,
+    2.0,
+    -4.5,
+    -11.0,
+    -17.5,
+    -24.0,
+    -30.5,
+    -37.0,
+    -43.5,
+    -50.0,
+    -56.5,
+    -63.0,
+    -69.5
+  ],
+  "wind": [
+    {
+      "heightM": 0,
+      "speedMps": 7,
+      "fromDegrees": 260
+    },
+    {
+      "heightM": 1000,
+      "speedMps": 11,
+      "fromDegrees": 267
+    },
+    {
+      "heightM": 3000,
+      "speedMps": 17,
+      "fromDegrees": 280
+    },
+    {
+      "heightM": 6000,
+      "speedMps": 24,
+      "fromDegrees": 295
+    }
+  ],
+  "turbulence": 0.5,
+  "upperVariation": 1.1,
+  "convergence": 0,
+  "convergenceCenter": 50,
+  "convergenceDepth": 3200,
+  "convergenceZ": 0,
+  "circulationSeconds": 60,
+  "surfaceDrag": 1,
+  "surfaceScale": 1,
+  "evaporationScale": 1,
+  "mixing": 1,
+  "entrainment": 1,
+  "cooling": 1,
+  "threshold": 0.0006,
+  "conversion": 0.018,
+  "fallSpeed": 7,
+  "hour": 9,
+  "cycle": 1,
+  "solarSpeed": 1,
+  "pressureTolerance": 0,
+  "stepsPerFrame": 1,
+  "initialWater": 2,
+  "fullBasin": 1,
+  "extinction": 35
+}

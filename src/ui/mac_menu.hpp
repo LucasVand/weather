@@ -73,6 +73,9 @@ inline constexpr Scene scenes[] = {
     {"Rain Shadow", "mountain.2", 11, "coastal-lift.json", 10.f},
     {"Misty Badlands", "sunrise", 12, "canyon-fog.json", 7.f},
     {"Storm Archipelago", "cloud.heavyrain", 13, "tropical-storms.json", 13.f},
+    {"Sea arches of Needle Sound", "water.waves", 14, "tidal-cloud.json"},
+    {"Squall over Canal Heights", "building.2", 15, "skyline-squall.json"},
+    {"Summit winds at Crown Cirque", "mountain.2", 16, "summit-streamers.json"},
 };
 
 void install();
