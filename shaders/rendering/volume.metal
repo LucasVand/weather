@@ -6,16 +6,12 @@ struct WeatherLayer {
 };
 
 template <bool waterOnly>
-inline float4 traceSurface(
-              WeatherRay in, device const Parcel* field,
-              constant WeatherParameters& w, constant float3& eye,
-              constant float3& lower, constant float3& upper,
-              device const float* pressure, device const uchar* ground,
-              device const float* liquid,
-              device const uchar* occupied,
-              texture3d<float> volume,
-              texture2d<half, access::read> terrainHit,
-              thread float2& limits, thread float4& lakeHit) {
+inline float4 traceSurface(WeatherRay in, device const Parcel* field, constant WeatherParameters& w,
+                           constant float3& eye, constant float3& lower, constant float3& upper,
+                           device const float* pressure, device const uchar* ground,
+                           device const float* liquid, device const uchar* occupied,
+                           texture3d<float> volume, texture2d<half, access::read> terrainHit,
+                           thread float2& limits, thread float4& lakeHit) {
   float3 dir = normalize(in.ray);
   float3 inv = copysign(1 / max(abs(dir), float3(1e-8)), dir);
   float3 a = (lower - eye) * inv, b = (upper - eye) * inv;
@@ -170,39 +166,40 @@ inline float4 traceSurface(
   return float4(color, trans);
 }
 
-fragment WeatherLayer weatherWater(
-              device LakeHit* hits [[buffer(BufferLakeHits)]],
-              device atomic_uint* queue [[buffer(BufferLakeQueue)]],
-              WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)]],
-              constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
-              constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
-              device const float* pressure [[buffer(5)]], device const uchar* ground [[buffer(6)]],
-              device const float* liquid [[buffer(12)]],
-              device const uchar* occupied [[buffer(BufferOccupancy)]],
-              texture3d<float> volume [[texture(0)]],
-              texture2d<half, access::read> terrainHit [[texture(1)]]) {
+fragment WeatherLayer
+weatherWater(device LakeHit* hits [[buffer(BufferLakeHits)]],
+             device atomic_uint* queue [[buffer(BufferLakeQueue)]], WeatherRay in [[stage_in]],
+             device const Parcel* field [[buffer(0)]], constant WeatherParameters& w [[buffer(1)]],
+             constant float3& eye [[buffer(2)]], constant float3& lower [[buffer(3)]],
+             constant float3& upper [[buffer(4)]], device const float* pressure [[buffer(5)]],
+             device const uchar* ground [[buffer(6)]], device const float* liquid [[buffer(12)]],
+             device const uchar* occupied [[buffer(BufferOccupancy)]],
+             texture3d<float> volume [[texture(0)]],
+             texture2d<half, access::read> terrainHit [[texture(1)]]) {
   float2 limits;
   float4 lakeHit = float4(0, 0, 0, -1);
-  float4 layer = traceSurface<true>(in, field, w, eye, lower, upper, pressure, ground,
-                                    liquid, occupied, volume, terrainHit, limits, lakeHit);
+  float4 layer = traceSurface<true>(in, field, w, eye, lower, upper, pressure, ground, liquid,
+                                    occupied, volume, terrainHit, limits, lakeHit);
   if (lakeHit.w >= 0)
     appendLakeHit(hits, queue, lakeHit, ushort2(in.position.xy));
   return {half4(half3(layer.rgb), half(1 - layer.a)), half2(limits)};
 }
 
-fragment float4 weatherFields(
-              WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)]],
-              constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
-              constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
-              device const float* pressure [[buffer(5)]], device const uchar* ground [[buffer(6)]],
-              device const float* liquid [[buffer(12)]],
-              device const uchar* occupied [[buffer(BufferOccupancy)]],
-              texture3d<float> volume [[texture(0)]],
-              texture2d<half, access::read> terrainHit [[texture(1)]]) {
+fragment float4 weatherFields(WeatherRay in [[stage_in]], device const Parcel* field [[buffer(0)]],
+                              constant WeatherParameters& w [[buffer(1)]],
+                              constant float3& eye [[buffer(2)]],
+                              constant float3& lower [[buffer(3)]],
+                              constant float3& upper [[buffer(4)]],
+                              device const float* pressure [[buffer(5)]],
+                              device const uchar* ground [[buffer(6)]],
+                              device const float* liquid [[buffer(12)]],
+                              device const uchar* occupied [[buffer(BufferOccupancy)]],
+                              texture3d<float> volume [[texture(0)]],
+                              texture2d<half, access::read> terrainHit [[texture(1)]]) {
   float2 limits;
   float4 lakeHit = float4(0, 0, 0, -1);
-  float4 layer = traceSurface<false>(in, field, w, eye, lower, upper, pressure, ground,
-                                    liquid, occupied, volume, terrainHit, limits, lakeHit);
+  float4 layer = traceSurface<false>(in, field, w, eye, lower, upper, pressure, ground, liquid,
+                                     occupied, volume, terrainHit, limits, lakeHit);
   float alpha = 1 - layer.a;
   return float4(layer.rgb / max(alpha, 1e-6f), min(alpha, w.opacity));
 }

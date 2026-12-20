@@ -6,21 +6,21 @@ struct ThermalMaterial {
 
 constant ThermalMaterial thermal[] = {
     {0.07, 4200000, 0.0015, 0.98}, // Exposed liquid in an air cell
-    {0.18,  140000, 0.0040, 0.95}, // Soil
-    {0.23,   90000, 0.0060, 0.97}, // Grass
-    {0.25,  240000, 0.0030, 0.93}, // Rock
+    {0.18, 140000, 0.0040, 0.95},  // Soil
+    {0.23, 90000, 0.0060, 0.97},   // Grass
+    {0.25, 240000, 0.0030, 0.93},  // Rock
     {0.07, 4200000, 0.0015, 0.98}, // Water
-    {0.38,   65000, 0.0030, 0.94}, // Sand
-    {0.13,  180000, 0.0100, 0.98}, // Forest
-    {0.80,  110000, 0.0030, 0.99}, // Snow
+    {0.38, 65000, 0.0030, 0.94},   // Sand
+    {0.13, 180000, 0.0100, 0.98},  // Forest
+    {0.80, 110000, 0.0030, 0.99},  // Snow
 };
 static_assert(sizeof(thermal) / sizeof(ThermalMaterial) == TerrainMaterialCount,
               "Missing surface properties");
 
 // Return evaporated millimetres. Use the solver's reference density of 1 kg/m³
 // so the vapour added to a cell exactly matches the liquid removed.
-float surfaceExchange(thread float4& air, thread float& skin, AirLayer layer,
-                      uchar below, float depth, bool covered, float wind, float light,
+float surfaceExchange(thread float4& air, thread float& skin, AirLayer layer, uchar below,
+                      float depth, bool covered, float wind, float light,
                       constant WeatherParameters& w) {
   if (covered || w.surfaceScale == 0)
     return 0;

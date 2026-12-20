@@ -2,8 +2,8 @@ constant int mixingLayers = 1200 / CellMetres;
 
 // Evaluate a face from the same immutable parcels on both sides. Equal and
 // opposite exchanges conserve vapour and condensate, even across cloud edges.
-float3 mixAir(device const Parcel* field, device const uchar* walls,
-              device const uchar* height, int3 p, constant WeatherParameters& w) {
+float3 mixAir(device const Parcel* field, device const uchar* walls, device const uchar* height,
+              int3 p, constant WeatherParameters& w) {
   int i = at(p);
   float3 change = 0;
   float3 local = field[i].water.xyz;

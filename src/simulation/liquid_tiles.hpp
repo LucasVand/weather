@@ -18,7 +18,8 @@ public:
     compact_ = makeComputePipeline(device, library, Stage::LiquidTiles, "compactLiquid");
     const auto storage = MTL::ResourceStorageModePrivate;
     wet_ = makeLabeledBuffer(device, "Liquid / Wet tile flags", count * sizeof(unsigned), storage);
-    tiles_ = makeLabeledBuffer(device, "Liquid / Active tile origins and faces", count * 16, storage);
+    tiles_ =
+        makeLabeledBuffer(device, "Liquid / Active tile origins and faces", count * 16, storage);
     arguments_ = makeLabeledBuffer(device, "Liquid / Indirect group counts", 12, storage);
     return seed_ && compact_ && wet_ && tiles_ && arguments_;
   }

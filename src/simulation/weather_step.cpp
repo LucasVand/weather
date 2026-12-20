@@ -15,8 +15,8 @@ class Atmosphere::Update {
 public:
   Update(Atmosphere& owner, MTL::CommandBuffer* buffer, SimulationSettings& options,
          StageProfiler* profiler)
-      : simulation(owner), grid(owner.grid_), command(buffer), settings(options), w(options.weather),
-        profile(profiler) {}
+      : simulation(owner), grid(owner.grid_), command(buffer), settings(options),
+        w(options.weather), profile(profiler) {}
 
   void encode(int steps, bool sample) {
     if (settings.reset) {

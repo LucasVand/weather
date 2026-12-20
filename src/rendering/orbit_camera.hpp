@@ -46,9 +46,7 @@ public:
                      simd_float3{0, up, 0};
   }
 
-  void zoom(float steps) {
-    distance_ = zoomTarget_ = zoomDistance(steps);
-  }
+  void zoom(float steps) { distance_ = zoomTarget_ = zoomDistance(steps); }
 
   void scrollTrackpad(float points) {
     // AppKit supplies high-resolution movement, including momentum events.

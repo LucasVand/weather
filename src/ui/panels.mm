@@ -8,10 +8,14 @@
 #include "ui/overlay_palette.h"
 
 @implementation WeatherAction
-- (void)perform:(id)sender { self.callback(sender); }
+- (void)perform:(id)sender {
+  self.callback(sender);
+}
 @end
 @implementation WeatherDocument
-- (BOOL)isFlipped { return YES; }
+- (BOOL)isFlipped {
+  return YES;
+}
 @end
 
 @interface WeatherLegend : NSView
@@ -21,19 +25,29 @@
 - (void)updateTrackingAreas {
   [super updateTrackingAreas];
   for (NSTrackingArea* area in self.trackingAreas)
-    if (area.owner == self) [self removeTrackingArea:area];
-  [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
-      options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow |
-              NSTrackingInVisibleRect owner:self userInfo:nil]];
+    if (area.owner == self)
+      [self removeTrackingArea:area];
+  [self addTrackingArea:[[NSTrackingArea alloc]
+                            initWithRect:NSZeroRect
+                                 options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited |
+                                         NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect
+                                   owner:self
+                                userInfo:nil]];
 }
-- (void)mouseMoved:(NSEvent*)event { self.needsDisplay = YES; }
-- (void)mouseExited:(NSEvent*)event { self.needsDisplay = YES; }
+- (void)mouseMoved:(NSEvent*)event {
+  self.needsDisplay = YES;
+}
+- (void)mouseExited:(NSEvent*)event {
+  self.needsDisplay = YES;
+}
 - (void)drawRect:(NSRect)rect {
   const auto& info = overlays[self.field];
   [[NSColor colorWithWhite:0.09 alpha:0.86] setFill];
   [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:10 yRadius:10] fill];
-  auto attrs = @{NSFontAttributeName:[NSFont systemFontOfSize:12],
-                 NSForegroundColorAttributeName:NSColor.whiteColor};
+  auto attrs = @{
+    NSFontAttributeName : [NSFont systemFontOfSize:12],
+    NSForegroundColorAttributeName : NSColor.whiteColor
+  };
   auto title = [NSString stringWithFormat:@"%s (%s)", info.name, info.units];
   [title drawAtPoint:NSMakePoint(16, 44) withAttributes:attrs];
   auto colors = [NSMutableArray array];
@@ -47,15 +61,21 @@
   if (NSPointInRect(cursor, NSMakeRect(23, 20, width, 24))) {
     double value = info.low + (cursor.x - 23) / width * (info.high - info.low);
     auto text = [NSString stringWithFormat:@"%.2f %s", value, info.units];
-    [text drawAtPoint:NSMakePoint(width + 23 - [text sizeWithAttributes:attrs].width, 44) withAttributes:attrs];
+    [text drawAtPoint:NSMakePoint(width + 23 - [text sizeWithAttributes:attrs].width, 44)
+        withAttributes:attrs];
     [NSColor.blackColor setFill];
     NSRectFill(NSMakeRect(cursor.x, 25, 2, 16));
   }
   float step = (info.high - info.low) / info.intervals;
   for (int i = 0; i <= info.intervals; ++i) {
     CGFloat x = 23 + width * i / info.intervals;
-    auto tick = [NSString stringWithFormat:@"%.*f", step < .1 ? 2 : step < 1 ? 1 : 0, info.low + step*i];
-    [tick drawAtPoint:NSMakePoint(x - [tick sizeWithAttributes:attrs].width/2, 8) withAttributes:attrs];
+    auto tick = [NSString stringWithFormat:@"%.*f",
+                                           step < .1  ? 2
+                                           : step < 1 ? 1
+                                                      : 0,
+                                           info.low + step * i];
+    [tick drawAtPoint:NSMakePoint(x - [tick sizeWithAttributes:attrs].width / 2, 8)
+        withAttributes:attrs];
   }
 }
 @end
@@ -70,10 +90,12 @@ struct Panel {
 
   void open(MacMenu::Action id, bool background) {
     if (!window) {
-      window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,id == MacMenu::Profiles ? 568 : 468,540)
-          styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                    NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
-          backing:NSBackingStoreBuffered defer:NO];
+      window = [[NSWindow alloc]
+          initWithContentRect:NSMakeRect(0, 0, id == MacMenu::Profiles ? 568 : 468, 540)
+                    styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                              NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
+                      backing:NSBackingStoreBuffered
+                        defer:NO];
       window.releasedWhenClosed = NO;
       window.title = str(MacMenu::titles[id]);
       window.contentMinSize = NSMakeSize(448, 190);
@@ -87,13 +109,17 @@ struct Panel {
       [window.contentView addSubview:scroll];
     }
     dirty = true;
-    if (window.miniaturized) [window deminiaturize:nil];
-    if (background) [window orderBack:nil];
-    else [window makeKeyAndOrderFront:nil];
+    if (window.miniaturized)
+      [window deminiaturize:nil];
+    if (background)
+      [window orderBack:nil];
+    else
+      [window makeKeyAndOrderFront:nil];
   }
 
   void refresh() {
-    for (void (^update)(void) in bindings) update();
+    for (void (^update)(void) in bindings)
+      update();
   }
 };
 
@@ -107,25 +133,30 @@ struct Interface {
   void addTitleControls(NSWindow* window) {
     auto accessory = [NSTitlebarAccessoryViewController new];
     accessory.layoutAttribute = NSLayoutAttributeRight;
-    auto bar = [[NSView alloc] initWithFrame:NSMakeRect(0,0,188,28)];
+    auto bar = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 188, 28)];
     clock = [NSTextField labelWithString:@"00:00:00"];
     clock.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
     clock.alignment = NSTextAlignmentCenter;
-    clock.frame = NSMakeRect(0,5,84,18);
+    clock.frame = NSMakeRect(0, 5, 84, 18);
     clock.toolTip = @"Elapsed simulation time in hours, minutes and seconds.";
     [bar addSubview:clock];
     play = [NSButton buttonWithTitle:@"" target:nil action:nil];
     step = [NSButton buttonWithTitle:@"" target:nil action:nil];
-    play.frame = NSMakeRect(88,1,44,26);
-    step.frame = NSMakeRect(132,1,44,26);
-    for (NSButton* b in @[play, step]) {
+    play.frame = NSMakeRect(88, 1, 44, 26);
+    step.frame = NSMakeRect(132, 1, 44, 26);
+    for (NSButton* b in @[ play, step ]) {
       b.bezelStyle = NSBezelStyleToolbar;
       b.imagePosition = NSImageOnly;
       [bar addSubview:b];
     }
-    step.image = [NSImage imageWithSystemSymbolName:@"forward.frame.fill" accessibilityDescription:@"Step Forward"];
-    bindAction(step, @"Advance one solver step while paused (⌘.).", ^(id) { MacMenu::request(MacMenu::Step); });
-    bindAction(play, @"Play or pause the simulation (⌘P).", ^(id) { MacMenu::request(MacMenu::TogglePlay); });
+    step.image = [NSImage imageWithSystemSymbolName:@"forward.frame.fill"
+                           accessibilityDescription:@"Step Forward"];
+    bindAction(step, @"Advance one solver step while paused (⌘.).", ^(id) {
+      MacMenu::request(MacMenu::Step);
+    });
+    bindAction(play, @"Play or pause the simulation (⌘P).", ^(id) {
+      MacMenu::request(MacMenu::TogglePlay);
+    });
     accessory.view = bar;
     [window addTitlebarAccessoryViewController:accessory];
   }
@@ -135,9 +166,10 @@ struct Interface {
       play.image = [NSImage imageWithSystemSymbolName:paused ? @"play.fill" : @"pause.fill"
                              accessibilityDescription:paused ? @"Play" : @"Pause"];
     }
-    NSString* time = [NSString stringWithFormat:@"%02d:%02d:%02d", seconds/3600,
-                                 seconds/60%60,seconds%60];
-    if (![time isEqual:clock.stringValue]) clock.stringValue = time;
+    NSString* time = [NSString
+        stringWithFormat:@"%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60];
+    if (![time isEqual:clock.stringValue])
+      clock.stringValue = time;
   }
   enum { Current, Default, FirstMap };
   CGFloat galleryOffset = 0;
@@ -146,17 +178,20 @@ struct Interface {
 
   void suggest(int choice) {
     suggestion = choice;
-    if (!choice) return;
+    if (!choice)
+      return;
     const auto& scene = MacMenu::scenes[choice - 1];
     terrain = FirstMap + scene.environment;
     preset = scene.weather;
   }
 
   void applyScene(Toolbar* toolbar, SimulationSettings* s) {
-    if (toolbar->terrainAction != Toolbar::TerrainAction::None) return;
+    if (toolbar->terrainAction != Toolbar::TerrainAction::None)
+      return;
     if (terrain == Current) {
       const auto& scenario = WeatherPresets::scenarios[preset];
-      if (s->grid.height < scenario.minimumLayers) return;
+      if (s->grid.height < scenario.minimumLayers)
+        return;
       scenario.apply(*s);
       s->reset = true;
       s->stepOnce = false;
@@ -168,7 +203,8 @@ struct Interface {
         toolbar->generatedGrid = defaultGrid;
         toolbar->terrainAction = Toolbar::TerrainAction::Generated;
       } else {
-        toolbar->environmentPath = TerrainFile::environments[terrain - FirstMap].path(TerrainFile::presetGrids[presetSize]);
+        toolbar->environmentPath = TerrainFile::environments[terrain - FirstMap].path(
+            TerrainFile::presetGrids[presetSize]);
         toolbar->terrainAction = Toolbar::TerrainAction::Load;
       }
     }
@@ -182,7 +218,8 @@ struct Interface {
   bool background = false;
   uint64_t lastUpdate = 0;
   void invalidate() {
-    for (auto& p : panels) p.dirty = true;
+    for (auto& p : panels)
+      p.dirty = true;
   }
   ~Interface() {
     [legend removeFromSuperview];
@@ -205,20 +242,23 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
     [presets addObject:str(scenario.name)];
 
   f.section(@"Choose a scene");
-  f.note(@"Scroll sideways to browse terrain previews. Select a pairing, then choose Load Scene to start paused.");
+  f.note(@"Scroll sideways to browse terrain previews. Select a pairing, then choose Load Scene to "
+         @"start paused.");
   auto gallery = [NSScrollView new];
   gallery.drawsBackground = NO;
   gallery.hasHorizontalScroller = YES;
   gallery.autohidesScrollers = YES;
   constexpr CGFloat stride = 180;
-  auto strip = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, stride * std::size(MacMenu::scenes), 144)];
+  auto strip =
+      [[NSView alloc] initWithFrame:NSMakeRect(0, 0, stride * std::size(MacMenu::scenes), 144)];
   gallery.documentView = strip;
   f.place(gallery, 0, f.width, 159);
   f.y += 166;
   auto sceneNames = [NSMutableArray arrayWithObject:@"Custom"];
   for (int i = 0; i < int(std::size(MacMenu::scenes)); ++i) {
     auto scene = MacMenu::scenes[i];
-    auto path = [NSString stringWithFormat:@WEATHER_ROOT "/assets/scenes/%d.png", scene.environment];
+    auto path =
+        [NSString stringWithFormat:@WEATHER_ROOT "/assets/scenes/%d.png", scene.environment];
     auto image = [[NSImage alloc] initWithContentsOfFile:path];
     auto card = [[NSButton alloc] initWithFrame:NSMakeRect(stride * i, 6, stride - 8, 136)];
     [sceneNames addObject:str(scene.name)];
@@ -244,18 +284,20 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
     [strip addSubview:card];
   }
   [strip scrollPoint:NSMakePoint(ui->galleryOffset, 0)];
-  f.choice(@"Suggested scene", sceneNames, ui->suggestion, @"Jump to a terrain and weather pairing.", ^(int i) {
-    ui->suggest(i);
-    ui->galleryOffset = std::max(0, i - 1) * stride;
-    panel->dirty = true;
-  });
-  f.choice(@"Terrain", environments, ui->terrain, @"Keep this map, resize the default terrain, or load a bundled environment.", ^(int i) {
-    ui->suggestion = 0;
-    if (i == Default && ui->terrain != Default)
-      ui->defaultGrid = s->grid;
-    ui->terrain = i;
-    panel->dirty = true;
-  });
+  f.choice(@"Suggested scene", sceneNames, ui->suggestion,
+           @"Jump to a terrain and weather pairing.", ^(int i) {
+             ui->suggest(i);
+             ui->galleryOffset = std::max(0, i - 1) * stride;
+             panel->dirty = true;
+           });
+  f.choice(@"Terrain", environments, ui->terrain,
+           @"Keep this map, resize the default terrain, or load a bundled environment.", ^(int i) {
+             ui->suggestion = 0;
+             if (i == Default && ui->terrain != Default)
+               ui->defaultGrid = s->grid;
+             ui->terrain = i;
+             panel->dirty = true;
+           });
   GridSize grid = s->grid;
   if (ui->terrain == Default) {
     grid = ui->defaultGrid;
@@ -265,188 +307,291 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
     for (int width : {64, 128, 256}) {
       for (int height : {32, 64, 128}) {
         GridSize size{width, height};
-        if (!size.supported()) continue;
-        if (size == grid) selected = int(sizes.size());
+        if (!size.supported())
+          continue;
+        if (size == grid)
+          selected = int(sizes.size());
         sizes.push_back(size);
         [names addObject:[NSString stringWithFormat:@"%d × %d × %d", width, width, height]];
       }
     }
-    f.choice(@"Grid size", names, selected, @"Width, depth and height in 100-meter cells.", ^(int i) {
-      ui->defaultGrid = sizes.at(i);
-      panel->dirty = true;
-    });
+    f.choice(@"Grid size", names, selected, @"Width, depth and height in 100-meter cells.",
+             ^(int i) {
+               ui->defaultGrid = sizes.at(i);
+               panel->dirty = true;
+             });
   } else if (ui->terrain >= FirstMap) {
     grid = TerrainFile::presetGrids[ui->presetSize];
     auto sizes = [NSMutableArray array];
     for (auto size : TerrainFile::presetGrids)
-      [sizes addObject:[NSString stringWithFormat:@"%d × %d × %d", size.width, size.width, size.height]];
-    f.choice(@"Grid size", sizes, ui->presetSize, @"Choose the size of this landscape in 100-meter cells.", ^(int i) {
-      ui->presetSize = i;
-      panel->dirty = true;
-    });
+      [sizes addObject:[NSString
+                           stringWithFormat:@"%d × %d × %d", size.width, size.width, size.height]];
+    f.choice(@"Grid size", sizes, ui->presetSize,
+             @"Choose the size of this landscape in 100-meter cells.", ^(int i) {
+               ui->presetSize = i;
+               panel->dirty = true;
+             });
   }
-  f.choice(@"Weather", presets, ui->preset, @"Sets starting profiles, background wind and convergence.", ^(int i) {
-    ui->suggestion = 0;
-    ui->preset = i;
-    panel->dirty = true;
-  });
+  f.choice(@"Weather", presets, ui->preset,
+           @"Sets starting profiles, background wind and convergence.", ^(int i) {
+             ui->suggestion = 0;
+             ui->preset = i;
+             panel->dirty = true;
+           });
   auto& scenario = WeatherPresets::scenarios[ui->preset];
   f.note(str(scenario.description), 42);
   bool valid = grid.height >= scenario.minimumLayers;
-  f.note(valid ? [NSString stringWithFormat:@"%d × %d × %d cells  ·  %.1f km high%@",
-      grid.width, grid.width, grid.height, grid.height/double(CellsPerKm), grid.width==256 ? @"  ·  Higher GPU load" : @""]
-      : @"This preset needs at least 64 vertical layers. Select a taller map.", 32);
-  auto apply = f.button(ui->terrain ? @"Load Scene" : @"Apply Weather and Restart",
-      @"Replace the current simulation and pause at the beginning. Press Space in the main window to play.", ^{
-    ui->applyScene(toolbar, s);
-  }, true);
+  f.note(valid
+             ? [NSString stringWithFormat:@"%d × %d × %d cells  ·  %.1f km high%@", grid.width,
+                                          grid.width, grid.height, grid.height / double(CellsPerKm),
+                                          grid.width == 256 ? @"  ·  Higher GPU load" : @""]
+             : @"This preset needs at least 64 vertical layers. Select a taller map.",
+         32);
+  auto apply = f.button(
+      ui->terrain ? @"Load Scene" : @"Apply Weather and Restart",
+      @"Replace the current simulation and pause at the beginning. Press Space in the main window "
+      @"to play.",
+      ^{
+        ui->applyScene(toolbar, s);
+      },
+      true);
   apply.enabled = valid;
-  f.note(@"Replaces the current weather and starts paused. Press Space in the main window to play.");
+  f.note(
+      @"Replaces the current weather and starts paused. Press Space in the main window to play.");
   // Leave room for the size picker without resizing the window on selection.
-  if (ui->terrain != Default) f.y += 33;
+  if (ui->terrain != Default)
+    f.y += 33;
 }
 
 void wind(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
   f.section(@"Surface wind");
-  f.note(@"Wind changes take effect gradually. Choose Scene → Choose Scene to start from a complete weather preset.");
-  f.slider(@"Speed (m/s)", w->wind, 0, 18, 1, @"Sets the wind speed near the surface. Terrain and friction can slow it down.");
-  f.slider(@"Wind from (°)", w->windFrom, 0, 360, 0, @"0° is north, 90° east, 180° south and 270° west.");
+  f.note(@"Wind changes take effect gradually. Choose Scene → Choose Scene to start from a "
+         @"complete weather preset.");
+  f.slider(@"Speed (m/s)", w->wind, 0, 18, 1,
+           @"Sets the wind speed near the surface. Terrain and friction can slow it down.");
+  f.slider(@"Wind from (°)", w->windFrom, 0, 360, 0,
+           @"0° is north, 90° east, 180° south and 270° west.");
   f.note(@"0° north  ·  90° east  ·  180° south  ·  270° west", 20);
-  f.check(@"Wind shear", w->shearHeight > 0, @"Change speed and direction with height, blending up to the upper wind.", ^(bool on) {
-    w->shearHeight = on ? 5000 : 0;
-    ui->panels[MacMenu::Wind].dirty = true;
-  });
+  f.check(@"Wind shear", w->shearHeight > 0,
+          @"Change speed and direction with height, blending up to the upper wind.", ^(bool on) {
+            w->shearHeight = on ? 5000 : 0;
+            ui->panels[MacMenu::Wind].dirty = true;
+          });
   if (w->shearHeight) {
-    f.slider(@"Upper speed (m/s)", w->upperWind, 0, 35, 1, @"Target speed at and above the upper altitude.");
-    f.slider(@"Upper wind from (°)", w->upperFrom, 0, 360, 0, @"Compass direction the upper wind comes from.");
-    f.slider(@"Upper altitude (m)", w->shearHeight, 300, 12800, 0, @"Height above the grid floor where the wind reaches its upper speed.");
+    f.slider(@"Upper speed (m/s)", w->upperWind, 0, 35, 1,
+             @"Target speed at and above the upper altitude.");
+    f.slider(@"Upper wind from (°)", w->upperFrom, 0, 360, 0,
+             @"Compass direction the upper wind comes from.");
+    f.slider(@"Upper altitude (m)", w->shearHeight, 300, 12800, 0,
+             @"Height above the grid floor where the wind reaches its upper speed.");
   }
   f.section(@"Convergence");
-  f.note(@"Opposing winds meet near the surface and lift moist air. Set inflow to zero to turn off this circulation.");
-  f.slider(@"Inflow (m/s)", w->convergence, 0, 12, 1, @"Strength of the winds blowing toward the center line.");
-  f.choice(@"Flow direction", @[@"East–west", @"North–south"], w->convergenceZ,
-        @"Choose the axis along which air moves inward.", ^(int i) {
-      w->convergenceZ = i;
-      ui->panels[MacMenu::Wind].dirty = true;
-    });
-  f.slider(w->convergenceZ ? @"From south (%)" : @"From west (%)",
-           w->convergenceCenter, 0, 100, 0, @"Position of the meeting line. 50% places it in the middle.");
+  f.note(@"Opposing winds meet near the surface and lift moist air. Set inflow to zero to turn off "
+         @"this circulation.");
+  f.slider(@"Inflow (m/s)", w->convergence, 0, 12, 1,
+           @"Strength of the winds blowing toward the center line.");
+  f.choice(@"Flow direction", @[ @"East–west", @"North–south" ], w->convergenceZ,
+           @"Choose the axis along which air moves inward.", ^(int i) {
+             w->convergenceZ = i;
+             ui->panels[MacMenu::Wind].dirty = true;
+           });
+  f.slider(w->convergenceZ ? @"From south (%)" : @"From west (%)", w->convergenceCenter, 0, 100, 0,
+           @"Position of the meeting line. 50% places it in the middle.");
   f.slider(@"Depth (m)", w->convergenceDepth, 300, s->grid.height * CellMetres, 0,
            @"Air moves inward below half this height and returns outward above it.");
-  f.slider(@"Response time (s)", w->circulationSeconds, 15, 300, 0, @"Shorter times drive the circulation more strongly.");
+  f.slider(@"Response time (s)", w->circulationSeconds, 15, 300, 0,
+           @"Shorter times drive the circulation more strongly.");
   f.section(@"Thermal turbulence");
-  f.slider(@"Amplitude (°C)", w->turbulence, 0, 2, 2, @"Vary surface heating and introduce small temperature differences on restart.");
+  f.slider(@"Amplitude (°C)", w->turbulence, 0, 2, 2,
+           @"Vary surface heating and introduce small temperature differences on restart.");
 }
 
 void profiles(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
   f.section(@"Starting atmosphere");
-  f.note(@"Drag points horizontally. The purple line marks the lifting condensation level (LCL) for the selected parcel.", 38);
+  f.note(@"Drag points horizontally. The purple line marks the lifting condensation level (LCL) "
+         @"for the selected parcel.",
+         38);
   profileEditor(f, *s);
-  f.button(@"Apply Profiles and Restart", @"Reinitialize the atmosphere with these values.", ^{ s->reset = true; }, true);
+  f.button(
+      @"Apply Profiles and Restart", @"Reinitialize the atmosphere with these values.",
+      ^{
+        s->reset = true;
+      },
+      true);
   f.section(@"Starting profiles");
-  f.choice(@"Humidity profile", @[@"Choose…", @"Dry", @"Default", @"Moist", @"Elevated moisture"], 0, @"Replace all humidity levels before restarting.", ^(int i) {
-    if (i <= 0) return;
-    constexpr WeatherPresets::Profile dry{70,65,55,45,35,30,25,23,21,20,20,20,20,20};
-    constexpr WeatherPresets::Profile moist{88,88,82,72,60,52,45,40,35,30,28,25,23,20};
-    constexpr WeatherPresets::Profile options[] = {dry, WeatherPresets::normal, moist, WeatherPresets::elevatedHumidity};
-    const auto& profile = options[i - 1];
-    std::copy_n(profile.begin(), ProfileLevels, w->humidity);
-    ui->panels[MacMenu::Profiles].dirty = true;
-  });
-  f.choice(@"Temperature profile", @[@"Choose…", @"Standard", @"Convective", @"Stable lower air"], 0,
-           @"Convective air cools faster with altitude, making it easier for warm air to rise.", ^(int i) {
-    if (i <= 0) return;
-    constexpr WeatherPresets::Profile options[] = {
-        WeatherPresets::standard, WeatherPresets::convective, WeatherPresets::stableTemperature};
-    const auto& profile = options[i - 1];
-    std::copy_n(profile.begin(), ProfileLevels, s->startingTemperature);
-    ui->panels[MacMenu::Profiles].dirty = true;
-  });
+  f.choice(@"Humidity profile", @[ @"Choose…", @"Dry", @"Default", @"Moist", @"Elevated moisture" ],
+           0, @"Replace all humidity levels before restarting.", ^(int i) {
+             if (i <= 0)
+               return;
+             constexpr WeatherPresets::Profile dry{70, 65, 55, 45, 35, 30, 25,
+                                                   23, 21, 20, 20, 20, 20, 20};
+             constexpr WeatherPresets::Profile moist{88, 88, 82, 72, 60, 52, 45,
+                                                     40, 35, 30, 28, 25, 23, 20};
+             constexpr WeatherPresets::Profile options[] = {dry, WeatherPresets::normal, moist,
+                                                            WeatherPresets::elevatedHumidity};
+             const auto& profile = options[i - 1];
+             std::copy_n(profile.begin(), ProfileLevels, w->humidity);
+             ui->panels[MacMenu::Profiles].dirty = true;
+           });
+  f.choice(@"Temperature profile", @[ @"Choose…", @"Standard", @"Convective", @"Stable lower air" ],
+           0, @"Convective air cools faster with altitude, making it easier for warm air to rise.",
+           ^(int i) {
+             if (i <= 0)
+               return;
+             constexpr WeatherPresets::Profile options[] = {WeatherPresets::standard,
+                                                            WeatherPresets::convective,
+                                                            WeatherPresets::stableTemperature};
+             const auto& profile = options[i - 1];
+             std::copy_n(profile.begin(), ProfileLevels, s->startingTemperature);
+             ui->panels[MacMenu::Profiles].dirty = true;
+           });
   f.slider(@"Variation aloft (°C)", w->upperVariation, 0, 3, 1,
-           @"Add warm and cool patches above 1.8 km at restart, keeping the same amount of water vapor.");
-  f.note(@"Heights start at the grid floor. LCL assumes lift without mixing and excludes temperature variations. The last point sets the slope through the grid top.", 54);
+           @"Add warm and cool patches above 1.8 km at restart, keeping the same amount of water "
+           @"vapor.");
+  f.note(@"Heights start at the grid floor. LCL assumes lift without mixing and excludes "
+         @"temperature variations. The last point sets the slope through the grid top.",
+         54);
 }
 
 void physics(Form& f, SimulationSettings* s) {
   auto* w = &s->weather;
   f.section(@"Surface and atmosphere");
-  f.note(@"These multipliers update live. Use 1 for the default strength or 0 to disable a process.");
-  f.slider(@"Surface drag", w->surfaceDrag, 0, 3, 2, @"How strongly the ground slows nearby winds.");
-  f.slider(@"Surface energy", w->surfaceScale, 0, 2, 2, @"How much solar heating the terrain transfers to the air.");
-  f.slider(@"Evaporation", w->evaporationScale, 0, 3, 2, @"How quickly available liquid water becomes vapor.");
-  f.slider(@"Boundary mixing", w->mixing, 0, 2, 2, @"Mix heat and moisture vertically near the ground.");
-  f.slider(@"Cloud entrainment", w->entrainment, 0, 2, 2, @"Mix surrounding air into clouds, which can dry their edges.");
+  f.note(
+      @"These multipliers update live. Use 1 for the default strength or 0 to disable a process.");
+  f.slider(@"Surface drag", w->surfaceDrag, 0, 3, 2,
+           @"How strongly the ground slows nearby winds.");
+  f.slider(@"Surface energy", w->surfaceScale, 0, 2, 2,
+           @"How much solar heating the terrain transfers to the air.");
+  f.slider(@"Evaporation", w->evaporationScale, 0, 3, 2,
+           @"How quickly available liquid water becomes vapor.");
+  f.slider(@"Boundary mixing", w->mixing, 0, 2, 2,
+           @"Mix heat and moisture vertically near the ground.");
+  f.slider(@"Cloud entrainment", w->entrainment, 0, 2, 2,
+           @"Mix surrounding air into clouds, which can dry their edges.");
   f.slider(@"Air cooling", w->cooling, 0, 2, 2, @"Strength of cooling in the atmosphere.");
   f.section(@"Sunlight");
-  f.slider(@"Local hour", w->hour, 0, 24, 2, @"Time of day in decimal hours. 12 is noon, 18.5 is 6:30 PM.");
-  f.check(@"Day and night cycle", w->cycle, @"Advance the sun while the simulation runs.", ^(bool v) { w->cycle = v; });
-  f.slider(@"Solar speed (×)", s->solarSpeed, 1, 240, 1, @"Speed of the daylight cycle relative to simulated time.", 1, true);
+  f.slider(@"Local hour", w->hour, 0, 24, 2,
+           @"Time of day in decimal hours. 12 is noon, 18.5 is 6:30 PM.");
+  f.check(@"Day and night cycle", w->cycle, @"Advance the sun while the simulation runs.",
+          ^(bool v) {
+            w->cycle = v;
+          });
+  f.slider(@"Solar speed (×)", s->solarSpeed, 1, 240, 1,
+           @"Speed of the daylight cycle relative to simulated time.", 1, true);
   f.section(@"Rain");
-  f.slider(@"Threshold (g/kg)", w->threshold, 0, 2, 2, @"Cloud water needed before droplets start forming rain.", 1000);
-  f.slider(@"Conversion (/s)", w->conversion, 0, .1, 3, @"Fraction of excess cloud water converted to rain per second.");
-  f.slider(@"Fall speed (m/s)", w->fallSpeed, 0, 20, 1, @"Downward speed of rain relative to moving air.");
+  f.slider(@"Threshold (g/kg)", w->threshold, 0, 2, 2,
+           @"Cloud water needed before droplets start forming rain.", 1000);
+  f.slider(@"Conversion (/s)", w->conversion, 0, .1, 3,
+           @"Fraction of excess cloud water converted to rain per second.");
+  f.slider(@"Fall speed (m/s)", w->fallSpeed, 0, 20, 1,
+           @"Downward speed of rain relative to moving air.");
   f.section(@"Multigrid pressure solver");
   f.slider(@"Tolerance (10⁻⁶/s)", s->pressureTolerance, 0, 50, 2,
            @"Run a second cycle if the RMS pressure residual exceeds this value.", 1e6);
-  f.note(@"Zero runs one cycle. A positive tolerance enables a GPU check and up to one extra cycle per step. Lower values demand a smaller residual.", 56);
+  f.note(@"Zero runs one cycle. A positive tolerance enables a GPU check and up to one extra cycle "
+         @"per step. Lower values demand a smaller residual.",
+         56);
 }
 
 void display(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
   auto* p = &ui->panels[MacMenu::Display];
   f.section(@"Atmosphere");
-  f.check(@"Cloud Volume", w->showClouds, @"Show simulated clouds with or without an overlay. Rain and cloud shadows remain visible.", ^(bool on) {
-    w->showClouds = on;
-  });
+  f.check(
+      @"Cloud Volume", w->showClouds,
+      @"Show simulated clouds with or without an overlay. Rain and cloud shadows remain visible.",
+      ^(bool on) {
+        w->showClouds = on;
+      });
   auto choices = [NSMutableArray array];
-  for (auto& item : overlays) [choices addObject:str(item.name)];
-  f.choice(@"Overlay", choices, w->overlay, @"Color every cell by a measurement. Read its scale in the main window.", ^(int i) {
-    w->overlay = i;
-    w->minimum = overlays[i].low;
-    w->maximum = overlays[i].high;
-    p->dirty = true;
-  });
+  for (auto& item : overlays)
+    [choices addObject:str(item.name)];
+  f.choice(@"Overlay", choices, w->overlay,
+           @"Color every cell by a measurement. Read its scale in the main window.", ^(int i) {
+             w->overlay = i;
+             w->minimum = overlays[i].low;
+             w->maximum = overlays[i].high;
+             p->dirty = true;
+           });
   if (w->overlay == 10)
-    f.note(@"Lift to the lifting condensation level (LCL) from each cell. Zero means saturated. The scale ends at 4,000 m.", 40);
+    f.note(@"Lift to the lifting condensation level (LCL) from each cell. Zero means saturated. "
+           @"The scale ends at 4,000 m.",
+           40);
   if (w->overlay)
-    f.slider(@"Opacity (%)", w->opacity, 5, 100, 0, @"Lower the opacity to see deeper into the volume.", 100);
+    f.slider(@"Opacity (%)", w->opacity, 5, 100, 0,
+             @"Lower the opacity to see deeper into the volume.", 100);
   if (w->overlay == 2) {
-    f.slider(@"Arrows per side", s->windSamples, 4, 24, 0, @"Number of sampled wind vectors on each horizontal axis.");
-    f.check(@"Single arrow layer", s->singleWindLayer, @"Inspect winds at one altitude.", ^(bool v) {
-      s->singleWindLayer = v; p->dirty = true;
-    });
+    f.slider(@"Arrows per side", s->windSamples, 4, 24, 0,
+             @"Number of sampled wind vectors on each horizontal axis.");
+    f.check(@"Single arrow layer", s->singleWindLayer, @"Inspect winds at one altitude.",
+            ^(bool v) {
+              s->singleWindLayer = v;
+              p->dirty = true;
+            });
     if (s->singleWindLayer)
-      f.slider(@"Layer", s->windLayer, 0, s->grid.height-1, 0, @"Layer 0 is centered 50 m above the floor. Each step adds 100 m.");
-    f.check(@"Color arrows by direction", s->windColors, @"White means little movement on the convergence axis.", ^(bool v) { s->windColors = v; });
-    f.note(w->convergenceZ ? @"Cyan points north and orange points south." : @"Cyan points east and orange points west.", 22);
+      f.slider(@"Layer", s->windLayer, 0, s->grid.height - 1, 0,
+               @"Layer 0 is centered 50 m above the floor. Each step adds 100 m.");
+    f.check(@"Color arrows by direction", s->windColors,
+            @"White means little movement on the convergence axis.", ^(bool v) {
+              s->windColors = v;
+            });
+    f.note(w->convergenceZ ? @"Cyan points north and orange points south."
+                           : @"Cyan points east and orange points west.",
+           22);
   }
   f.section(@"Clouds");
-  f.slider(@"Extinction (m²/kg)", w->extinction, 1, 150, 1, @"How much sunlight cloud droplets block per unit mass.");
+  f.slider(@"Extinction (m²/kg)", w->extinction, 1, 150, 1,
+           @"How much sunlight cloud droplets block per unit mass.");
 }
 
 void modelGuide(Form& f) {
   f.section(@"Scale and time");
-  f.note([NSString stringWithFormat:@"Cells are %d m on each side. One solver step advances %d simulated seconds. A 128 × 128 × 64 grid spans 12.8 × 12.8 km and reaches 6.4 km above the grid floor.", CellMetres, StepSeconds], 60);
+  f.note(
+      [NSString
+          stringWithFormat:
+              @"Cells are %d m on each side. One solver step advances %d simulated seconds. A 128 "
+              @"× 128 × 64 grid spans 12.8 × 12.8 km and reaches 6.4 km above the grid floor.",
+              CellMetres, StepSeconds],
+      60);
   f.section(@"Air and pressure");
-  f.note(@"Wind transports heat and moisture. Buoyancy lifts warmer air. The pressure solve estimates a correction so that air flowing into a cell roughly balances air flowing out (∇ · u ≈ 0). A second multigrid cycle can reduce the remaining imbalance.", 82);
+  f.note(@"Wind transports heat and moisture. Buoyancy lifts warmer air. The pressure solve "
+         @"estimates a correction so that air flowing into a cell roughly balances air flowing out "
+         @"(∇ · u ≈ 0). A second multigrid cycle can reduce the remaining imbalance.",
+         82);
   f.section(@"Clouds and rain");
-  f.note(@"Relative humidity = 100 × vapor content / saturation content. Rising air cools, lowering the saturation threshold. Excess vapor condenses, releasing heat. Cloud droplets can evaporate or become rain that falls toward the surface.", 84);
+  f.note(@"Relative humidity = 100 × vapor content / saturation content. Rising air cools, "
+         @"lowering the saturation threshold. Excess vapor condenses, releasing heat. Cloud "
+         @"droplets can evaporate or become rain that falls toward the surface.",
+         84);
   f.section(@"Model limits");
-  f.note(@"This is an experimental local simulation. Horizontal boundaries wrap around. Terrain and airflow are resolved at cell scale. Droplet growth and turbulence use approximations. Presets start from idealized profiles and cannot predict real weather.", 86);
+  f.note(@"This is an experimental local simulation. Horizontal boundaries wrap around. Terrain "
+         @"and airflow are resolved at cell scale. Droplet growth and turbulence use "
+         @"approximations. Presets start from idealized profiles and cannot predict real weather.",
+         86);
 }
 
 void guide(Form& f) {
   f.section(@"Start a scene");
-  f.note(@"Choose Scene → Scene Presets → 128 × 128 × 64 → Rain over Braided Delta and press ⌘P to play. Use Scene → Choose Scene (⌘N) for custom pairings.", 52);
+  f.note(@"Choose Scene → Scene Presets → 128 × 128 × 64 → Rain over Braided Delta and press ⌘P to "
+         @"play. Use Scene → Choose Scene (⌘N) for custom pairings.",
+         52);
   f.section(@"Explore the world");
-  f.note(@"Drag to orbit and scroll to zoom. Press F in the main window to fly, then use WASD to move and Q/E to descend or climb. Home returns to orbit.", 55);
+  f.note(@"Drag to orbit and scroll to zoom. Press F in the main window to fly, then use WASD to "
+         @"move and Q/E to descend or climb. Home returns to orbit.",
+         55);
   f.section(@"See how clouds form");
-  f.note(@"Open Display and Overlays (⌘7) and select Relative humidity. Look for air close to 100%, then switch to Vertical wind to find rising air.", 56);
+  f.note(@"Open Display and Overlays (⌘7) and select Relative humidity. Look for air close to "
+         @"100%, then switch to Vertical wind to find rising air.",
+         56);
   f.section(@"Change the weather");
-  f.note(@"Wind and physics update live. Humidity and temperature profiles apply on restart. Use Simulation → Weather Presets to restart on the same terrain.", 70);
-  f.note(@"Hover over a control for details. Enter a precise value in the box beside a slider and press Return.", 40);
+  f.note(@"Wind and physics update live. Humidity and temperature profiles apply on restart. Use "
+         @"Simulation → Weather Presets to restart on the same terrain.",
+         70);
+  f.note(@"Hover over a control for details. Enter a precise value in the box beside a slider and "
+         @"press Return.",
+         40);
 }
 } // namespace
 
@@ -455,7 +600,7 @@ bool Toolbar::initialize(void* window) {
   interface_ = ui;
   auto main = (__bridge NSWindow*)window;
   ui->background = NSApp.activationPolicy == NSApplicationActivationPolicyAccessory;
-  ui->legend = [[WeatherLegend alloc] initWithFrame:NSMakeRect(12,12,412,68)];
+  ui->legend = [[WeatherLegend alloc] initWithFrame:NSMakeRect(12, 12, 412, 68)];
   ui->legend.hidden = YES;
   ui->legend.accessibilityElement = YES;
   ui->legend.accessibilityRole = NSAccessibilityStaticTextRole;
@@ -465,9 +610,7 @@ bool Toolbar::initialize(void* window) {
   return true;
 }
 
-Toolbar::~Toolbar() {
-  delete static_cast<Interface*>(interface_);
-}
+Toolbar::~Toolbar() { delete static_cast<Interface*>(interface_); }
 
 void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
   auto ui = static_cast<Interface*>(interface_);
@@ -487,20 +630,38 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
       ui->preset = command->index;
       ui->applyScene(this, s);
       break;
-    case MacMenu::Screenshot: exportScreenshot = true; break;
-    case MacMenu::TogglePlay: paused = !paused; break;
-    case MacMenu::Step: settings.stepOnce = paused; break;
-    case MacMenu::Restart: settings.reset = true; break;
+    case MacMenu::Screenshot:
+      exportScreenshot = true;
+      break;
+    case MacMenu::TogglePlay:
+      paused = !paused;
+      break;
+    case MacMenu::Step:
+      settings.stepOnce = paused;
+      break;
+    case MacMenu::Restart:
+      settings.reset = true;
+      break;
     case MacMenu::Load:
     case MacMenu::Save:
       if (terrainAction == TerrainAction::None)
         terrainAction = action == MacMenu::Load ? TerrainAction::Load : TerrainAction::Save;
       break;
-    case MacMenu::Bounds: showBounds = !showBounds; break;
-    case MacMenu::Grid: showGrid = !showGrid; break;
-    case MacMenu::Fly: camera.toggleFree(); break;
-    case MacMenu::OrbitPivot: camera.setPivotPercent(command->index); break;
-    case MacMenu::ResetCamera: camera.reset(); break;
+    case MacMenu::Bounds:
+      showBounds = !showBounds;
+      break;
+    case MacMenu::Grid:
+      showGrid = !showGrid;
+      break;
+    case MacMenu::Fly:
+      camera.toggleFree();
+      break;
+    case MacMenu::OrbitPivot:
+      camera.setPivotPercent(command->index);
+      break;
+    case MacMenu::ResetCamera:
+      camera.reset();
+      break;
     default:
       ui->panels[action].open(action, ui->background);
     }
@@ -522,7 +683,8 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
   int overlay = settings.activeOverlay();
   if (overlay != ui->legend.field) {
     auto& scale = overlays[overlay];
-    ui->legend.accessibilityLabel = [NSString stringWithFormat:@"%s, %g to %g %s", scale.name, scale.low, scale.high, scale.units];
+    ui->legend.accessibilityLabel = [NSString
+        stringWithFormat:@"%s, %g to %g %s", scale.name, scale.low, scale.high, scale.units];
     ui->legend.field = overlay;
     ui->legend.hidden = !overlay;
     ui->legend.needsDisplay = YES;
@@ -530,74 +692,124 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
   showStats_ = ui->panels[MacMenu::Performance].window.visible;
   uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC);
   bool refresh = now - ui->lastUpdate > 150000000;
-  if (refresh) ui->lastUpdate = now;
+  if (refresh)
+    ui->lastUpdate = now;
 
   for (int i = 0; i < MacMenu::PanelCount; ++i) {
     auto& panel = ui->panels[i];
-    if (!panel.window.visible) continue;
+    if (!panel.window.visible)
+      continue;
     if (!panel.dirty) {
-      if (refresh) panel.refresh();
+      if (refresh)
+        panel.refresh();
       continue;
     }
     panel.dirty = false;
     auto scroll = panel.scroll;
     auto origin = scroll.contentView.bounds.origin;
-    auto doc = [[WeatherDocument alloc] initWithFrame:NSMakeRect(0,0,scroll.contentSize.width,1)];
+    auto doc =
+        [[WeatherDocument alloc] initWithFrame:NSMakeRect(0, 0, scroll.contentSize.width, 1)];
     doc.autoresizingMask = NSViewWidthSizable;
     panel.bindings = [NSMutableArray array];
     Form f(doc, panel.bindings);
     switch (i) {
-    case MacMenu::Terrain: scenes(f, ui, this, s); break;
-    case MacMenu::Wind: wind(f, ui, s); break;
-    case MacMenu::Profiles: profiles(f, ui, s); break;
-    case MacMenu::Physics: physics(f, s); break;
-    case MacMenu::Display: display(f, ui, s); break;
-    case MacMenu::Model: modelGuide(f); break;
-    case MacMenu::Guide: guide(f); break;
+    case MacMenu::Terrain:
+      scenes(f, ui, this, s);
+      break;
+    case MacMenu::Wind:
+      wind(f, ui, s);
+      break;
+    case MacMenu::Profiles:
+      profiles(f, ui, s);
+      break;
+    case MacMenu::Physics:
+      physics(f, s);
+      break;
+    case MacMenu::Display:
+      display(f, ui, s);
+      break;
+    case MacMenu::Model:
+      modelGuide(f);
+      break;
+    case MacMenu::Guide:
+      guide(f);
+      break;
     case MacMenu::Camera: {
-      auto flight = f.check(@"Free flight", cam->isFree(), @"Leave orbit and move through the simulation.", ^(bool v) {
-        if (v != cam->isFree()) cam->toggleFree();
+      auto flight = f.check(@"Free flight", cam->isFree(),
+                            @"Leave orbit and move through the simulation.", ^(bool v) {
+                              if (v != cam->isFree())
+                                cam->toggleFree();
+                            });
+      [f.updates addObject:^{
+        flight.state = cam->isFree();
+      }];
+      f.note(@"Drag to orbit or look around. In free flight, use WASD to move and Q/E to descend "
+             @"or climb. Scroll to zoom.",
+             52);
+      f.button(@"Reset Camera", @"Return to the original orbit. You can also press Home.", ^{
+        cam->reset();
       });
-      [f.updates addObject:^{ flight.state = cam->isFree(); }];
-      f.note(@"Drag to orbit or look around. In free flight, use WASD to move and Q/E to descend or climb. Scroll to zoom.", 52);
-      f.button(@"Reset Camera", @"Return to the original orbit. You can also press Home.", ^{ cam->reset(); });
       break;
     }
     case MacMenu::Playback: {
       auto clock = f.note(@"", 26);
-      auto play = f.button(@"Play", @"Start or pause the simulation (⌘P).", ^{ paused = !paused; }, true);
-      auto step = f.button(@"Step Forward", @"Advance by one solver step while paused (⌘.).", ^{ s->stepOnce = paused; });
+      auto play = f.button(
+          @"Play", @"Start or pause the simulation (⌘P).",
+          ^{
+            paused = !paused;
+          },
+          true);
+      auto step = f.button(@"Step Forward", @"Advance by one solver step while paused (⌘.).", ^{
+        s->stepOnce = paused;
+      });
       [f.updates addObject:^{
         int t = int(s->weather.time);
-        clock.stringValue = [NSString stringWithFormat:@"Elapsed time    %02d:%02d:%02d",t/3600,t/60%60,t%60];
+        clock.stringValue = [NSString
+            stringWithFormat:@"Elapsed time    %02d:%02d:%02d", t / 3600, t / 60 % 60, t % 60];
         play.title = paused ? @"Play" : @"Pause";
         step.enabled = paused;
       }];
-      f.slider(@"Steps per frame", s->stepsPerFrame, 1, 4, 0, @"Run more solver steps per rendered frame at the cost of frame rate.");
-      f.button(@"Restart", @"Reset the simulation on this terrain and apply starting profiles.", ^{ s->reset = true; });
+      f.slider(@"Steps per frame", s->stepsPerFrame, 1, 4, 0,
+               @"Run more solver steps per rendered frame at the cost of frame rate.");
+      f.button(@"Restart", @"Reset the simulation on this terrain and apply starting profiles.", ^{
+        s->reset = true;
+      });
       break;
     }
     case MacMenu::Data: {
       auto grid = s->grid;
       f.section(@"Simulation grid");
-      f.note([NSString stringWithFormat:@"%d × %d × %d cells  ·  %d m per cell  ·  %d s per step\n%.1f km wide and %.1f km high",
-          grid.width,grid.width,grid.height,CellMetres,StepSeconds,grid.width/10.,grid.height/10.], 45);
-      f.check(@"Run diagnostics", s->diagnosticsEnabled, @"Sample the water budget, pressure residual and velocity divergence up to twice per second.", ^(bool on) {
-        s->diagnosticsEnabled = on;
-      });
+      f.note([NSString stringWithFormat:@"%d × %d × %d cells  ·  %d m per cell  ·  %d s per "
+                                        @"step\n%.1f km wide and %.1f km high",
+                                        grid.width, grid.width, grid.height, CellMetres,
+                                        StepSeconds, grid.width / 10., grid.height / 10.],
+             45);
+      f.check(@"Run diagnostics", s->diagnosticsEnabled,
+              @"Sample the water budget, pressure residual and velocity divergence up to twice per "
+              @"second.",
+              ^(bool on) {
+                s->diagnosticsEnabled = on;
+              });
       auto data = f.note(@"", 190);
-      [f.updates addObject:^{ data.stringValue = s->diagnosticsEnabled ? str(s->diagnostics)
-          : @"Enable diagnostics to see water balance and divergence. Drift is measured from the first sample after a restart."; }];
+      [f.updates addObject:^{
+        data.stringValue = s->diagnosticsEnabled
+                               ? str(s->diagnostics)
+                               : @"Enable diagnostics to see water balance and divergence. Drift "
+                                 @"is measured from the first sample after a restart.";
+      }];
       break;
     }
-    case MacMenu::Performance: performancePanel(f); break;
+    case MacMenu::Performance:
+      performancePanel(f);
+      break;
     }
     [doc setFrameSize:NSMakeSize(doc.bounds.size.width, f.y + 16)];
     bool first = !scroll.documentView;
     scroll.documentView = doc;
     if (first)
       [panel.window setContentSize:NSMakeSize(panel.window.contentView.bounds.size.width,
-          std::clamp(f.y+16, 190., i == MacMenu::Profiles ? 760. : 620.))];
+                                              std::clamp(f.y + 16, 190.,
+                                                         i == MacMenu::Profiles ? 760. : 620.))];
     [scroll.contentView scrollToPoint:origin];
     panel.refresh();
   }

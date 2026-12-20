@@ -2,7 +2,8 @@
 #include "ui/form.hpp"
 #include "ui/timing_table.hpp"
 
-void Toolbar::recordPerformance(const Performance& p, uint64_t now, double frameMs, unsigned steps) {
+void Toolbar::recordPerformance(const Performance& p, uint64_t now, double frameMs,
+                                unsigned steps) {
   available_ = p.stages.available();
   FrameMetrics frame{now, frameMs, steps};
   frame.cpu = p.cpu;
@@ -70,32 +71,47 @@ static TimingTable* table(NativeForm& f, NSArray* titles, CGFloat height) {
 
 void Toolbar::performancePanel(NativeForm& f) {
   f.section(@"Averaging window");
-  f.tabs(@[@"0.5 s", @"2.5 s", @"5 s"], history_.seconds == .5 ? 0 : history_.seconds == 2.5 ? 1 : 2,
+  f.tabs(@[ @"0.5 s", @"2.5 s", @"5 s" ],
+         history_.seconds == .5    ? 0
+         : history_.seconds == 2.5 ? 1
+                                   : 2,
          @"Adjust the time window for FPS, CPU and GPU averages.", ^(int n) {
-    history_.seconds = n == 0 ? .5 : n == 1 ? 2.5 : 5;
-    refreshPerformance();
-  });
+           history_.seconds = n == 0 ? .5 : n == 1 ? 2.5 : 5;
+           refreshPerformance();
+         });
   auto fps = f.note(@"", 20);
   fps.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
   fps.textColor = NSColor.labelColor;
-  auto summary = table(f, @[@"Per frame", @"Avg ms", @"% frame"], 96);
-  auto sampling = f.check(@"Sample GPU every frame", gpuSampling_,
-      @"Collect individual stage timings. Sampling adds GPU overhead.", ^(bool on) { setSampling(on); });
+  auto summary = table(f, @[ @"Per frame", @"Avg ms", @"% frame" ], 96);
+  auto sampling =
+      f.check(@"Sample GPU every frame", gpuSampling_,
+              @"Collect individual stage timings. Sampling adds GPU overhead.", ^(bool on) {
+                setSampling(on);
+              });
   f.check(@"Show stages as a percentage of frame time", framePercent_,
-      @"Overlapping work can add up to more than 100%.", ^(bool on) { framePercent_ = on; });
-  f.tabs(@[@"Simulation", @"Rendering", @"CPU"], performanceTab_,
-      @"Choose which pipeline timings to inspect.", ^(int n) { performanceTab_ = n; });
+          @"Overlapping work can add up to more than 100%.", ^(bool on) {
+            framePercent_ = on;
+          });
+  f.tabs(@[ @"Simulation", @"Rendering", @"CPU" ], performanceTab_,
+         @"Choose which pipeline timings to inspect.", ^(int n) {
+           performanceTab_ = n;
+         });
   auto info = f.note(@"", 20);
-  auto details = table(f, @[@"Operation", @"Avg ms", @"Samples"], 260);
+  auto details = table(f, @[ @"Operation", @"Avg ms", @"Samples" ], 260);
   [f.updates addObject:^{
     sampling.enabled = available_;
-    fps.stringValue = fps_ ? [NSString stringWithFormat:@"%.1f fps    %.1f steps/s    %.2f ms avg    %.2f ms peak",
-        fps_, steps_, 1000 / fps_, peak_] : @"Collecting timings…";
+    fps.stringValue =
+        fps_
+            ? [NSString stringWithFormat:@"%.1f fps    %.1f steps/s    %.2f ms avg    %.2f ms peak",
+                                         fps_, steps_, 1000 / fps_, peak_]
+            : @"Collecting timings…";
     double frameMs = fps_ ? 1000 / fps_ : 0;
     auto values = [NSMutableArray array];
     auto total = [&](NSString* label, Timing t) {
-      [values addObject:@[label, t.samples ? [NSString stringWithFormat:@"%.3f",t.mean()] : @"—",
-          t.samples && frameMs ? [NSString stringWithFormat:@"%.2f",100*t.mean()/frameMs] : @"—"]];
+      [values addObject:@[
+        label, t.samples ? [NSString stringWithFormat:@"%.3f", t.mean()] : @"—",
+        t.samples && frameMs ? [NSString stringWithFormat:@"%.2f", 100 * t.mean() / frameMs] : @"—"
+      ]];
     };
     total(@"GPU simulation", gpuSimulation_);
     total(@"GPU rendering", gpuRender_);
@@ -105,10 +121,13 @@ void Toolbar::performancePanel(NativeForm& f) {
     details.tableColumns[1].title = framePercent_ ? @"% frame" : @"Avg ms";
     auto rows = [NSMutableArray array];
     auto row = [&](const char* label, Timing t) {
-      if (!t.samples) return;
+      if (!t.samples)
+        return;
       double reference = performanceTab_ ? frameMs : stageFrameMs_;
-      double value = framePercent_ && reference ? 100*t.mean()/reference : t.mean();
-      [rows addObject:@[str(label), [NSString stringWithFormat:@"%.3f",value], @(t.samples).stringValue]];
+      double value = framePercent_ && reference ? 100 * t.mean() / reference : t.mean();
+      [rows addObject:@[
+        str(label), [NSString stringWithFormat:@"%.3f", value], @(t.samples).stringValue
+      ]];
     };
     auto stage = [&](Stage id, const char* label) {
       row(label, (performanceTab_ ? renderSnapshot_ : simulationSnapshot_)[size_t(id)]);
@@ -147,11 +166,13 @@ void Toolbar::performancePanel(NativeForm& f) {
     }
     NSString* hint = @"Only operations with samples are shown.";
     if (performanceTab_ != 2 && (!gpuSampling_ || !available_)) {
-      hint = available_ ? @"Enable GPU sampling to see stage timings." : @"Metal timestamps unavailable.";
+      hint = available_ ? @"Enable GPU sampling to see stage timings."
+                        : @"Metal timestamps unavailable.";
       [rows removeAllObjects];
     } else if (!performanceTab_ && paused) {
-      hint = hasSimulationSample_ ? [NSString stringWithFormat:@"Paused · last %.1f s sample",snapshotSeconds_]
-                                  : @"Step forward to collect a sample.";
+      hint = hasSimulationSample_
+                 ? [NSString stringWithFormat:@"Paused · last %.1f s sample", snapshotSeconds_]
+                 : @"Step forward to collect a sample.";
     }
     info.stringValue = hint;
     details.rows = rows;

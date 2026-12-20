@@ -23,23 +23,16 @@ struct Environment {
 };
 
 inline constexpr Environment environments[] = {
-    {"Coral Atoll", "coral-atoll"},
-    {"Mirror Crater", "mirror-crater"},
-    {"Mesa Springs", "mesa-springs"},
-    {"Glacier Pass", "glacier-pass"},
-    {"Braided Delta", "braided-delta"},
-    {"Volcanic Isles", "volcanic-isles"},
-    {"Fjord Coast", "fjord-coast"},
-    {"Great Rift", "great-rift"},
-    {"Inland Sea", "inland-sea"},
-    {"Willow Plain", "willow-plain"},
-    {"Silver Steppe", "silver-steppe"},
-    {"Rain Shadow", "rain-shadow"},
-    {"Misty Badlands", "misty-badlands"},
-    {"Storm Archipelago", "storm-archipelago"},
+    {"Coral Atoll", "coral-atoll"},       {"Mirror Crater", "mirror-crater"},
+    {"Mesa Springs", "mesa-springs"},     {"Glacier Pass", "glacier-pass"},
+    {"Braided Delta", "braided-delta"},   {"Volcanic Isles", "volcanic-isles"},
+    {"Fjord Coast", "fjord-coast"},       {"Great Rift", "great-rift"},
+    {"Inland Sea", "inland-sea"},         {"Willow Plain", "willow-plain"},
+    {"Silver Steppe", "silver-steppe"},   {"Rain Shadow", "rain-shadow"},
+    {"Misty Badlands", "misty-badlands"}, {"Storm Archipelago", "storm-archipelago"},
 };
 
 // Empty error string means success. Failed reads leave the destination untouched.
 std::string load(const std::string& path, Map& map);
 std::string save(const std::string& path, GridSize grid, std::span<const uint8_t> map);
-}
+} // namespace TerrainFile

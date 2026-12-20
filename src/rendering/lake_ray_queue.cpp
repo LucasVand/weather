@@ -5,8 +5,8 @@
 bool LakeRayQueue::initialize(MTL::Device* device, const GridLibrary& library) {
   pipeline_ = makeComputePipeline(device, library, Stage::LakeRays, "shadeLakeHits");
   const uint32_t initial[] = {0, 0, 1, 1};
-  header_ = makeLabeledBuffer(device, "Water / Hit count and indirect dispatch grid",
-                              initial, sizeof(initial), MTL::ResourceStorageModeShared);
+  header_ = makeLabeledBuffer(device, "Water / Hit count and indirect dispatch grid", initial,
+                              sizeof(initial), MTL::ResourceStorageModeShared);
   return pipeline_ && header_;
 }
 
@@ -33,8 +33,8 @@ void LakeRayQueue::bind(MTL::RenderCommandEncoder* encoder) const {
 
 void LakeRayQueue::shade(MTL::CommandBuffer* command, const Scene& scene, MTL::Texture* radiance,
                          StageProfiler* profile) const {
-  auto encoder = profile ? profile->compute(command, Stage::LakeRays)
-                         : command->computeCommandEncoder();
+  auto encoder =
+      profile ? profile->compute(command, Stage::LakeRays) : command->computeCommandEncoder();
   encoder->setLabel(stageLabel(Stage::LakeRays));
   encoder->setComputePipelineState(pipeline_.get());
   scene.atmosphere.bindLakeRays(encoder);

@@ -42,7 +42,8 @@ void drawLines(MTL::RenderCommandEncoder* encoder, const Scene& scene, Stage sta
     encoder->setVertexBytes(&size, sizeof(size), 2);
     vertices = 2 * (nodes.y * nodes.z + nodes.z * nodes.x + nodes.x * nodes.y);
   } else {
-    const auto ticks = 4 * (2 * (scene.settings.grid.width / CellsPerKm) + scene.settings.grid.height / CellsPerKm);
+    const auto ticks = 4 * (2 * (scene.settings.grid.width / CellsPerKm) +
+                            scene.settings.grid.height / CellsPerKm);
     vertices = 24 + 2 * ticks;
   }
   encoder->drawPrimitives(MTL::PrimitiveTypeLine, NS::UInteger(0), vertices);
@@ -135,7 +136,8 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
   const float hour = settings.weather.hour;
   updateSky(command, hour, profile);
   if (scene.relight)
-    mesh_.light(command, atmosphere.terrain(), atmosphere.liquid(), atmosphere.volume(), hour, profile);
+    mesh_.light(command, atmosphere.terrain(), atmosphere.liquid(), atmosphere.volume(), hour,
+                profile);
   auto* surface = mesh_.draw(command, pipelines_[size_t(Stage::Terrain)].get(), target,
                              scene.camera.viewProjection, scene.world.min, scene.world.max,
                              scene.camera.eye, skyLut_.get(), hour, profile);

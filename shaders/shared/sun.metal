@@ -41,9 +41,7 @@ static inline float3 ambientSky(float y) {
          float3(0.16, 0.10, 0.04) * smoothstep(0.0, 0.48, y);
 }
 
-static inline float daylightFactor(float sunY) {
-  return smoothstep(0.0, 0.012, sunY);
-}
+static inline float daylightFactor(float sunY) { return smoothstep(0.0, 0.012, sunY); }
 
 static inline float3 directSunlight(float sunY) {
   return daylightFactor(sunY) * sqrt(solarTransmission(0.6, sunY));

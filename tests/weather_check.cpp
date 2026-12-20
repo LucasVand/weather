@@ -41,19 +41,24 @@ static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue)
   auto liquid = buffer("Hierarchy test / Liquid", cells * sizeof(float));
   auto field = buffer("Hierarchy test / Air parcels", cells * 32);
   auto nodes = buffer("Hierarchy test / Occupancy readback", hierarchy.nodes()->length());
-  struct Marker { int x, y, z, flag; float mm = 0; };
-  const Marker markers[] = {{0, 0, 0, SolidBlock},
-                            {library.grid.width - 1, library.grid.height - 1, library.grid.width - 1, LiquidBlock, 1e-6f},
-                            {24, 2, 12, LiquidBlock | VisibleLiquidBlock, 1.0f},
-                            {32, 3, 12, SolidBlock},
-                            {32, 4, 12, LiquidBlock, 0.001f},
-                            {33, 3, 12, SolidBlock},
-                            {33, 4, 12, LiquidBlock, 10.0f},
-                            {36, 3, 12, SolidBlock},
-                            {36, 4, 12, LiquidBlock | VisibleLiquidBlock, 10.1f},
-                            {40, 4, 12, LiquidBlock, 0.001f},
-                            {4, 4, 4, CloudBlock}, {12, 7, 1, RainBlock},
-                            {8, 0, 4, WaterMaterialBlock}};
+  struct Marker {
+    int x, y, z, flag;
+    float mm = 0;
+  };
+  const Marker markers[] = {
+      {0, 0, 0, SolidBlock},
+      {library.grid.width - 1, library.grid.height - 1, library.grid.width - 1, LiquidBlock, 1e-6f},
+      {24, 2, 12, LiquidBlock | VisibleLiquidBlock, 1.0f},
+      {32, 3, 12, SolidBlock},
+      {32, 4, 12, LiquidBlock, 0.001f},
+      {33, 3, 12, SolidBlock},
+      {33, 4, 12, LiquidBlock, 10.0f},
+      {36, 3, 12, SolidBlock},
+      {36, 4, 12, LiquidBlock | VisibleLiquidBlock, 10.1f},
+      {40, 4, 12, LiquidBlock, 0.001f},
+      {4, 4, 4, CloudBlock},
+      {12, 7, 1, RainBlock},
+      {8, 0, 4, WaterMaterialBlock}};
   for (auto m : markers) {
     int i = m.x + library.grid.width * (m.y + library.grid.height * m.z);
     if (m.flag & LiquidBlock)
@@ -82,9 +87,8 @@ static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue)
           int expected = 0;
           for (auto m : markers) {
             auto inside = [&](int margin) {
-              return m.x >= x - margin && m.x < x + side + margin &&
-                     m.y >= y - margin && m.y < y + side + margin &&
-                     m.z >= z - margin && m.z < z + side + margin;
+              return m.x >= x - margin && m.x < x + side + margin && m.y >= y - margin &&
+                     m.y < y + side + margin && m.z >= z - margin && m.z < z + side + margin;
             };
             if (inside(0))
               expected |= m.flag;
@@ -122,11 +126,13 @@ static void checkWeatherPresets() {
 // The unit circulation must conserve volume before terrain projection, even
 // across the periodic seam and at depths between grid faces.
 static void checkCirculation(const GridLibrary& library, MTL::CommandQueue* queue) {
-  auto pipeline = makeComputePipeline(queue->device(), library, Stage::Transport, "buildCirculation");
+  auto pipeline =
+      makeComputePipeline(queue->device(), library, Stage::Transport, "buildCirculation");
   require(pipeline.get(), "Circulation pipeline failed");
   const auto [width, height] = library.grid;
-  auto buffer = makeLabeledBuffer(queue->device(), "Test / Unit circulation",
-                                  width * height * 2 * sizeof(float), MTL::ResourceStorageModeShared);
+  auto buffer =
+      makeLabeledBuffer(queue->device(), "Test / Unit circulation",
+                        width * height * 2 * sizeof(float), MTL::ResourceStorageModeShared);
   WeatherParameters w{};
   w.convergenceCenter = 31.25f;
   w.convergenceDepth = 2575;
@@ -187,7 +193,7 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   for (int z = 0; z < 64; ++z)
     for (int x = 0; x < 64; ++x)
       ids[index(x, 0, z)] = 5; // Sand
-  ids[index(8, 3, 6)] = 3; // Rock
+  ids[index(8, 3, 6)] = 3;     // Rock
   ids[index(16, 0, 8)] = WaterMaterial;
   ids[index(24, 0, 8)] = 7; // Snow
   Atmosphere air;
@@ -201,7 +207,8 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
     air.update(command, settings, steps);
     auto blit = command->blitCommandEncoder();
     blit->copyFromBuffer(air.parcels(), 0, readback.get(), 0, ids.size() * 32);
-    blit->copyFromBuffer(air.surfaceTemperature(), 0, readback.get(), ids.size() * 32, ids.size() * 4);
+    blit->copyFromBuffer(air.surfaceTemperature(), 0, readback.get(), ids.size() * 32,
+                         ids.size() * 4);
     blit->endEncoding();
     finish(command);
     settings.reset = false;
@@ -337,7 +344,8 @@ static void checkDiagnostics(Atmosphere& air, MTL::CommandQueue* queue) {
           "Paused sample did not establish a baseline");
   require(!air.diagnosticsDue(settings, 0, 600), "Repeated unchanged paused sample");
   require(air.diagnosticsDue(settings, 1, 601) && !air.diagnosticsDue(settings, 1, 1100) &&
-              air.diagnosticsDue(settings, 0, 1101), "Incorrect diagnostics interval");
+              air.diagnosticsDue(settings, 0, 1101),
+          "Incorrect diagnostics interval");
   settings.diagnosticsEnabled = false;
   require(!air.diagnosticsDue(settings, 1, 2000) && !settings.diagnostics[0],
           "Disabling diagnostics retained stale data");
@@ -372,8 +380,8 @@ static void checkSunMap(Atmosphere& air, MTL::CommandQueue* queue) {
     if (profile)
       profiler.finish(command);
     auto blit = command->blitCommandEncoder();
-    blit->copyFromTexture(air.volume(), 0, 0, MTL::Origin(0, 0, 0),
-                          MTL::Size(width, height, width), data.get(), 0, row, slice);
+    blit->copyFromTexture(air.volume(), 0, 0, MTL::Origin(0, 0, 0), MTL::Size(width, height, width),
+                          data.get(), 0, row, slice);
     blit->endEncoding();
     finish(command);
     profiler.collect();
@@ -429,7 +437,8 @@ static void checkPerformanceWindow() {
   require(peak == 25 && totals.durationMs == 35 && totals.steps == 3, "Invalid frame totals");
   history.push({6'000'000'000, 8, 0});
   totals = history.totals(peak);
-  require(totals.stages[size_t(Stage::PressureSolve)].samples == 1 && peak == 10 && totals.steps == 1,
+  require(totals.stages[size_t(Stage::PressureSolve)].samples == 1 && peak == 10 &&
+              totals.steps == 1,
           "Five-second window retained expired samples");
   history.seconds = 0.5f;
   totals = history.totals(peak);
@@ -622,7 +631,8 @@ static void checkOutflow(const GridLibrary& library, MTL::CommandQueue* queue) {
   require(project.get(), "Projection pipeline failed");
   const auto grid = library.grid;
   auto buffer = [&](const char* label, unsigned stride) {
-    auto data = makeLabeledBuffer(device, label, grid.cells() * stride, MTL::ResourceStorageModeShared);
+    auto data =
+        makeLabeledBuffer(device, label, grid.cells() * stride, MTL::ResourceStorageModeShared);
     std::memset(data->contents(), 0, data->length());
     return data;
   };
@@ -777,8 +787,8 @@ static void replay(Atmosphere& air, MTL::CommandQueue* queue) {
     air.collect(settings);
   }
   const auto& stats = settings.metrics;
-  std::printf("Multigrid, 640 steps, %.3f GPU ms/step (40-step batches)\n%s\n",
-              total / 640, settings.diagnostics);
+  std::printf("Multigrid, 640 steps, %.3f GPU ms/step (40-step batches)\n%s\n", total / 640,
+              settings.diagnostics);
   require(stats.basinDepth > 399990, "Lake drained below the rim");
   require(stats.cloud > 0 && stats.rain > 0, "Missing cloud or precipitation");
   // Rain can exceed evaporation in this humid replay.
@@ -814,13 +824,15 @@ static void checkDryStart(Atmosphere& air, MTL::CommandQueue* queue) {
   std::printf("Dry start after rain: %s\n", settings.diagnostics);
 }
 
-static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float humidity, bool forced) {
+static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float humidity,
+                            bool forced) {
   SimulationSettings settings{.diagnosticsEnabled = true};
   settings.weather.fullBasin = 0;
   settings.weather.wind = forced ? 5 : 0;
   std::fill_n(settings.weather.humidity, ProfileLevels, humidity * 100.f);
   if (!forced)
-    settings.weather.cooling = settings.weather.evaporationScale = settings.weather.surfaceScale = 0;
+    settings.weather.cooling = settings.weather.evaporationScale = settings.weather.surfaceScale =
+        0;
   // The wider generated valley needs one more batch for moist air to saturate.
   const int batches = forced && air.grid().width == 256 ? 7 : 6;
   for (int n = 0; n <= batches; ++n) {
@@ -874,7 +886,8 @@ static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue, G
 static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSize grid) {
   TerrainFile::Map map;
   require(TerrainFile::load(TerrainFile::environments[11].path(grid), map).empty() &&
-          air.installTerrain(map.ids), "Benchmark terrain unavailable");
+              air.installTerrain(map.ids),
+          "Benchmark terrain unavailable");
   SimulationSettings s{.grid = grid, .diagnosticsEnabled = true};
   WeatherPresets::scenarios[WeatherPresets::CoastalLift].apply(s);
   s.weather.loadedTerrain = true;
@@ -885,7 +898,8 @@ static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSiz
     auto command = queue->commandBuffer();
     auto stage = profiler.begin(profile);
     air.update(command, s, steps, stage, sample);
-    if (stage) stage->finish(command);
+    if (stage)
+      stage->finish(command);
     double ms = finish(command);
     profiler.collect();
     air.collect(s);
@@ -893,24 +907,30 @@ static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSiz
     return ms;
   };
   run(0, false, true);
-  for (int i = 0; i < 24; ++i) run(1, false, false);
+  for (int i = 0; i < 24; ++i)
+    run(1, false, false);
   double total = 0;
-  for (int i = 0; i < 60; ++i) total += run(1, false, false);
-  for (int i = 0; i < 30; ++i) run(1, true, false);
+  for (int i = 0; i < 60; ++i)
+    total += run(1, false, false);
+  for (int i = 0; i < 30; ++i)
+    run(1, true, false);
   run(0, false, true);
   auto stage = [&](Stage id) { return profiler.times[size_t(id)].mean(); };
-  std::printf("%s %d Multigrid step %.3f ms pressure %.3f ms div %.4e -> %.4e /s residual %.4e /s\n",
-      queue->device()->name()->utf8String(), grid.width,
-      total / 60, stage(Stage::PressureSolve), s.metrics.before, s.metrics.after, s.metrics.residual);
+  std::printf(
+      "%s %d Multigrid step %.3f ms pressure %.3f ms div %.4e -> %.4e /s residual %.4e /s\n",
+      queue->device()->name()->utf8String(), grid.width, total / 60, stage(Stage::PressureSolve),
+      s.metrics.before, s.metrics.after, s.metrics.residual);
   std::fflush(stdout);
 }
 
 int main(int argc, char** argv) try {
   constexpr uint64_t GiB = 1ull << 30;
   require(gridMemoryError({256}, 1920 * 1080, GiB, 4 * GiB, GiB).empty(), "Large grid should fit");
-  require(!gridMemoryError({256}, 1920 * 1080, GiB, 2 * GiB, GiB).empty(), "Include old scene in budget");
+  require(!gridMemoryError({256}, 1920 * 1080, GiB, 2 * GiB, GiB).empty(),
+          "Include old scene in budget");
   require(!gridMemoryError({256}, 1, 0, 0, GiB / 8).empty(), "Check maximum air buffer size");
-  require(!gridMemoryError({64}, 4096 * 4096, 0, 0, GiB / 4).empty(), "Check maximum water buffer size");
+  require(!gridMemoryError({64}, 4096 * 4096, 0, 0, GiB / 4).empty(),
+          "Check maximum water buffer size");
   auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
   auto device = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
   require(device.get(), "Metal unavailable");
@@ -923,7 +943,8 @@ int main(int argc, char** argv) try {
     for (GridSize grid : TerrainFile::presetGrids) {
       auto scope = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
       Atmosphere air;
-      require(air.initialize(device.get(), GridLibrary(library.get(), grid)), "Cannot initialize benchmark");
+      require(air.initialize(device.get(), GridLibrary(library.get(), grid)),
+              "Cannot initialize benchmark");
       for (int repeat = 0; repeat < 3; ++repeat)
         benchmarkPressure(air, queue.get(), grid);
     }

@@ -16,7 +16,7 @@ void Application::fileActions() {
   if (std::exchange(toolbar_.exportScreenshot, false)) {
     auto panel = [NSSavePanel savePanel];
     panel.title = @"Export Screenshot";
-    panel.allowedContentTypes = @[UTTypePNG];
+    panel.allowedContentTypes = @[ UTTypePNG ];
     panel.nameFieldStringValue = @"Weather.png";
     if ([panel runModal] == NSModalResponseOK && panel.URL.fileSystemRepresentation)
       screenshotPath_ = panel.URL.fileSystemRepresentation;
@@ -44,7 +44,8 @@ void Application::fileActions() {
     if (path.empty()) {
       NSSavePanel* panel = save ? [NSSavePanel savePanel] : [NSOpenPanel openPanel];
       panel.title = save ? @"Save Terrain" : @"Open Terrain";
-      if (save) panel.nameFieldStringValue = @"terrain.gz";
+      if (save)
+        panel.nameFieldStringValue = @"terrain.gz";
       if ([panel runModal] != NSModalResponseOK || !panel.URL.fileSystemRepresentation)
         return;
       path = panel.URL.fileSystemRepresentation;
@@ -73,7 +74,8 @@ void Application::fileActions() {
   }
   if (preset >= 0) {
     WeatherPresets::scenarios[preset].apply(settings_);
-    if (hour) weather.hour = *hour;
+    if (hour)
+      weather.hour = *hour;
     weather.overlay = 0;
   }
   settings_.reset = true;
@@ -89,9 +91,16 @@ void Application::saveScreenshot(MTL::Texture* texture) {
     return;
   }
   const auto width = texture->width(), height = texture->height();
-  auto bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nil pixelsWide:width
-      pixelsHigh:height bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
-      colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:width * 4 bitsPerPixel:32];
+  auto bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nil
+                                                        pixelsWide:width
+                                                        pixelsHigh:height
+                                                     bitsPerSample:8
+                                                   samplesPerPixel:4
+                                                          hasAlpha:YES
+                                                          isPlanar:NO
+                                                    colorSpaceName:NSDeviceRGBColorSpace
+                                                       bytesPerRow:width * 4
+                                                      bitsPerPixel:32];
   if (!bitmap.bitmapData) {
     showError(@"Screenshot Error", "Insufficient memory to encode the screenshot.");
     return;
@@ -106,5 +115,6 @@ void Application::saveScreenshot(MTL::Texture* texture) {
   NSData* png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
   NSError* error = nil;
   if (![png writeToFile:path options:NSDataWritingAtomic error:&error])
-    showError(@"Screenshot Error", error ? error.localizedDescription.UTF8String : "Could not encode the PNG.");
+    showError(@"Screenshot Error",
+              error ? error.localizedDescription.UTF8String : "Could not encode the PNG.");
 }

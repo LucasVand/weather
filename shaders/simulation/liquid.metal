@@ -20,8 +20,8 @@ constant int3 liquidTile = int3(8, 4, 4);
 
 int liquidTileIndex(int3 p) {
   int3 size = dims / liquidTile;
-  return (p.x & (size.x - 1)) + size.x * (clamp(p.y, 0, size.y - 1) +
-                                          size.y * (p.z & (size.z - 1)));
+  return (p.x & (size.x - 1)) +
+         size.x * (clamp(p.y, 0, size.y - 1) + size.y * (p.z & (size.z - 1)));
 }
 
 inline void resetLiquidDispatch(device uint* args) {

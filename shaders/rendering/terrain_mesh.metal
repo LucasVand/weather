@@ -1,8 +1,7 @@
 // One thread per exposed face, even when several faces share a rectangle.
 kernel void lightFaces(device const uint2* faces [[buffer(0)]],
                        device const uchar* ground [[buffer(1)]], device half4* colors [[buffer(2)]],
-                       device const float* liquid [[buffer(4)]],
-                       constant float& hour [[buffer(3)]],
+                       device const float* liquid [[buffer(4)]], constant float& hour [[buffer(3)]],
                        texture3d<float, access::read> volume [[texture(0)]],
                        uint id [[thread_position_in_grid]]) {
   uint2 face = faces[id];
@@ -52,8 +51,7 @@ vertex TerrainVertex terrainVertex(uint id [[vertex_id]], uint instance [[instan
   p[(axis + 1) % 3] += uv.x;
   p[(axis + 2) % 3] += uv.y;
   float3 world = mix(lower, upper, p / float3(dims));
-  return {vp * float4(world, 1), world, uv,
-          uint3(q.width, q.height, q.first)};
+  return {vp * float4(world, 1), world, uv, uint3(q.width, q.height, q.first)};
 }
 
 fragment half4 terrainFragment(TerrainVertex in [[stage_in]],
@@ -73,8 +71,7 @@ fragment half4 terrainFragment(TerrainVertex in [[stage_in]],
     float fresnel = 0.045 + 0.40 * pow(1 - saturate(reflected.y), 5.0);
     float3 skyLight = sampleSky(sky, reflected, sun);
     float glint = 0.65 * shadow * pow(alignment, 120.0);
-    float3 damp = mix(float3(color.rgb) * 0.82, skyLight, fresnel) +
-                  glint * directSunlight(sun.y);
+    float3 damp = mix(float3(color.rgb) * 0.82, skyLight, fresnel) + glint * directSunlight(sun.y);
     color.rgb = half3(mix(float3(color.rgb), damp, wet));
   }
   // Reciprocal fragment W gives linear view depth, zero marks sky.

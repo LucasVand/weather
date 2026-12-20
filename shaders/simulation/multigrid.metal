@@ -13,29 +13,35 @@ kernel void coarsenWalls(device const uchar* fine [[buffer(BufferMG)]],
   for (int k = 0; k < 8; ++k) {
     int3 d = childOffset(k);
     uchar mask = fine[gridIndex(2 * p + d, size.x * 2, size.y * 2)];
-    if (mask & SolidCell) continue;
+    if (mask & SolidCell)
+      continue;
     solid = false;
     int faces = (1 << d.x) | (4 << d.y) | (16 << d.z);
     blocked &= mask | ~faces;
   }
   // Clamped neighbors already contribute zero flux. Count the floor and lid
   // once in the smoother even if all boundary subfaces contain terrain.
-  if (p.y == 0) blocked &= ~FloorWall;
-  if (p.y == size.y - 1) blocked &= ~CeilingWall;
+  if (p.y == 0)
+    blocked &= ~FloorWall;
+  if (p.y == size.y - 1)
+    blocked &= ~CeilingWall;
   coarse[gridIndex(p, size.x, size.y)] = solid ? SolidCell : blocked;
 }
 
-inline float pressureError(int3 p, int2 size, device const uchar* walls,
-                           device const float* values, float rhs) {
+inline float pressureError(int3 p, int2 size, device const uchar* walls, device const float* values,
+                           float rhs) {
   int i = gridIndex(p, size.x, size.y);
   uchar mask = walls[i];
-  if (mask & SolidCell) return 0;
+  if (mask & SolidCell)
+    return 0;
   float center = values[i], error = rhs;
   for (int a = 0; a < 3; ++a) {
     int3 d = 0;
     d[a] = 1;
-    if (!(mask & (1 << (2*a)))) error += center - values[gridIndex(p-d, size.x, size.y)];
-    if (!(mask & (2 << (2*a)))) error += center - values[gridIndex(p+d, size.x, size.y)];
+    if (!(mask & (1 << (2 * a))))
+      error += center - values[gridIndex(p - d, size.x, size.y)];
+    if (!(mask & (2 << (2 * a))))
+      error += center - values[gridIndex(p + d, size.x, size.y)];
   }
   return error;
 }
@@ -73,12 +79,12 @@ kernel void restrictResidual(device const float* residual [[buffer(BufferMG)]],
                              uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);
   float sum = 0;
-  constexpr float weight[] = {1,3,3,1};
+  constexpr float weight[] = {1, 3, 3, 1};
   for (int z = 0; z < 4; ++z)
     for (int y = 0; y < 4; ++y) {
       float row = 0;
       for (int x = 0; x < 4; ++x)
-        row += weight[x] * residual[gridIndex(2*p + int3(x,y,z) - 1, size.x*2, size.y*2)];
+        row += weight[x] * residual[gridIndex(2 * p + int3(x, y, z) - 1, size.x * 2, size.y * 2)];
       sum += weight[z] * weight[y] * row;
     }
   int i = gridIndex(p, size.x, size.y);
@@ -94,14 +100,16 @@ kernel void applyCorrection(device const uchar* walls [[buffer(BufferMG)]],
                             uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);
   int i = gridIndex(p, size.x, size.y);
-  if (walls[i] & SolidCell) return;
+  if (walls[i] & SolidCell)
+    return;
   int3 parent = p / 2, direction = (p & 1) * 2 - 1;
   float sum = 0, weight = 0;
   for (int k = 0; k < 8; ++k) {
     int3 offset = childOffset(k);
-    int j = gridIndex(parent + direction * offset, size.x/2, size.y/2);
-    if (coarseWalls[j] & SolidCell) continue;
-    float w = (3 - 2*offset.x) * (3 - 2*offset.y) * (3 - 2*offset.z);
+    int j = gridIndex(parent + direction * offset, size.x / 2, size.y / 2);
+    if (coarseWalls[j] & SolidCell)
+      continue;
+    float w = (3 - 2 * offset.x) * (3 - 2 * offset.y) * (3 - 2 * offset.z);
     sum += w * correction[j];
     weight += w;
   }
@@ -114,7 +122,8 @@ inline float2 sumPressureGroup(float2 value, threadgroup float2* sums, uint lane
   sums[lane] = value;
   for (uint stride = 64; stride > 0; stride >>= 1) {
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (lane < stride) sums[lane] += sums[lane + stride];
+    if (lane < stride)
+      sums[lane] += sums[lane + stride];
   }
   threadgroup_barrier(mem_flags::mem_threadgroup);
   return sums[0];
@@ -129,10 +138,11 @@ kernel void pressureNorm(device const uchar* walls [[buffer(BufferMG)]],
                          uint lane [[thread_index_in_threadgroup]]) {
   threadgroup float2 sums[128];
   int i = at(int3(tid));
-  float r = pressureError(int3(tid), dims.xy, walls, values, dx * dx / dt * div[i]) * (dt / (dx * dx));
-  float2 total = sumPressureGroup(float2(r*r, (walls[i] & SolidCell) ? 0.f : 1.f), sums, lane);
+  float r =
+      pressureError(int3(tid), dims.xy, walls, values, dx * dx / dt * div[i]) * (dt / (dx * dx));
+  float2 total = sumPressureGroup(float2(r * r, (walls[i] & SolidCell) ? 0.f : 1.f), sums, lane);
   if (lane == 0)
-    partial[block.x + CellsAcross/8 * (block.y + CellsHigh/4 * block.z)] = total;
+    partial[block.x + CellsAcross / 8 * (block.y + CellsHigh / 4 * block.z)] = total;
 }
 
 kernel void selectRefinement(device const float2* partial [[buffer(BufferMG)]],
@@ -148,6 +158,6 @@ kernel void selectRefinement(device const float2* partial [[buffer(BufferMG)]],
   if (lane < levels) {
     uint width = CellsAcross >> lane, height = CellsHigh >> lane;
     bool refine = total.x > tolerance * tolerance * total.y;
-    args[lane] = uint4(refine ? width/8 : 0, height/4, width/4, 0);
+    args[lane] = uint4(refine ? width / 8 : 0, height / 4, width / 4, 0);
   }
 }

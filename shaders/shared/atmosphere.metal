@@ -25,8 +25,12 @@ float ambient(float y, constant WeatherParameters& w) {
 }
 // Two bits per axis, negative face first. The seventh bit marks a solid cell.
 enum WallMask {
-  EastWall = 1 << 1, FloorWall = 1 << 2, CeilingWall = 1 << 3,
-  PositiveZWall = 1 << 5, SolidCell = 1 << 6, OpenAir = 1 << 7
+  EastWall = 1 << 1,
+  FloorWall = 1 << 2,
+  CeilingWall = 1 << 3,
+  PositiveZWall = 1 << 5,
+  SolidCell = 1 << 6,
+  OpenAir = 1 << 7
 };
 
 struct AirLayer {
@@ -38,9 +42,7 @@ float saturationAtPressure(float t, float pressure) {
   float es = 610.94 * exp(17.625 * c / (c + 243.04));
   return 0.622 * es / (pressure - es);
 }
-float saturation(float t, float y) {
-  return saturationAtPressure(t, airPressure(y));
-}
+float saturation(float t, float y) { return saturationAtPressure(t, airPressure(y)); }
 float3 centered(device const Parcel* field, int3 p) {
   return 0.5 * (field[at(p)].flow.xyz + float3(field[at(p - int3(1, 0, 0))].flow.x,
                                                field[at(p - int3(0, 1, 0))].flow.y,

@@ -33,5 +33,6 @@ kernel void measureWeather(device const Parcel* field [[buffer(BufferInput)]],
   int floorCell = at(int3(tid.x, 1, tid.y));
   totals[2 * CellsAcross * CellsAcross + index / 2] =
       float4((ground[floorCell] == Air || ground[floorCell] == Water) ? errors.w : 0,
-             (ground[floorCell] == Air || ground[floorCell] == Water) ? 1.0 : 0.0, fraction, residualSquared);
+             (ground[floorCell] == Air || ground[floorCell] == Water) ? 1.0 : 0.0, fraction,
+             residualSquared);
 }

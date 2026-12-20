@@ -19,8 +19,9 @@ bool Application::initialize(CA::MetalLayer* layer) {
   NS::Error* error = nullptr;
   library_ = NS::TransferPtr(device_->newLibrary(metalLabel(WEATHER_SHADER_LIBRARY), &error));
   if (!library_)
-    return fail(std::string("Could not load the compiled shaders. Rebuild Weather with CMake.\n\n") +
-                (error ? error->localizedDescription()->utf8String() : WEATHER_SHADER_LIBRARY));
+    return fail(
+        std::string("Could not load the compiled shaders. Rebuild Weather with CMake.\n\n") +
+        (error ? error->localizedDescription()->utf8String() : WEATHER_SHADER_LIBRARY));
   if (!configureGrid({}))
     return false;
   perf_.stages.initialize(device_.get());
@@ -32,7 +33,8 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
   if (!grid.supported())
     return fail("Unsupported grid dimensions.");
   if (atmosphere_.terrain() && grid == settings_.grid)
-    return terrain.empty() || atmosphere_.installTerrain(terrain) || fail("Could not install terrain.");
+    return terrain.empty() || atmosphere_.installTerrain(terrain) ||
+           fail("Could not install terrain.");
 
   const auto size = layer_->drawableSize();
   const uint64_t pixels = uint64_t(size.width) * uint64_t(size.height);
@@ -51,7 +53,8 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
   if (!renderer.initialize(device_.get(), shaders, layer_->pixelFormat()) ||
       !atmosphere.initialize(device_.get(), shaders) ||
       (!terrain.empty() && !atmosphere.installTerrain(terrain)))
-    return fail("Could not initialize Metal pipelines or grid buffers. Try a smaller scene and check the terminal for shader errors.");
+    return fail("Could not initialize Metal pipelines or grid buffers. Try a smaller scene and "
+                "check the terminal for shader errors.");
 
   renderer_ = std::move(renderer);
   atmosphere_ = std::move(atmosphere);
@@ -67,7 +70,8 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
 bool Application::advance(int count, StageProfiler* profile, bool& relight) {
   auto& weather = settings_.weather;
   const bool volumeChanged = (weather.hour != lastHour_ || weather.extinction != lastExtinction_);
-  const bool sample = atmosphere_.diagnosticsDue(settings_, count, clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000);
+  const bool sample = atmosphere_.diagnosticsDue(settings_, count,
+                                                 clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000);
   if (!settings_.reset && !count && !volumeChanged && !sample)
     return true;
   auto compute = queue_->commandBuffer();
@@ -97,13 +101,24 @@ bool Application::advance(int count, StageProfiler* profile, bool& relight) {
 
 void Application::key(char key, bool down) {
   held_.set(static_cast<unsigned char>(key), down);
-  if (!down) return;
+  if (!down)
+    return;
   switch (key) {
-  case 'f': camera_.toggleFree(); break;
-  case 'h': camera_.reset(); break;
-  case ' ': toolbar_.paused = !toolbar_.paused; break;
-  case 'r': settings_.reset = true; break;
-  case 'n': settings_.stepOnce = true; break;
+  case 'f':
+    camera_.toggleFree();
+    break;
+  case 'h':
+    camera_.reset();
+    break;
+  case ' ':
+    toolbar_.paused = !toolbar_.paused;
+    break;
+  case 'r':
+    settings_.reset = true;
+    break;
+  case 'n':
+    settings_.stepOnce = true;
+    break;
   }
 }
 
@@ -113,7 +128,8 @@ bool Application::tick(bool singleFrame) {
   perf_.stages.collect();
   atmosphere_.collect(settings_);
   const auto eventStart = nowNs();
-  if (!previousFrame_) previousFrame_ = eventStart;
+  if (!previousFrame_)
+    previousFrame_ = eventStart;
   const float elapsed = std::min(0.1f, float(eventStart - lastInput_) * 1e-9f);
   camera_.updateZoom(elapsed);
   const float travel = 8.f * elapsed;
@@ -129,8 +145,8 @@ bool Application::tick(bool singleFrame) {
   NS::SharedPtr<MTL::Texture> capture;
   if (!screenshotPath_.empty()) {
     auto size = layer_->drawableSize();
-    auto desc = MTL::TextureDescriptor::texture2DDescriptor(layer_->pixelFormat(),
-        size.width, size.height, false);
+    auto desc = MTL::TextureDescriptor::texture2DDescriptor(layer_->pixelFormat(), size.width,
+                                                            size.height, false);
     desc->setStorageMode(MTL::StorageModeShared);
     desc->setUsage(MTL::TextureUsageRenderTarget);
     capture = NS::TransferPtr(device_->newTexture(desc));
@@ -160,7 +176,8 @@ bool Application::tick(bool singleFrame) {
     return false;
   if (profile)
     profile->finish(command);
-  if (drawable) command->presentDrawable(drawable);
+  if (drawable)
+    command->presentDrawable(drawable);
   command->commit();
   perf_.cpu.record((clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) * 1e-6);
   const uint64_t now = nowNs();
@@ -170,7 +187,8 @@ bool Application::tick(bool singleFrame) {
   perf_.endFrame();
   if (capture) {
     command->waitUntilCompleted();
-    saveScreenshot(command->status() == MTL::CommandBufferStatusCompleted ? capture.get() : nullptr);
+    saveScreenshot(command->status() == MTL::CommandBufferStatusCompleted ? capture.get()
+                                                                          : nullptr);
   }
   if (singleFrame) {
     command->waitUntilCompleted();

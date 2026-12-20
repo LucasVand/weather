@@ -12,15 +12,16 @@ static std::deque<MacMenu::Command> pending;
 
 @implementation WeatherMenuTarget
 - (void)aboutWeather:(id)sender {
-  auto credits = [[NSAttributedString alloc] initWithString:
-      @"MIT License · Weather contributors\nMetal-cpp © Apple Inc. · Apache 2.0\nzlib by Jean-loup Gailly and Mark Adler"
-      attributes:@{NSForegroundColorAttributeName:NSColor.labelColor}];
+  auto credits = [[NSAttributedString alloc]
+      initWithString:@"MIT License · Weather contributors\nMetal-cpp © Apple Inc. · Apache "
+                     @"2.0\nzlib by Jean-loup Gailly and Mark Adler"
+          attributes:@{NSForegroundColorAttributeName : NSColor.labelColor}];
   [NSApp orderFrontStandardAboutPanelWithOptions:@{
-      NSAboutPanelOptionApplicationName: @"Weather",
-      NSAboutPanelOptionApplicationVersion: @WEATHER_VERSION,
-      NSAboutPanelOptionVersion: @"",
-      NSAboutPanelOptionCredits: credits,
-      NSAboutPanelOptionApplicationIcon: NSApp.applicationIconImage
+    NSAboutPanelOptionApplicationName : @"Weather",
+    NSAboutPanelOptionApplicationVersion : @WEATHER_VERSION,
+    NSAboutPanelOptionVersion : @"",
+    NSAboutPanelOptionCredits : credits,
+    NSAboutPanelOptionApplicationIcon : NSApp.applicationIconImage
   }];
 }
 
@@ -42,17 +43,19 @@ static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
   auto submenu = [[NSMenu alloc] initWithTitle:title];
   submenu.autoenablesItems = NO;
   entry.submenu = submenu;
-  auto addPreset = [&](NSMenu* group, int index, const char* name, const char* symbol, int weather) {
+  auto addPreset = [&](NSMenu* group, int index, const char* name, const char* symbol,
+                       int weather) {
     auto item = [group addItemWithTitle:[NSString stringWithUTF8String:name]
-                                   action:@selector(dispatchWeatherCommand:) keyEquivalent:@""];
+                                 action:@selector(dispatchWeatherCommand:)
+                          keyEquivalent:@""];
     item.target = target;
     item.tag = action;
     item.representedObject = @(index);
     item.toolTip = [NSString stringWithFormat:@"%s Restarts and pauses the simulation.",
-                            WeatherPresets::scenarios[weather].description];
+                                              WeatherPresets::scenarios[weather].description];
     if (symbol)
       item.image = [NSImage imageWithSystemSymbolName:[NSString stringWithUTF8String:symbol]
-                            accessibilityDescription:nil];
+                             accessibilityDescription:nil];
   };
   if (action == ScenePreset) {
     int index = 0;
@@ -73,17 +76,21 @@ static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
 
 static NSMenu* menu(NSString* title, NSInteger index) {
   auto bar = NSApp.mainMenu;
-  auto entry = [bar insertItemWithTitle:title action:nil keyEquivalent:@""
-                               atIndex:MIN(index, bar.numberOfItems)];
+  auto entry = [bar insertItemWithTitle:title
+                                 action:nil
+                          keyEquivalent:@""
+                                atIndex:MIN(index, bar.numberOfItems)];
   auto result = [[NSMenu alloc] initWithTitle:title];
   result.autoenablesItems = NO;
   entry.submenu = result;
   return result;
 }
 
-static void add(NSMenu* menu, Action action, NSString* hint, NSString* title = nil, NSString* key = @"") {
+static void add(NSMenu* menu, Action action, NSString* hint, NSString* title = nil,
+                NSString* key = @"") {
   auto item = [menu addItemWithTitle:title ?: [NSString stringWithUTF8String:titles[action]]
-                             action:@selector(dispatchWeatherCommand:) keyEquivalent:key];
+                              action:@selector(dispatchWeatherCommand:)
+                       keyEquivalent:key];
   item.toolTip = hint;
   item.tag = action;
   item.target = target;
@@ -96,29 +103,38 @@ void install() {
   target = [WeatherMenuTarget new];
   auto app = menu(@"Weather", 0);
   app.autoenablesItems = YES;
-  [app addItemWithTitle:@"About Weather" action:@selector(aboutWeather:) keyEquivalent:@""].target = target;
+  [app addItemWithTitle:@"About Weather" action:@selector(aboutWeather:) keyEquivalent:@""].target =
+      target;
   [app addItem:NSMenuItem.separatorItem];
   [app addItemWithTitle:@"Hide Weather" action:@selector(hide:) keyEquivalent:@"h"];
-  auto hideOthers = [app addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
+  auto hideOthers = [app addItemWithTitle:@"Hide Others"
+                                   action:@selector(hideOtherApplications:)
+                            keyEquivalent:@"h"];
   hideOthers.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
   [app addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
   [app addItem:NSMenuItem.separatorItem];
   [app addItemWithTitle:@"Quit Weather" action:@selector(terminate:) keyEquivalent:@"q"];
   auto scene = menu(@"Scene", 1);
-  add(scene, Terrain, @"Pair an environment with weather, or change only the weather.", @"Choose Scene…", @"n");
+  add(scene, Terrain, @"Pair an environment with weather, or change only the weather.",
+      @"Choose Scene…", @"n");
   sceneMenu = presetMenu(scene, @"Scene Presets", ScenePreset);
   [scene addItem:NSMenuItem.separatorItem];
   add(scene, Load, @"Replace the terrain with a saved .gz map and pause.", @"Open Terrain…", @"o");
-  add(scene, Save, @"Save terrain and initial water cells, without atmospheric data.", @"Save Terrain…", @"s");
+  add(scene, Save, @"Save terrain and initial water cells, without atmospheric data.",
+      @"Save Terrain…", @"s");
   [scene addItem:NSMenuItem.separatorItem];
   add(scene, Screenshot, @"Save the rendered scene as a PNG without window controls or panels.",
       @"Export Screenshot…", @"e");
   [scene addItem:NSMenuItem.separatorItem];
-  auto close = [scene addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
+  auto close = [scene addItemWithTitle:@"Close Window"
+                                action:@selector(performClose:)
+                         keyEquivalent:@"w"];
   close.target = nil;
 
   auto view = menu(@"View", 2);
-  add(view, Display, @"Inspect temperature, humidity and wind over the 3D scene, with or without clouds.", nil, @"7");
+  add(view, Display,
+      @"Inspect temperature, humidity and wind over the 3D scene, with or without clouds.", nil,
+      @"7");
   add(view, Camera, @"Choose orbit or free flight and see movement controls.", nil, @"8");
   [view addItem:NSMenuItem.separatorItem];
   add(view, Bounds, @"Show the outer simulation box and distance ticks.", @"World Wireframe");
@@ -128,28 +144,36 @@ void install() {
   [view addItemWithTitle:pivotMenu.title action:nil keyEquivalent:@""].submenu = pivotMenu;
   for (int percent : {0, 10, 15, 25, 50, 75, 100}) {
     auto label = [NSString stringWithFormat:@"%d%%", percent];
-    auto item = [pivotMenu addItemWithTitle:label action:@selector(dispatchWeatherCommand:) keyEquivalent:@""];
+    auto item = [pivotMenu addItemWithTitle:label
+                                     action:@selector(dispatchWeatherCommand:)
+                              keyEquivalent:@""];
     item.target = target;
     item.tag = OrbitPivot;
     item.representedObject = @(percent);
-    item.toolTip = @"Height above the grid floor. In free flight this takes effect when you return to orbit.";
+    item.toolTip =
+        @"Height above the grid floor. In free flight this takes effect when you return to orbit.";
   }
   add(view, Fly, @"Move independently of the orbit center using WASD and Q/E.", @"Free Flight");
-  add(view, ResetCamera, @"Return to the initial orbit without changing the weather.", @"Reset Camera");
+  add(view, ResetCamera, @"Return to the initial orbit without changing the weather.",
+      @"Reset Camera");
   [view addItem:NSMenuItem.separatorItem];
-  auto fullscreen = [view addItemWithTitle:@"Enter Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
+  auto fullscreen = [view addItemWithTitle:@"Enter Full Screen"
+                                    action:@selector(toggleFullScreen:)
+                             keyEquivalent:@"f"];
   fullscreen.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
 
   auto sim = menu(@"Simulation", 3);
   add(sim, Playback, @"Control the clock and steps per frame.", nil, @"1");
   add(sim, TogglePlay, @"Start or pause without losing the current state.", @"Play", @"p");
   add(sim, Step, @"Advance by one solver step while paused.", @"Step Forward", @".");
-  add(sim, Restart, @"Discard the current atmosphere and apply starting profiles.", @"Restart", @"r");
+  add(sim, Restart, @"Discard the current atmosphere and apply starting profiles.", @"Restart",
+      @"r");
   [sim addItem:NSMenuItem.separatorItem];
   weatherMenu = presetMenu(sim, @"Weather Presets", WeatherPreset);
   add(sim, Wind, @"Adjust surface winds, wind shear and converging airflows.", nil, @"2");
   add(sim, Profiles, @"Set starting humidity and temperature by altitude.", nil, @"3");
-  add(sim, Physics, @"Tune surface exchange, sunlight, precipitation and solver accuracy.", nil, @"4");
+  add(sim, Physics, @"Tune surface exchange, sunlight, precipitation and solver accuracy.", nil,
+      @"4");
   add(sim, Data, @"Check grid dimensions, water balance and divergence.", nil, @"5");
 
   auto windows = NSApp.windowsMenu;
@@ -169,7 +193,8 @@ void install() {
   add(help, Guide, @"Learn how to start a scene and interpret the controls.", nil, @"?");
 }
 
-void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, bool busy, bool reset, int layers) {
+void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, bool busy,
+            bool reset, int layers) {
   struct State {
     bool paused, bounds, grid, flying, busy, reset;
     int layers, pivotPercent;
@@ -177,7 +202,8 @@ void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, 
   };
   static std::optional<State> previous;
   State current{paused, bounds, grid, flying, busy, reset, layers, pivotPercent};
-  if (previous == current) return;
+  if (previous == current)
+    return;
   previous = current;
   items[TogglePlay].title = paused ? @"Play" : @"Pause";
   items[Step].enabled = paused;
@@ -192,9 +218,12 @@ void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, 
     int index = [item.representedObject intValue];
     const auto& preset = WeatherPresets::scenarios[index];
     item.enabled = !busy && layers >= preset.minimumLayers;
-    item.toolTip = layers < preset.minimumLayers
-        ? [NSString stringWithFormat:@"Requires at least %d vertical layers.", preset.minimumLayers]
-        : [NSString stringWithFormat:@"%s Restarts on the current terrain and pauses.", preset.description];
+    item.toolTip =
+        layers < preset.minimumLayers
+            ? [NSString
+                  stringWithFormat:@"Requires at least %d vertical layers.", preset.minimumLayers]
+            : [NSString stringWithFormat:@"%s Restarts on the current terrain and pauses.",
+                                         preset.description];
   }
   items[Load].enabled = !busy;
   items[Save].enabled = !busy && !reset;

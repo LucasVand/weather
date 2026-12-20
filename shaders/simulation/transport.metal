@@ -115,8 +115,8 @@ kernel void transport(device const float2* circulation [[buffer(BufferCirculatio
     float skin = surface[i];
     // Modulate the exchange rate, keeping opposite energy transfers paired.
     float gust = w.turbulence > 0 ? 1 + 0.3 * w.turbulence * thermalPattern(p, w) : 1;
-    float evaporated = surfaceExchange(a.water, skin, layer, below, liquid[source],
-                                       covered, gust * max(1.0, length(speed.xz)), volume.read(tid).y, w);
+    float evaporated = surfaceExchange(a.water, skin, layer, below, liquid[source], covered,
+                                       gust * max(1.0, length(speed.xz)), volume.read(tid).y, w);
     surface[i] = skin;
     remainder[source] -= evaporated;
     budget[i].x += evaporated;
@@ -137,8 +137,8 @@ kernel void transport(device const float2* circulation [[buffer(BufferCirculatio
   a.flow = forcedWind(a.flow, p, circulation, w);
   // Virtual-temperature buoyancy relative to the undisturbed moist profile.
   float referenceVapour = layer.referenceVapour;
-  float buoyancy = (a.water.x - layer.temperature) / layer.temperature +
-                   0.61 * (a.water.y - referenceVapour);
+  float buoyancy =
+      (a.water.x - layer.temperature) / layer.temperature + 0.61 * (a.water.y - referenceVapour);
   a.flow.y += 9.81 * dt * (buoyancy - a.water.z - a.water.w);
   a.flow.xyz = clamp(a.flow.xyz, -35.0, 35.0);
   if (mask & EastWall)

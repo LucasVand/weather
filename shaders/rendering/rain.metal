@@ -1,8 +1,7 @@
 // Sample staggered curtains in grid space. A four-sample march interval is
 // at most three cells long and can cross each family of planes only once.
-float rainStreak(bool acrossX, float3 origin, float3 dir, float begin, float end,
-                 float eyeDistance, float pixelAngle,
-                 constant WeatherParameters& w, device const Parcel* air,
+float rainStreak(bool acrossX, float3 origin, float3 dir, float begin, float end, float eyeDistance,
+                 float pixelAngle, constant WeatherParameters& w, device const Parcel* air,
                  texture3d<float> volume) {
   float normal = acrossX ? dir.x : dir.z;
   if (abs(normal) < 0.15 || w.fallSpeed <= 0)
@@ -38,13 +37,12 @@ float rainStreak(bool acrossX, float3 origin, float3 dir, float begin, float end
     return 0;
 
   float3 wind = air[at(clamp(int3(p), 0, dims - 1))].flow;
-  float drift = acrossX ? wind.z - wind.x * dir.z / normal
-                        : wind.x - wind.z * dir.x / normal;
+  float drift = acrossX ? wind.z - wind.x * dir.z / normal : wind.x - wind.z * dir.x / normal;
   float slope = clamp(drift / max(1.0, w.fallSpeed), -0.60, 0.60);
   float offset = fract(x) - (0.43 + 0.14 * random.z) + slope * dy;
   float radius = clamp(0.055, 0.8 * pixelSize, 1.05 * pixelSize);
   float coverage = min(1.0, 0.055 / radius) * saturate(halfLength / pixelSize);
   float line = (1 - smoothstep(0.0, radius, abs(offset))) * (1 - abs(dy) / halfLength);
-  return coverage * line * smoothstep(0.002, 0.20, wet.z) * (0.55 + 0.45 * wet.y)
-         * smoothstep(0.15, 0.55, abs(normal));
+  return coverage * line * smoothstep(0.002, 0.20, wet.z) * (0.55 + 0.45 * wet.y) *
+         smoothstep(0.15, 0.55, abs(normal));
 }

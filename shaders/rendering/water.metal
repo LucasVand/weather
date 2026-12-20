@@ -101,9 +101,9 @@ float3 lakeSurface(float3 point, float3 dir, float shadow, float3 sun, float3 di
 // Clip the wet length before adding it to an absolute ray distance. For
 // descending rays the DDA already knows the bottom face, including after
 // block jumps. Recomputing it from the origin can turn dry cells into films.
-float waterLength(int3 p, float begin, float next, float bottomExit, float3 gridStart,
-                     float3 dir, float3 inv, float cellWidth,
-                     device const float* liquid, device const uchar* ground) {
+float waterLength(int3 p, float begin, float next, float bottomExit, float3 gridStart, float3 dir,
+                  float3 inv, float cellWidth, device const float* liquid,
+                  device const uchar* ground) {
   int i = at(p);
   int below = at(p - int3(0, 1, 0));
   float depth = displayDepth(i, below, liquid, ground);

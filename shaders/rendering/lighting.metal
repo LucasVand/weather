@@ -22,8 +22,8 @@ struct SunSweep {
 inline SunSweep sunSweep(float3 sun) {
   bool x = abs(sun.x) > sun.y;
   float path = 1.0f / max(abs(sun.x), sun.y);
-  return {x, !x || sun.x > 0, -(x ? sun.yz : sun.xz) * path, path,
-          x ? dims.yz : dims.xz, x ? dims.x : dims.y};
+  return {x,    !x || sun.x > 0,       -(x ? sun.yz : sun.xz) * path,
+          path, x ? dims.yz : dims.xz, x ? dims.x : dims.y};
 }
 
 inline float2 opticalDepth(float4 water, float pressure, float coefficient) {
@@ -96,8 +96,7 @@ kernel void illuminate(device const uchar* nodes [[buffer(BufferOccupancy)]],
                        device const Parcel* field [[buffer(BufferInput)]],
                        device const uchar* ground [[buffer(BufferTerrain)]],
                        constant WeatherParameters& w [[buffer(BufferParameters)]],
-                       texture3d<half> local [[texture(1)]],
-                       texture3d<half> shadow [[texture(2)]],
+                       texture3d<half> local [[texture(1)]], texture3d<half> shadow [[texture(2)]],
                        texture3d<float, access::write> volume [[texture(0)]],
                        uint3 tid [[thread_position_in_grid]]) {
   int3 p = int3(tid);

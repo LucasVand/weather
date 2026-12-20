@@ -85,4 +85,4 @@ std::string save(const std::string& path, GridSize grid, std::span<const uint8_t
   std::remove(temp.c_str());
   return "Could not save the terrain file.";
 }
-}
+} // namespace TerrainFile

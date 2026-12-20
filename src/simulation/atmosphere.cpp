@@ -59,15 +59,13 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   desc->setPixelFormat(MTL::PixelFormatR16Float);
   transmissionGrid_ = texture("Lighting / Local sun transmission");
   shadowMap_ = texture("Lighting / Sun-aligned volumetric shadow map");
-  return buildCirculation_ && circulation_ &&
-         surfaceTemperature_ && buildWalls_ && buildLayers_ && walls_ && heightAboveGround_ && layers_ &&
-         liquidTiles_.initialize(device, library) && transmission_ && sunMap_ &&
-         transmissionGrid_ && shadowMap_ &&
-         liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
-         multigrid_.initialize(device, library) && measure_ &&
-         totals_ && initialize_ && transport_ && divergence_ &&
-         project_ && light_ && hierarchy_.initialize(device, library) && field_ &&
-         temporary_ && terrain_ && pressure_ && scratch_ && divergenceField_ && budget_ && volume_;
+  return buildCirculation_ && circulation_ && surfaceTemperature_ && buildWalls_ && buildLayers_ &&
+         walls_ && heightAboveGround_ && layers_ && liquidTiles_.initialize(device, library) &&
+         transmission_ && sunMap_ && transmissionGrid_ && shadowMap_ && liquidFaces_ &&
+         moveLiquid_ && remainder_ && liquid_ && flux_ && multigrid_.initialize(device, library) &&
+         measure_ && totals_ && initialize_ && transport_ && divergence_ && project_ && light_ &&
+         hierarchy_.initialize(device, library) && field_ && temporary_ && terrain_ && pressure_ &&
+         scratch_ && divergenceField_ && budget_ && volume_;
 }
 
 bool Atmosphere::installTerrain(std::span<const uint8_t> ids) {

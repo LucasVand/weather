@@ -23,8 +23,10 @@ struct Plot {
 };
 
 void text(NSString* label, CGFloat x, CGFloat y, NSColor* color) {
-  auto attrs = @{NSFontAttributeName:[NSFont systemFontOfSize:11 weight:NSFontWeightMedium],
-                 NSForegroundColorAttributeName:color};
+  auto attrs = @{
+    NSFontAttributeName : [NSFont systemFontOfSize:11 weight:NSFontWeightMedium],
+    NSForegroundColorAttributeName : color
+  };
   [label drawAtPoint:NSMakePoint(x - [label sizeWithAttributes:attrs].width / 2, y - 7)
       withAttributes:attrs];
 }
@@ -50,15 +52,16 @@ float logVapour(float temperature, float rh) {
 - (Plot)plot:(BOOL)humidity {
   CGFloat width = (self.bounds.size.width - left - gap - 16) / 2;
   CGFloat x = humidity ? left + width + gap : left;
-  return {NSMakeRect(x, bottom, width, self.bounds.size.height - bottom - 31),
-          humidity ? 0. : -80., humidity ? 100. : 45., self.levels};
+  return {NSMakeRect(x, bottom, width, self.bounds.size.height - bottom - 31), humidity ? 0. : -80.,
+          humidity ? 100. : 45., self.levels};
 }
 
 - (float)lift {
   auto& s = *self.settings;
   float t = s.startingTemperature[self.selected];
   float rh = s.weather.humidity[self.selected];
-  if (rh <= 0) return INFINITY;
+  if (rh <= 0)
+    return INFINITY;
   return Condensation::liftMetres(t, logVapour(t, rh));
 }
 
@@ -88,7 +91,8 @@ float logVapour(float temperature, float rh) {
   };
   for (int i = 0; i <= self.levels; ++i) {
     CGFloat y = temp.y(i);
-    text([NSString stringWithFormat:@"%d km", i], 23, y, i == self.selected ? NSColor.labelColor : label);
+    text([NSString stringWithFormat:@"%d km", i], 23, y,
+         i == self.selected ? NSColor.labelColor : label);
     gridLine(y, i == self.selected ? NSColor.labelColor : NSColor.separatorColor);
   }
   float lcl = self.selected + self.lift / 1000;
@@ -109,16 +113,21 @@ float logVapour(float temperature, float rh) {
     bool connected = false;
     for (int i = 0; i <= self.levels; ++i) {
       float t = s.startingTemperature[i], h = s.weather.humidity[i];
-      if (dew && !h) { connected = false; continue; }
-      float v = dew ? Condensation::dewPoint(logVapour(t,h)) : rh ? h : t;
+      if (dew && !h) {
+        connected = false;
+        continue;
+      }
+      float v = dew ? Condensation::dewPoint(logVapour(t, h)) : rh ? h : t;
       NSPoint pt = {plot.x(v), plot.y(i)};
-      if (connected) [path lineToPoint:pt];
-      else [path moveToPoint:pt];
+      if (connected)
+        [path lineToPoint:pt];
+      else
+        [path moveToPoint:pt];
       connected = true;
       if (!dew) {
         CGFloat r = i == self.selected ? 5 : 3;
         [color setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(pt.x-r,pt.y-r,r*2,r*2)] fill];
+        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(pt.x - r, pt.y - r, r * 2, r * 2)] fill];
       }
     }
     if (dew) {
@@ -137,8 +146,9 @@ float logVapour(float temperature, float rh) {
 - (void)mouseDown:(NSEvent*)event {
   NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
   auto temp = [self plot:NO];
-  self.editingHumidity = point.x > NSMaxX(temp.rect) + gap/2;
-  self.selected = std::clamp(int(std::round((point.y - bottom) * self.levels / temp.rect.size.height)), 0, self.levels);
+  self.editingHumidity = point.x > NSMaxX(temp.rect) + gap / 2;
+  self.selected = std::clamp(
+      int(std::round((point.y - bottom) * self.levels / temp.rect.size.height)), 0, self.levels);
   self.needsDisplay = YES;
 }
 
@@ -146,7 +156,8 @@ float logVapour(float temperature, float rh) {
   auto point = [self convertPoint:event.locationInWindow fromView:nil];
   auto plot = [self plot:self.editingHumidity];
   auto& s = *self.settings;
-  float& v = self.editingHumidity ? s.weather.humidity[self.selected] : s.startingTemperature[self.selected];
+  float& v = self.editingHumidity ? s.weather.humidity[self.selected]
+                                  : s.startingTemperature[self.selected];
   v = std::round(plot.value(point.x) * 10) / 10;
   self.needsDisplay = YES;
 }
@@ -162,30 +173,49 @@ void profileEditor(NativeForm& f, SimulationSettings& settings) {
   auto names = [NSMutableArray array];
   for (int i = 0; i <= chart.levels; ++i)
     [names addObject:[NSString stringWithFormat:@"%d km", i]];
-  auto level = f.choice(@"Parcel altitude", names, 0, @"Select a starting height above the grid floor.",
-      ^(int i) { chart.selected = i; chart.needsDisplay = YES; });
-  f.number(@"Temperature (°C)", -80, 45, 1, @"Starting air temperature at the selected height.",
-      ^double { return s->startingTemperature[chart.selected]; },
-      ^(double v) { s->startingTemperature[chart.selected] = v; chart.needsDisplay = YES; });
-  f.number(@"Humidity (%)", 0, 100, 1, @"Starting relative humidity at the selected height.",
-      ^double { return s->weather.humidity[chart.selected]; },
-      ^(double v) { s->weather.humidity[chart.selected] = v; chart.needsDisplay = YES; });
+  auto level = f.choice(@"Parcel altitude", names, 0,
+                        @"Select a starting height above the grid floor.", ^(int i) {
+                          chart.selected = i;
+                          chart.needsDisplay = YES;
+                        });
+  f.number(
+      @"Temperature (°C)", -80, 45, 1, @"Starting air temperature at the selected height.",
+      ^double {
+        return s->startingTemperature[chart.selected];
+      },
+      ^(double v) {
+        s->startingTemperature[chart.selected] = v;
+        chart.needsDisplay = YES;
+      });
+  f.number(
+      @"Humidity (%)", 0, 100, 1, @"Starting relative humidity at the selected height.",
+      ^double {
+        return s->weather.humidity[chart.selected];
+      },
+      ^(double v) {
+        s->weather.humidity[chart.selected] = v;
+        chart.needsDisplay = YES;
+      });
   auto info = f.note(@"", 40);
   info.textColor = NSColor.systemPurpleColor;
   [f.updates addObject:^{
     int i = chart.selected;
-    if (level.indexOfSelectedItem != i) [level selectItemAtIndex:i];
+    if (level.indexOfSelectedItem != i)
+      [level selectItemAtIndex:i];
     float rh = s->weather.humidity[i];
     float lift = chart.lift;
     float base = i * 1000 + lift;
     if (i * CellsPerKm > s->grid.height)
-      info.stringValue = @"Above the grid. This endpoint sets the slope of the last partial kilometre.";
+      info.stringValue =
+          @"Above the grid. This endpoint sets the slope of the last partial kilometre.";
     else if (!rh)
       info.stringValue = @"Dry air has no finite dew point or lifting condensation level.";
     else {
       float dew = Condensation::dewPoint(logVapour(s->startingTemperature[i], rh));
-      info.stringValue = [NSString stringWithFormat:@"Dew point %.1f °C    ·    Lift %.0f m\nEstimated LCL %.0f m above grid floor%@",
-          dew, lift, base, base > s->grid.height * CellMetres ? @" (above grid)" : @""];
+      info.stringValue = [NSString
+          stringWithFormat:
+              @"Dew point %.1f °C    ·    Lift %.0f m\nEstimated LCL %.0f m above grid floor%@",
+              dew, lift, base, base > s->grid.height * CellMetres ? @" (above grid)" : @""];
     }
   }];
 }

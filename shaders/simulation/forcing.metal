@@ -3,8 +3,7 @@
 float thermalPattern(int3 p, constant WeatherParameters& w) {
   float2 q = (float2(p.xz) + 0.5) * (2 * M_PI_F / 64.0);
   float t = w.time * 0.01;
-  return 0.50 * sin(3 * q.x + 2 * q.y + t) +
-         0.30 * sin(5 * q.x - 6 * q.y - 1.3 * t) +
+  return 0.50 * sin(3 * q.x + 2 * q.y + t) + 0.30 * sin(5 * q.x - 6 * q.y - 1.3 * t) +
          0.20 * cos(11 * q.x + 4 * q.y + 0.7 * t);
 }
 
@@ -31,7 +30,7 @@ kernel void buildCirculation(constant WeatherParameters& w [[buffer(BufferParame
   float corner = streamCorner(x + 1, y + 1, depth, center);
   // Discrete curl on positive faces. Mixed differences cancel in divergenceAt.
   field[x + y * CellsAcross] = float2(corner - streamCorner(x + 1, y, depth, center),
-                                     streamCorner(x, y + 1, depth, center) - corner);
+                                      streamCorner(x, y + 1, depth, center) - corner);
 }
 
 float3 forcedWind(float3 velocity, int3 p, device const float2* field,

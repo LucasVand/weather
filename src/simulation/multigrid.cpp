@@ -38,18 +38,21 @@ bool Multigrid::initialize(MTL::Device* device, const GridLibrary& library) {
     size = {size.width / 2, size.height / 2};
     auto buffer = [&](const char* field, int stride) {
       char label[96];
-      std::snprintf(label, sizeof(label), "Pressure / %d × %d × %d / %s",
-                    size.width, size.height, size.width, field);
-      return makeLabeledBuffer(device, label, size.cells() * stride, MTL::ResourceStorageModePrivate);
+      std::snprintf(label, sizeof(label), "Pressure / %d × %d × %d / %s", size.width, size.height,
+                    size.width, field);
+      return makeLabeledBuffer(device, label, size.cells() * stride,
+                               MTL::ResourceStorageModePrivate);
     };
-    Level level{size, buffer("Walls", 1), buffer("Correction", 4),
-                buffer("Scratch", 4), buffer("Restricted residual", 4)};
-    if (!level.walls || !level.values || !level.scratch || !level.rhs) return false;
+    Level level{size, buffer("Walls", 1), buffer("Correction", 4), buffer("Scratch", 4),
+                buffer("Restricted residual", 4)};
+    if (!level.walls || !level.values || !level.scratch || !level.rhs)
+      return false;
     levels_.push_back(std::move(level));
   }
   dispatches_ = makeLabeledBuffer(device, "Pressure / Refinement group counts",
-                                    (levels_.size() + 1) * 16, MTL::ResourceStorageModePrivate);
-  return coarsen_ && smooth_ && residual_ && restrict_ && correct_ && norm_ && select_ && dispatches_;
+                                  (levels_.size() + 1) * 16, MTL::ResourceStorageModePrivate);
+  return coarsen_ && smooth_ && residual_ && restrict_ && correct_ && norm_ && select_ &&
+         dispatches_;
 }
 
 void Multigrid::buildWalls(MTL::ComputeCommandEncoder* encoder, MTL::Buffer* walls) {
@@ -71,7 +74,8 @@ void Multigrid::solve(MTL::ComputeCommandEncoder* encoder, MTL::Buffer* walls, M
       launch(smooth_.get(), size, {mask, temp, rhs, pressure}, depth);
     };
     if (depth == levels_.size()) {
-      for (int pass = 0; pass < 6; ++pass) smoothPair();
+      for (int pass = 0; pass < 6; ++pass)
+        smoothPair();
       return;
     }
     auto& coarse = levels_[depth];
@@ -84,7 +88,8 @@ void Multigrid::solve(MTL::ComputeCommandEncoder* encoder, MTL::Buffer* walls, M
     smoothPair();
   };
   visit(visit, 0, grid_, walls, values, scratch, divergence);
-  if (tolerance <= 0) return;
+  if (tolerance <= 0)
+    return;
 
   // The fine scratch field is idle between cycles. Reuse it for partial norms.
   launch(norm_.get(), grid_, {walls, values, divergence, scratch});

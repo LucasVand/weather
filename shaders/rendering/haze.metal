@@ -1,7 +1,6 @@
 // Apply aerial perspective once to the composited scene. Sky pixels already
 // include atmospheric scattering and retain the sky pass underneath.
-fragment float4 weatherHaze(WeatherRay in [[stage_in]],
-                            constant WeatherParameters& w [[buffer(1)]],
+fragment float4 weatherHaze(WeatherRay in [[stage_in]], constant WeatherParameters& w [[buffer(1)]],
                             constant float3& eye [[buffer(2)]],
                             constant float3& lower [[buffer(3)]],
                             constant float3& upper [[buffer(4)]],

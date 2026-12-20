@@ -31,8 +31,12 @@
   }
   return self;
 }
-- (NSInteger)numberOfRowsInTableView:(NSTableView*)table { return self.rows.count; }
-- (id)tableView:(NSTableView*)table objectValueForTableColumn:(NSTableColumn*)column row:(NSInteger)i {
+- (NSInteger)numberOfRowsInTableView:(NSTableView*)table {
+  return self.rows.count;
+}
+- (id)tableView:(NSTableView*)table
+    objectValueForTableColumn:(NSTableColumn*)column
+                          row:(NSInteger)i {
   return self.rows[i][column.identifier.integerValue];
 }
 @end

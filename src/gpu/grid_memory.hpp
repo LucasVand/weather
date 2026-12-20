@@ -19,6 +19,6 @@ inline std::string gridMemoryError(GridSize grid, uint64_t pixels, uint64_t allo
     return {};
   return "This scene needs about " + std::to_string((estimate + MiB - 1) / MiB) +
          " MiB in addition to " + std::to_string(allocated / MiB) +
-         " MiB already allocated. The GPU recommends a total of " +
-         std::to_string(budget / MiB) + " MiB. Choose a smaller grid or window.";
+         " MiB already allocated. The GPU recommends a total of " + std::to_string(budget / MiB) +
+         " MiB. Choose a smaller grid or window.";
 }

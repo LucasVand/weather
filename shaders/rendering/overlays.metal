@@ -45,7 +45,8 @@ float4 overlaySample(int3 p, constant WeatherParameters& w, device const Parcel*
     break;
   case 10: {
     float vapour = airPressure(height) * air.y / (0.622f + air.y);
-    value = vapour > 0 ? Condensation::liftMetres(air.x - 273.15f, log(vapour / 610.94f)) : w.maximum;
+    value =
+        vapour > 0 ? Condensation::liftMetres(air.x - 273.15f, log(vapour / 610.94f)) : w.maximum;
     break;
   }
   }

@@ -15,14 +15,11 @@ vertex WeatherRay cloudVertex(uint id [[vertex_id]], constant float3x3& basis [[
 
 // Fetch the water pass directly from tile memory. Only samples on the
 // camera side of an opaque hit contribute to this pixel.
-fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer surface,
-                                    device const Parcel* air [[buffer(0)]],
-                                    constant WeatherParameters& w [[buffer(1)]],
-                                    constant float3& eye [[buffer(2)]],
-                                    constant float3& lower [[buffer(3)]],
-                                    constant float3& upper [[buffer(4)]],
-                                    device const uchar* nodes [[buffer(BufferOccupancy)]],
-                                    texture3d<float> volume [[texture(0)]]) {
+fragment WeatherLayer weatherClouds(
+    WeatherRay in [[stage_in]], WeatherLayer surface, device const Parcel* air [[buffer(0)]],
+    constant WeatherParameters& w [[buffer(1)]], constant float3& eye [[buffer(2)]],
+    constant float3& lower [[buffer(3)]], constant float3& upper [[buffer(4)]],
+    device const uchar* nodes [[buffer(BufferOccupancy)]], texture3d<float> volume [[texture(0)]]) {
   float width = (upper.x - lower.x) / dims.x;
   float extent = float(surface.limits.x) / width;
   float pixelAngle = length(dfdy(in.ray)) / length(in.ray);
@@ -79,11 +76,11 @@ fragment WeatherLayer weatherClouds(WeatherRay in [[stage_in]], WeatherLayer sur
       float end = min(t, extent);
       float lines = 0;
       if (xWeight > 0)
-        lines += xWeight * rainStreak(true, start, dir, begin, end,
-                                      eyeDistance, pixelAngle, w, air, volume);
+        lines += xWeight *
+                 rainStreak(true, start, dir, begin, end, eyeDistance, pixelAngle, w, air, volume);
       if (xWeight < 1)
-        lines += (1 - xWeight) * rainStreak(false, start, dir, begin, end,
-                                             eyeDistance, pixelAngle, w, air, volume);
+        lines += (1 - xWeight) *
+                 rainStreak(false, start, dir, begin, end, eyeDistance, pixelAngle, w, air, volume);
       streaks += 0.5 * (front + trans) * lines;
     }
   }

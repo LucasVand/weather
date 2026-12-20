@@ -73,3 +73,14 @@ Atmosphere allocates 119 bytes per cell before alignment. Two parcel buffers use
 ## Before changing the production grid
 
 Changing CellsAcross alone would alias cells. Derive at(), coarseIndex(), vertical limits and shadow travel from shared dimensions. Bitmask wrapping requires powers of two. For intermediate widths such as 160 or 192, implement signed periodic wrapping first. Update the terrain coordinates, heat source, slice limits, camera bounds, ticks and wireframe (currently tied to acoustic size). Check buffer creation and device limits. A wider world needs matching visual proportions. Finer cells over the same area require revisiting the timestep, liquid capacity and physical terrain heights. Benchmark the actual new scene with clouds and at sunset before choosing a default.
+
+## Follow-up measurements with meshed terrain
+
+A separate 1920 × 1080 draw comparison used the current ImGui toolbar and calm water, 40 initial weather steps, then a frozen field. Each view had six warmups followed by 24 GPU draw commands timed with completion waits. The measurement excludes initialization, meshing and the first lighting dispatch. It includes presentation commands. These short runs differ from the earlier offscreen experiment.
+
+| Camera | Voxel terrain, ms | Meshed terrain, ms |
+|---|---:|---:|
+| Default | 8.66 | 7.74 |
+| Six zoom increments | 20.45 | 13.93 |
+
+The CPU builds rectangles after a blocking terrain read at weather reset. Lighting updates on the GPU after weather updates. The raster pass stores lit color and linear depth in RGBA16Float, plus a Depth32Float attachment for depth testing. Together these allocate about 24 MiB at 1080p. Benchmark moving weather separately before extrapolating to larger grids.

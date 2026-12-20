@@ -8,17 +8,16 @@
 @property(copy) void (^callback)(id);
 @end
 
-
 @interface WeatherDocument : NSView
 @end
-
 
 inline NSString* str(const char* value) { return [NSString stringWithUTF8String:value]; }
 
 inline void bindAction(NSControl* control, NSString* hint, void (^callback)(id)) {
   auto handler = [WeatherAction new];
   handler.callback = callback;
-  objc_setAssociatedObject(control, @selector(perform:), handler, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  objc_setAssociatedObject(control, @selector(perform:), handler,
+                           OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   control.target = handler;
   control.action = @selector(perform:);
   control.toolTip = hint;
@@ -33,7 +32,8 @@ struct NativeForm {
   NativeForm(NSView* view, NSMutableArray* bindings)
       : doc(view), updates(bindings), width(view.bounds.size.width - 44) {}
 
-  void place(NSView* v, CGFloat x, CGFloat w, CGFloat h, NSAutoresizingMaskOptions mask = NSViewWidthSizable) {
+  void place(NSView* v, CGFloat x, CGFloat w, CGFloat h,
+             NSAutoresizingMaskOptions mask = NSViewWidthSizable) {
     v.frame = NSMakeRect(22 + x, y, w, h);
     v.autoresizingMask = mask;
     [doc addSubview:v];
@@ -69,8 +69,11 @@ struct NativeForm {
 
   NSButton* button(NSString* title, NSString* hint, void (^fn)(void), bool primary = false) {
     auto b = [NSButton buttonWithTitle:title target:nil action:nil];
-    bindAction(b, hint, ^(id) { fn(); });
-    if (primary) b.keyEquivalent = @"\r";
+    bindAction(b, hint, ^(id) {
+      fn();
+    });
+    if (primary)
+      b.keyEquivalent = @"\r";
     place(b, -5, width + 10, 32);
     y += 36;
     return b;
@@ -79,19 +82,24 @@ struct NativeForm {
   NSButton* check(NSString* title, bool state, NSString* hint, void (^fn)(bool)) {
     auto b = [NSButton checkboxWithTitle:title target:nil action:nil];
     b.state = state;
-    bindAction(b, hint, ^(NSButton* sender) { fn(sender.state == NSControlStateValueOn); });
+    bindAction(b, hint, ^(NSButton* sender) {
+      fn(sender.state == NSControlStateValueOn);
+    });
     place(b, -2, width, 21);
     y += 29;
     return b;
   }
 
-  NSPopUpButton* choice(NSString* title, NSArray* names, int selected, NSString* hint, void (^fn)(int)) {
+  NSPopUpButton* choice(NSString* title, NSArray* names, int selected, NSString* hint,
+                        void (^fn)(int)) {
     label(title);
     auto b = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     [b addItemsWithTitles:names];
     [b selectItemAtIndex:selected];
     b.accessibilityLabel = title;
-    bindAction(b, hint, ^(NSPopUpButton* sender) { fn(int(sender.indexOfSelectedItem)); });
+    bindAction(b, hint, ^(NSPopUpButton* sender) {
+      fn(int(sender.indexOfSelectedItem));
+    });
     y -= 5;
     place(b, 152, width - 148, 28);
     y += 38;
@@ -100,10 +108,14 @@ struct NativeForm {
 
   NSSegmentedControl* tabs(NSArray* names, int selected, NSString* hint, void (^fn)(int)) {
     auto v = [NSSegmentedControl segmentedControlWithLabels:names
-                 trackingMode:NSSegmentSwitchTrackingSelectOne target:nil action:nil];
+                                               trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                     target:nil
+                                                     action:nil];
     v.selectedSegment = selected;
     v.segmentDistribution = NSSegmentDistributionFillEqually;
-    bindAction(v, hint, ^(NSSegmentedControl* sender) { fn(int(sender.selectedSegment)); });
+    bindAction(v, hint, ^(NSSegmentedControl* sender) {
+      fn(int(sender.selectedSegment));
+    });
     place(v, -2, width + 4, 26);
     y += 36;
     return v;
@@ -130,9 +142,11 @@ struct NativeForm {
     __weak NSTextField* input = field;
     void (^sync)(void) = ^{
       double v = std::clamp(get(), low, high);
-      track.doubleValue = logarithmic ? std::log(v / low) / std::log(high / low) : (v-low)/(high-low);
+      track.doubleValue =
+          logarithmic ? std::log(v / low) / std::log(high / low) : (v - low) / (high - low);
       track.accessibilityValueDescription = [format stringFromNumber:@(v)];
-      if (!input.currentEditor) input.doubleValue = v;
+      if (!input.currentEditor)
+        input.doubleValue = v;
     };
     bindAction(slider, hint, ^(NSSlider* sender) {
       double v = logarithmic ? low * std::pow(high / low, sender.doubleValue)
@@ -153,11 +167,18 @@ struct NativeForm {
     y += 34;
   }
 
-  template<typename T>
+  template <typename T>
   void slider(NSString* title, T& value, double low, double high, int decimals, NSString* hint,
               double scale = 1, bool log = false) {
     T* ptr = &value;
-    number(title, low, high, decimals, hint, ^{ return *ptr * scale; },
-           ^(double v) { *ptr = T(v / scale); }, log);
+    number(
+        title, low, high, decimals, hint,
+        ^{
+          return *ptr * scale;
+        },
+        ^(double v) {
+          *ptr = T(v / scale);
+        },
+        log);
   }
 };

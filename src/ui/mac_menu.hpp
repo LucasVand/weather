@@ -4,13 +4,43 @@
 
 namespace MacMenu {
 enum Action {
-  Playback, Wind, Profiles, Physics, Data, Terrain, Display, Camera, Performance, Guide, Model, PanelCount,
-  TogglePlay, Step, Restart, Load, Save, Screenshot, Bounds, Grid, Fly, ResetCamera, OrbitPivot, ScenePreset, WeatherPreset
+  Playback,
+  Wind,
+  Profiles,
+  Physics,
+  Data,
+  Terrain,
+  Display,
+  Camera,
+  Performance,
+  Guide,
+  Model,
+  PanelCount,
+  TogglePlay,
+  Step,
+  Restart,
+  Load,
+  Save,
+  Screenshot,
+  Bounds,
+  Grid,
+  Fly,
+  ResetCamera,
+  OrbitPivot,
+  ScenePreset,
+  WeatherPreset
 };
-inline constexpr const char* titles[PanelCount] = {
-    "Playback", "Wind and Turbulence", "Humidity and Temperature", "Surface, Rain and Pressure",
-    "Grid and Diagnostics", "Scene Chooser", "Display and Overlays", "Camera", "Performance",
-    "Weather Help", "About the Simulation"};
+inline constexpr const char* titles[PanelCount] = {"Playback",
+                                                   "Wind and Turbulence",
+                                                   "Humidity and Temperature",
+                                                   "Surface, Rain and Pressure",
+                                                   "Grid and Diagnostics",
+                                                   "Scene Chooser",
+                                                   "Display and Overlays",
+                                                   "Camera",
+                                                   "Performance",
+                                                   "Weather Help",
+                                                   "About the Simulation"};
 
 struct Command {
   Action action;
@@ -45,6 +75,7 @@ inline constexpr Scene scenes[] = {
 
 void install();
 void request(Action action, int index = 0);
-void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, bool busy, bool reset, int layers);
+void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, bool busy,
+            bool reset, int layers);
 std::optional<Command> poll();
 } // namespace MacMenu
