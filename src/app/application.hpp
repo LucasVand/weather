@@ -22,7 +22,7 @@ private:
   NS::SharedPtr<MTL::CommandQueue> queue_;
   NS::SharedPtr<MTL::Library> library_;
   WorldBounds world_{};
-  OrbitCamera camera_{simd_float3{}, 1};
+  OrbitCamera camera_{world_};
   Renderer renderer_;
   Atmosphere atmosphere_;
   SimulationSettings settings_;

@@ -22,6 +22,7 @@ static WeatherMenuTarget* target;
 static NSMenuItem* items[ResetCamera + 1];
 static NSMenu* weatherMenu;
 static NSMenu* sceneMenu;
+static NSMenu* pivotMenu;
 
 static NSMenu* presetMenu(NSMenu* parent, NSString* title, Action action) {
   auto entry = [parent addItemWithTitle:title action:nil keyEquivalent:@""];
@@ -105,6 +106,17 @@ void install() {
   add(view, Camera, @"Choose orbit or free flight and see movement controls.", nil, @"8");
   [view addItem:NSMenuItem.separatorItem];
   add(view, Grid, @"Draw the boundaries of individual cells.", @"Cell Wireframe");
+  pivotMenu = [[NSMenu alloc] initWithTitle:@"Orbit Pivot"];
+  pivotMenu.autoenablesItems = NO;
+  [view addItemWithTitle:pivotMenu.title action:nil keyEquivalent:@""].submenu = pivotMenu;
+  for (int percent : {0, 10, 15, 25, 50, 75, 100}) {
+    auto label = [NSString stringWithFormat:@"%d%%", percent];
+    auto item = [pivotMenu addItemWithTitle:label action:@selector(dispatchWeatherCommand:) keyEquivalent:@""];
+    item.target = target;
+    item.tag = OrbitPivot;
+    item.representedObject = @(percent);
+    item.toolTip = @"Height above the grid floor. In free flight this takes effect when you return to orbit.";
+  }
   add(view, Fly, @"Move independently of the orbit center using WASD and Q/E.", @"Free Flight");
   add(view, ResetCamera, @"Return to the initial orbit without changing the weather.", @"Reset Camera");
   [view addItem:NSMenuItem.separatorItem];
@@ -139,20 +151,22 @@ void install() {
   add(help, Guide, @"Learn how to start a scene and interpret the controls.", nil, @"?");
 }
 
-void update(bool paused, bool grid, bool flying, bool busy, bool reset, int layers) {
+void update(bool paused, bool grid, bool flying, int pivotPercent, bool busy, bool reset, int layers) {
   struct State {
     bool paused, grid, flying, busy, reset;
-    int layers;
+    int layers, pivotPercent;
     bool operator==(const State&) const = default;
   };
   static std::optional<State> previous;
-  State current{paused, grid, flying, busy, reset, layers};
+  State current{paused, grid, flying, busy, reset, layers, pivotPercent};
   if (previous == current) return;
   previous = current;
   items[TogglePlay].title = paused ? @"Play" : @"Pause";
   items[Step].enabled = paused;
   items[Grid].state = grid;
   items[Fly].state = flying;
+  for (NSMenuItem* item in pivotMenu.itemArray)
+    item.state = [item.representedObject intValue] == pivotPercent;
   for (NSMenuItem* item in sceneMenu.itemArray)
     item.enabled = !busy;
   for (NSMenuItem* item in weatherMenu.itemArray) {

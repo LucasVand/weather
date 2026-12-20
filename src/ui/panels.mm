@@ -421,7 +421,7 @@ Toolbar::~Toolbar() {
   delete static_cast<Interface*>(interface_);
 }
 
-void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const OrbitCamera& defaultCamera) {
+void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
   auto ui = static_cast<Interface*>(interface_);
   auto s = &settings;
   auto cam = &camera;
@@ -449,7 +449,8 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
       break;
     case MacMenu::Grid: showGrid = !showGrid; break;
     case MacMenu::Fly: camera.toggleFree(); break;
-    case MacMenu::ResetCamera: camera = defaultCamera; break;
+    case MacMenu::OrbitPivot: camera.setPivotPercent(command->index); break;
+    case MacMenu::ResetCamera: camera.reset(); break;
     default:
       ui->panels[action].open(action, ui->background);
     }
@@ -465,7 +466,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
       ui->wasLoaded = s->weather.loadedTerrain;
     }
   }
-  MacMenu::update(paused, showGrid, camera.isFree(), terrainAction != TerrainAction::None, settings.reset, s->grid.height);
+  MacMenu::update(paused, showGrid, camera.isFree(), camera.pivotPercent(), terrainAction != TerrainAction::None, settings.reset, s->grid.height);
   ui->updateTitle(paused, int(settings.weather.time));
   int overlay = settings.activeOverlay();
   if (overlay != ui->legend.field) {
@@ -507,8 +508,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera, const Orb
       });
       [f.updates addObject:^{ flight.state = cam->isFree(); }];
       f.note(@"Drag to orbit or look around. In free flight, use WASD to move and Q/E to descend or climb. Scroll to zoom.", 52);
-      OrbitCamera home = defaultCamera;
-      f.button(@"Reset Camera", @"Return to the original orbit. You can also press Home.", ^{ *cam = home; });
+      f.button(@"Reset Camera", @"Return to the original orbit. You can also press Home.", ^{ cam->reset(); });
       break;
     }
     case MacMenu::Playback: {

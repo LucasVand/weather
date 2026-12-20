@@ -6,10 +6,23 @@
 
 class OrbitCamera {
 public:
-  OrbitCamera(simd_float3 target, float radius)
-      : target_(target), radius_(radius), distance_(3 * radius) {}
+  explicit OrbitCamera(const WorldBounds& world, int pivotPercent = 15)
+      : world_(world), radius_(world.radius()), distance_(3 * radius_) {
+    setPivotPercent(pivotPercent);
+  }
 
-  explicit OrbitCamera(const WorldBounds& world) : OrbitCamera(world.orbitPivot(), world.radius()) {}
+  int pivotPercent() const { return pivotPercent_; }
+
+  void setPivotPercent(int percent) {
+    pivotPercent_ = std::clamp(percent, 0, 100);
+    auto target = world_.orbitPivot(pivotPercent_ / 100.f);
+    // Keep the eye stationary until the user returns to orbit.
+    if (free_)
+      flightOffset_ += target_ - target;
+    target_ = target;
+  }
+
+  void reset() { *this = OrbitCamera(world_, pivotPercent_); }
 
   void orbit(float dx, float dy) {
     const auto before = frame(1).eye;
@@ -66,6 +79,8 @@ public:
   }
 
 private:
+  WorldBounds world_;
+  int pivotPercent_;
   bool free_ = false;
   simd_float3 target_, flightOffset_{};
   float radius_, distance_;

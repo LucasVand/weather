@@ -18,7 +18,7 @@ public:
   bool showGrid = false;
   int scenePreset = -1;
   bool initialize(void* window);
-  void frame(SimulationSettings& settings, OrbitCamera& camera, const OrbitCamera& defaultCamera);
+  void frame(SimulationSettings& settings, OrbitCamera& camera);
   void recordPerformance(const Performance&, uint64_t now, double frameMs, unsigned steps);
   ~Toolbar();
 

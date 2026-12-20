@@ -398,11 +398,11 @@ static void checkPerformanceWindow() {
 static void checkViews() {
   WorldBounds bounds{{-6, 2, -9}, {10, 10, 7}};
   OrbitCamera camera(bounds);
-  auto checkPivot = [&] {
+  auto checkPivot = [&](float y = 3.2f) {
     auto frame = camera.frame(1.6f);
-    auto toPivot = simd_float3{2, 3.2f, -1} - frame.eye;
+    auto toPivot = simd_float3{2, y, -1} - frame.eye;
     require(simd_length(simd_normalize(toPivot) - frame.skyRayBasis.columns[2]) < 1e-5f,
-            "Orbit moved away from the centered pivot at 15% of grid height");
+            "Orbit moved away from the selected pivot");
   };
   checkPivot();
   camera.orbit(125, 35);
@@ -411,8 +411,17 @@ static void checkViews() {
   camera.toggleFree();
   camera.fly(8, -2, 3);
   camera.orbit(-50, 20);
+  auto eye = camera.frame(1).eye;
+  camera.setPivotPercent(25);
+  require(simd_length(camera.frame(1).eye - eye) < 1e-5f, "Pivot change moved free camera");
   camera.toggleFree();
-  checkPivot();
+  checkPivot(4);
+  camera.reset();
+  checkPivot(4);
+  for (int percent : {0, 10, 15, 25, 50, 75, 100}) {
+    camera.setPivotPercent(percent);
+    checkPivot(2 + 8 * percent / 100.f);
+  }
 
   SimulationSettings s;
   require(s.weather.showClouds && !s.activeOverlay(), "Expected clouds without an overlay");
