@@ -10,7 +10,7 @@ enum Action {
 inline constexpr const char* titles[PanelCount] = {
     "Playback", "Wind and Turbulence", "Humidity and Temperature", "Surface, Rain and Pressure",
     "Grid and Diagnostics", "Scene Chooser", "Display and Overlays", "Camera", "Performance",
-    "Weather Help"};
+    "WEATHER Help"};
 
 struct Command {
   Action action;

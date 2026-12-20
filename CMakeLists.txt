@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
-project(Weather LANGUAGES CXX OBJCXX)
+project(WEATHER LANGUAGES CXX OBJCXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    message(FATAL_ERROR "Weather requires macOS and Metal")
+    message(FATAL_ERROR "WEATHER requires macOS and Metal")
 endif()
 
 find_package(ZLIB REQUIRED)
@@ -35,6 +35,7 @@ add_executable(weather
     src/ui/mac_menu.mm
     src/ui/performance_panel.mm)
 set_source_files_properties(src/main.mm src/app/terrain_menu.mm src/ui/mac_menu.mm src/ui/panels.mm src/ui/performance_panel.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+set_target_properties(weather PROPERTIES OUTPUT_NAME "${PROJECT_NAME}")
 target_link_libraries(weather PRIVATE "-framework AppKit" weather_core)
 
 add_executable(weather_check tests/weather_check.cpp src/gpu/metal.cpp)

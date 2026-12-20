@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                   NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
         backing:NSBackingStoreBuffered defer:NO];
-    window.title = @"Weather";
+    window.title = @"WEATHER";
     window.releasedWhenClosed = NO;
     window.contentMinSize = NSMakeSize(440, 280);
     [window center];
