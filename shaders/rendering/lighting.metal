@@ -1,3 +1,6 @@
+#include "occupancy.h"
+#include "../shared/sun.h"
+
 // The equinox sun has |z| == y during daylight. Sweep through X slices
 // near sunrise/sunset and Y slices near noon. One step crosses one slab
 // along the dominant axis and at most one cell on either transverse axis.

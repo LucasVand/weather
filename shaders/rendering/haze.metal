@@ -1,3 +1,7 @@
+#include "interfaces.h"
+#include "../shared/atmosphere.h"
+#include "../shared/sun.h"
+
 // Apply aerial perspective once to the composited scene. Sky pixels already
 // include atmospheric scattering and retain the sky pass underneath.
 fragment float4 weatherHaze(WeatherRay in [[stage_in]], constant WeatherParameters& w [[buffer(1)]],

@@ -1,3 +1,6 @@
+#pragma once
+#include "metal.h"
+
 constant int3 dims = int3(CellsAcross, CellsHigh, CellsAcross);
 constant float dt = StepSeconds;
 constant float dx = CellMetres;

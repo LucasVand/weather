@@ -49,6 +49,8 @@ foreach(target weather_core weather weather_check)
 endforeach()
 
 enable_testing()
+# Editors parse each shader independently of the include order in weather.metal.
+add_test(NAME shader_includes COMMAND xcrun -sdk macosx metal -fsyntax-only ${shader_sources})
 add_test(NAME simulation COMMAND weather_check)
 add_test(NAME environments COMMAND weather_check --environments)
 add_test(NAME render_frame COMMAND weather --single-frame --no-focus)

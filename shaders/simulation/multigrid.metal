@@ -1,3 +1,5 @@
+#include "pressure.h"
+
 // Each pressure level solves Lp = b with the grid spacing folded into b.
 // The fine RHS is divergence * dx²/dt. The pressure correction starts at zero.
 inline int3 childOffset(int k) { return int3(k & 1, (k >> 1) & 1, k >> 2); }
@@ -26,24 +28,6 @@ kernel void coarsenWalls(device const uchar* fine [[buffer(BufferMG)]],
   if (p.y == size.y - 1)
     blocked &= ~CeilingWall;
   coarse[gridIndex(p, size.x, size.y)] = solid ? SolidCell : blocked;
-}
-
-inline float pressureError(int3 p, int2 size, device const uchar* walls, device const float* values,
-                           float rhs) {
-  int i = gridIndex(p, size.x, size.y);
-  uchar mask = walls[i];
-  if (mask & SolidCell)
-    return 0;
-  float center = values[i], error = rhs;
-  for (int a = 0; a < 3; ++a) {
-    int3 d = 0;
-    d[a] = 1;
-    if (!(mask & (1 << (2 * a))))
-      error += center - values[gridIndex(p - d, size.x, size.y)];
-    if (!(mask & (2 << (2 * a))))
-      error += center - values[gridIndex(p + d, size.x, size.y)];
-  }
-  return error;
 }
 
 kernel void smoothPressure(device const uchar* walls [[buffer(BufferMG)]],

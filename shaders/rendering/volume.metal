@@ -1,9 +1,7 @@
-// Premultiplied radiance and opacity, then upper bounds
-// for the air and haze integrals measured from the box entry in world units.
-struct WeatherLayer {
-  half4 radiance [[color(0)]];
-  half2 limits [[color(1)]];
-};
+#include "interfaces.h"
+#include "lake_hits.h"
+#include "water.h"
+#include "overlays.h"
 
 template <bool waterOnly>
 inline float4 traceSurface(WeatherRay in, device const Parcel* field, constant WeatherParameters& w,

@@ -1,3 +1,6 @@
+#include "pressure.h"
+#include "../shared/materials.h"
+
 // Column integrals at unit Boussinesq reference density. 1 kg/m2 = 1 mm.
 kernel void measureWeather(device const Parcel* field [[buffer(BufferInput)]],
                            device const uchar* ground [[buffer(BufferTerrain)]],

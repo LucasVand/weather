@@ -1,3 +1,6 @@
+#include "occupancy.h"
+#include "../shared/sun.h"
+
 // One thread per exposed face, even when several faces share a rectangle.
 kernel void lightFaces(device const uint2* faces [[buffer(0)]],
                        device const uchar* ground [[buffer(1)]], device half4* colors [[buffer(2)]],

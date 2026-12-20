@@ -1,3 +1,5 @@
+#include "../shared/sun.h"
+
 struct Vertex {
   float4 position [[position]];
   float3 ray;

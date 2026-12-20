@@ -1,7 +1,7 @@
-float divergenceAt(device const Parcel* field, int3 p) {
-  float3 positive = field[at(p)].flow.xyz;
-  return 2 * dot(positive - centered(field, p), float3(1)) / dx;
-}
+#include "pressure.h"
+#include "liquid.h"
+#include "mixing.h"
+
 // Terrain is immutable between resets. Bits 0..5 flag -X,+X,-Y,+Y,-Z,+Z.
 kernel void buildWalls(device const uchar* ground [[buffer(BufferTerrain)]],
                        device uchar* walls [[buffer(BufferWalls)]],

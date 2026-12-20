@@ -1,3 +1,6 @@
+#pragma once
+#include "../shared/atmosphere.h"
+
 constant int mixingLayers = 1200 / CellMetres;
 
 // Evaluate a face from the same immutable parcels on both sides. Equal and

@@ -1,3 +1,6 @@
+#pragma once
+#include "../shared/atmosphere.h"
+
 // Sample staggered curtains in grid space. A four-sample march interval is
 // at most three cells long and can cross each family of planes only once.
 float rainStreak(bool acrossX, float3 origin, float3 dir, float begin, float end, float eyeDistance,

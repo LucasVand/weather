@@ -1,3 +1,7 @@
+#pragma once
+#include "occupancy.h"
+#include "../shared/sun.h"
+
 // Secondary rays in cell coordinates. Stop at solid terrain, skipping water.
 struct WaterHit {
   float distance;

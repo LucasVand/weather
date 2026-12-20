@@ -1,3 +1,6 @@
+#pragma once
+#include "metal.h"
+
 // Equinox, 45 degrees north. +X east, -Z south. Local solar time.
 static inline float3 sunshine(float hour) {
   float angle = (hour - 6) * M_PI_F / 12;

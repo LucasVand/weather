@@ -1,3 +1,6 @@
+#pragma once
+#include "metal.h"
+
 // One byte per voxel, shared across both air state buffers.
 enum TerrainID : uchar { Air, Soil, Grass, Rock, Water = WaterMaterial, Sand, Forest, Snow };
 static_assert(Snow + 1 == TerrainMaterialCount, "Update terrain file material range");

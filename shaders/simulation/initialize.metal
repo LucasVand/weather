@@ -1,3 +1,7 @@
+#include "../shared/terrain.h"
+#include "forcing.h"
+#include "liquid.h"
+
 kernel void buildLayers(constant WeatherParameters& w [[buffer(BufferParameters)]],
                         device AirLayer* layers [[buffer(BufferLayers)]],
                         uint index [[thread_position_in_grid]]) {

@@ -1,3 +1,8 @@
+#pragma once
+#include "liquid.h"
+#include "../shared/materials.h"
+#include "../shared/sun.h"
+
 // Effective near-surface layer, not the heat capacity of an entire terrain voxel.
 // Albedo, areal heat capacity (J/m²/K), exchange coefficient and emissivity.
 struct ThermalMaterial {

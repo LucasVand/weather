@@ -1,3 +1,6 @@
+#pragma once
+#include "materials.h"
+
 // Horizontal coordinates are in cells. Keep the borders level where the
 // weather grid wraps and both lakes at a common spill elevation.
 constant int lakeLevel = 4;

@@ -1,3 +1,8 @@
+#include "interfaces.h"
+#include "occupancy.h"
+#include "rain.h"
+#include "../shared/sun.h"
+
 // Cull the full-screen triangle on the GPU when the entire atmosphere
 // is clear. The hierarchy is already resident, so no CPU readback is needed.
 vertex WeatherRay cloudVertex(uint id [[vertex_id]], constant float3x3& basis [[buffer(0)]],

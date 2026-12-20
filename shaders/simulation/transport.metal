@@ -1,3 +1,6 @@
+#include "forcing.h"
+#include "surface.h"
+
 // Ignore solid interpolation donors and normalize the remaining weights.
 Parcel sampleAir(device const Parcel* field, device const uchar* ground, float3 pos,
                  int3 destination, bool checkTerrain) {
