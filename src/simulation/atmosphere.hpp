@@ -4,6 +4,7 @@
 #include "simulation/simulation_settings.hpp"
 #include "simulation/volume_hierarchy.hpp"
 #include <Metal/Metal.hpp>
+#include "simulation/multigrid.hpp"
 #include <cmath>
 #include <span>
 #include <cstdio>
@@ -19,8 +20,7 @@ class Atmosphere {
   float cachedDepth_ = -1, cachedCenter_ = -1;
   Buffer walls_, heightAboveGround_, layers_, surfaceTemperature_;
   Buffer liquid_, flux_, remainder_;
-  Pipeline restrict_, relax_, correct_;
-  Buffer coarseRhs_, correction_, coarseNext_;
+  Multigrid multigrid_;
   VolumeHierarchy hierarchy_;
   Pipeline transmission_, sunMap_;
   Pipeline initialize_, transport_, divergence_, jacobi_, jacobiPair_, project_, light_, measure_;

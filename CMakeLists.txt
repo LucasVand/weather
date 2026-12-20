@@ -13,6 +13,7 @@ add_library(weather_core STATIC
     src/gpu/performance.cpp
     src/simulation/atmosphere.cpp
     src/simulation/terrain_file.cpp
+    src/simulation/multigrid.cpp
     src/simulation/weather_step.cpp)
 target_compile_features(weather_core PUBLIC cxx_std_20)
 target_include_directories(weather_core PUBLIC src)

@@ -14,6 +14,7 @@ using namespace metal;
 #include "simulation/transport.metal"
 #include "simulation/mixing.metal"
 #include "simulation/pressure.metal"
+#include "simulation/multigrid.metal"
 #include "simulation/diagnostics.metal"
 
 #include "rendering/occupancy.metal"

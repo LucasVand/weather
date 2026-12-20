@@ -2,7 +2,7 @@
 #include "simulation/weather_parameters.h"
 
 struct WeatherMetrics {
-  double water, cloud, input, rain, drift, before, after, liquid, basinDepth;
+  double water, cloud, input, rain, drift, before, after, liquid, basinDepth, residual;
 };
 
 struct SimulationSettings {
@@ -42,7 +42,8 @@ struct SimulationSettings {
                             .initialWater = 2.0f,
                             .fullBasin = 1};
   char diagnostics[256] = {};
-  bool multigrid = false;
+  bool multigrid = true;
+  float pressureTolerance = 0; // RMS residual in 1/s, zero selects one fixed V-cycle.
   int windSamples = 8;
   int windLayer = 16;
   bool singleWindLayer = false;

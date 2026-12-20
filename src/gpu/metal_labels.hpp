@@ -8,6 +8,10 @@ enum class Stage {
   Divergence,
   PressureSolve,
   Jacobi,
+  Multigrid,
+  CoarseWalls,
+  Residual,
+  Tolerance,
   Restrict,
   Relax,
   Correct,
@@ -64,10 +68,18 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Pressure / Two tiled Jacobi iterations");
   case Stage::Jacobi:
     return metalLabel("Pressure / Jacobi relaxation");
+  case Stage::Multigrid:
+    return metalLabel("Pressure / Multigrid V-cycle");
+  case Stage::CoarseWalls:
+    return metalLabel("Pressure / Build coarse boundary masks");
+  case Stage::Residual:
+    return metalLabel("Pressure / Compute Poisson residual");
+  case Stage::Tolerance:
+    return metalLabel("Pressure / Select refinement dispatches");
   case Stage::Restrict:
     return metalLabel("Pressure / Restrict residual to coarse grid");
   case Stage::Relax:
-    return metalLabel("Pressure / Relax coarse grid");
+    return metalLabel("Pressure / Weighted Jacobi smoothing");
   case Stage::Correct:
     return metalLabel("Pressure / Apply coarse correction");
   case Stage::Projection:

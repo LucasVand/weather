@@ -180,6 +180,16 @@ See the [project audit](docs/Project_Audit.md) for allocation costs, rendering c
 - **Graphics:** register a pipeline in [pipelines.cpp](src/rendering/pipelines.cpp) and select its stage in the renderer. Add the corresponding label in `src/gpu/metal_labels.hpp` and timing row in `src/ui/performance_panel.mm`.
 - **Tests:** add solver and view checks to [weather_check.cpp](tests/weather_check.cpp). Check both pressure solvers when changing the pressure or transport path.
 
+## Pressure and convergence
+
+Open **Simulation → Surface, Rain and Pressure** to choose a solver. **Multigrid V-cycle** is the default. It starts with the previous step’s pressure and smooths local errors with weighted Jacobi. Each coarser grid halves all three dimensions until the width reaches eight or the height reaches four. The solver restricts the residual using cell-centered full weighting, solves on the smallest grid, then interpolates corrections back through the hierarchy. Each level caches its terrain boundary masks on reset.
+
+**Tolerance** defaults to zero for one V-cycle. A positive setting requests a GPU residual check and one extra cycle if needed. For example, 2 means a target RMS residual of 2 × 10⁻⁶ per second. The two-cycle limit bounds work, so the target is not guaranteed. **Jacobi** keeps the original iteration control for comparison.
+
+Enable **Run diagnostics** in **Grid and Diagnostics** to compare RMS divergence before and after projection. The pressure residual is the Poisson equation error scaled to divergence units. It should closely track the independently measured post-projection divergence. Smaller values indicate a better pressure solve, though they cannot establish the accuracy of the entire weather model.
+
+Run `./build/release/weather_check --pressure` to compare both solvers on Rain Shadow at each preset size. Each run warms up for 24 steps, times 60 complete simulation steps with GPU sampling off, then profiles pressure for 30 steps. The benchmark repeats three times, reversing the order on the middle run. It excludes rendering.
+
 ## Screenshots and release information
 
 Use **Scene → Export Screenshot…** (⌘E) to save a PNG at the render window’s pixel resolution. The capture includes visible 3D overlays and wireframes. Native controls, legends and panels stay out of the image.

@@ -501,6 +501,36 @@ static void checkViews() {
   require(s.activeOverlay() == 2, "Hiding clouds disabled the overlay");
 }
 
+static void checkPressure(Atmosphere& air, MTL::CommandQueue* queue) {
+  auto run = [&](bool multigrid, float tolerance) {
+    SimulationSettings s{.grid = air.grid(), .diagnosticsEnabled = true};
+    WeatherPresets::scenarios[WeatherPresets::CoastalLift].apply(s);
+    s.multigrid = multigrid;
+    s.pressureTolerance = tolerance;
+    auto reset = queue->commandBuffer();
+    air.update(reset, s, 0);
+    finish(reset);
+    air.collect(s);
+    s.reset = false;
+    auto command = queue->commandBuffer();
+    air.update(command, s, 1);
+    finish(command);
+    air.collect(s);
+    require(std::abs(s.metrics.residual - s.metrics.after) < 1e-8, "Pressure residual mismatch");
+    return s.metrics;
+  };
+  auto jacobi = run(false, 0);
+  auto single = run(true, 0);
+  auto skipped = run(true, 1.f);
+  auto refined = run(true, 1e-10f);
+  require(single.before > 0 && single.before == jacobi.before, "Pressure inputs differ");
+  require(single.after < jacobi.after, "V-cycle did not improve projection");
+  require(single.after == skipped.after, "Loose tolerance changed pressure");
+  require(refined.after < single.after, "Refinement did not reduce divergence");
+  std::printf("First-step RMS divergence: Jacobi %.3e, V-cycle %.3e, refined %.3e /s\n",
+              jacobi.after, single.after, refined.after);
+}
+
 static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
   StageProfiler profiler;
   profiler.initialize(queue->device());
@@ -509,7 +539,7 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
   auto run = [&](StageProfiler* profile) {
     SimulationSettings settings{.diagnosticsEnabled = true};
     settings.multigrid = true;
-    settings.iterations = 15;
+    settings.pressureTolerance = 1e-9f;
     auto reset = queue->commandBuffer();
     reset->setLabel(metalLabel("Profiling / Reset reference state"));
     air.update(reset, settings, 0);
@@ -529,7 +559,7 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
   auto sampled = run(profiler.begin(true));
   profiler.collect();
   require(profiler.times[size_t(Stage::LiquidTiles)].samples == 2 &&
-              profiler.times[size_t(Stage::Jacobi)].samples == 30 &&
+              profiler.times[size_t(Stage::Multigrid)].samples == 2 &&
               profiler.times[size_t(Stage::PressureSolve)].samples == 2 &&
               profiler.times[size_t(Stage::Illumination)].samples == 1 &&
               profiler.times[size_t(Stage::Diagnostics)].mean() > 0,
@@ -752,7 +782,7 @@ static void replay(Atmosphere& air, MTL::CommandQueue* queue, bool multigrid) {
   }
   const auto& stats = settings.metrics;
   std::printf("%s, 640 steps, %.3f GPU ms/step (40-step batches)\n%s\n",
-              multigrid ? "Two-level" : "Jacobi", total / 640, settings.diagnostics);
+              multigrid ? "Multigrid" : "Jacobi", total / 640, settings.diagnostics);
   require(stats.basinDepth > 399990, "Lake drained below the rim");
   require(stats.cloud > 0 && stats.rain > 0, "Missing cloud or precipitation");
   // Rain can exceed evaporation in this humid replay.
@@ -843,6 +873,43 @@ static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue, G
   }
 }
 
+// Warm up from the same terrain and forcing, then time simulation-only command buffers.
+// Collect stage timestamps separately so profiling barriers don't affect whole-step time.
+static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSize grid, bool mg) {
+  TerrainFile::Map map;
+  require(TerrainFile::load(TerrainFile::environments[11].path(grid), map).empty() &&
+          air.installTerrain(map.ids), "Benchmark terrain unavailable");
+  SimulationSettings s{.grid = grid, .diagnosticsEnabled = true};
+  WeatherPresets::scenarios[WeatherPresets::CoastalLift].apply(s);
+  s.weather.loadedTerrain = true;
+  s.multigrid = mg;
+  StageProfiler profiler;
+  profiler.initialize(queue->device());
+  auto run = [&](int steps, bool profile, bool sample) {
+    auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+    auto command = queue->commandBuffer();
+    auto stage = profiler.begin(profile);
+    air.update(command, s, steps, stage, sample);
+    if (stage) stage->finish(command);
+    double ms = finish(command);
+    profiler.collect();
+    air.collect(s);
+    s.reset = false;
+    return ms;
+  };
+  run(0, false, true);
+  for (int i = 0; i < 24; ++i) run(1, false, false);
+  double total = 0;
+  for (int i = 0; i < 60; ++i) total += run(1, false, false);
+  for (int i = 0; i < 30; ++i) run(1, true, false);
+  run(0, false, true);
+  auto stage = [&](Stage id) { return profiler.times[size_t(id)].mean(); };
+  std::printf("%s %d %s step %.3f ms pressure %.3f ms div %.4e -> %.4e /s residual %.4e /s\n",
+      queue->device()->name()->utf8String(), grid.width, mg ? "Multigrid" : "Jacobi",
+      total / 60, stage(Stage::PressureSolve), s.metrics.before, s.metrics.after, s.metrics.residual);
+  std::fflush(stdout);
+}
+
 int main(int argc, char** argv) try {
   constexpr uint64_t GiB = 1ull << 30;
   require(gridMemoryError({256}, 1920 * 1080, GiB, 4 * GiB, GiB).empty(), "Large grid should fit");
@@ -857,16 +924,29 @@ int main(int argc, char** argv) try {
   auto library = NS::TransferPtr(device->newLibrary(
       NS::String::string(WEATHER_SHADER_LIBRARY, NS::UTF8StringEncoding), &error));
   require(library.get(), "Could not load Metal library");
+  if (argc == 2 && std::strcmp(argv[1], "--pressure") == 0) {
+    for (GridSize grid : TerrainFile::presetGrids) {
+      auto scope = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+      Atmosphere air;
+      require(air.initialize(device.get(), GridLibrary(library.get(), grid)), "Cannot initialize benchmark");
+      for (int repeat = 0; repeat < 3; ++repeat)
+        for (bool mg : {false, true})
+          benchmarkPressure(air, queue.get(), grid, mg != bool(repeat % 2));
+    }
+    return 0;
+  }
   if (argc == 2 && std::strcmp(argv[1], "--environments") == 0) {
     for (auto grid : TerrainFile::presetGrids)
       checkEnvironments(library.get(), queue.get(), grid);
-    for (GridSize grid : {GridSize{64, 32}, GridSize{128, 128}, GridSize{256, 32}}) {
+    for (GridSize grid : {GridSize{64, 32}, GridSize{64, 64}, GridSize{128, 32}, GridSize{128, 128},
+                          GridSize{256, 32}, GridSize{256, 64}, GridSize{256, 128}}) {
       auto iteration = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
       GridLibrary shaders(library.get(), grid);
       Atmosphere air;
       require(air.initialize(device.get(), shaders), "Dynamic grid setup failed");
       checkTerrainFile(air, queue.get());
       checkHierarchy(shaders, queue.get());
+      checkPressure(air, queue.get());
       checkProfiling(air, queue.get());
     }
     return 0;
@@ -886,6 +966,7 @@ int main(int argc, char** argv) try {
   checkSunMap(air, queue.get());
   checkPerformanceWindow();
   checkViews();
+  checkPressure(air, queue.get());
   checkProfiling(air, queue.get());
   checkOutflow(shaders, queue.get());
   checkLiquid(shaders, queue.get());

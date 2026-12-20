@@ -119,9 +119,7 @@ void Toolbar::performancePanel(NativeForm& f) {
       stage(Stage::Divergence, "Divergence");
       stage(Stage::PressureSolve, "Pressure solve / step");
       stage(Stage::Jacobi, "  Jacobi / iteration");
-      stage(Stage::Restrict, "  Restrict residual");
-      stage(Stage::Relax, "  Coarse solve (12)");
-      stage(Stage::Correct, "  Apply correction");
+      stage(Stage::Multigrid, "  Multigrid / step");
       stage(Stage::Projection, "Projection, outflow, rain");
       stage(Stage::LiquidTiles, "Active liquid tiles");
       stage(Stage::Faces, "Liquid transfers");

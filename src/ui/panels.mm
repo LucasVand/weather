@@ -369,7 +369,7 @@ void profiles(Form& f, Interface* ui, SimulationSettings* s) {
   f.note(@"Heights start at the grid floor. LCL assumes lift without mixing and excludes temperature variations. The last point sets the slope through the grid top.", 54);
 }
 
-void physics(Form& f, SimulationSettings* s) {
+void physics(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
   f.section(@"Surface and atmosphere");
   f.note(@"These multipliers update live. Use 1 for the default strength or 0 to disable a process.");
@@ -388,8 +388,18 @@ void physics(Form& f, SimulationSettings* s) {
   f.slider(@"Conversion (/s)", w->conversion, 0, .1, 3, @"Fraction of excess cloud water converted to rain per second.");
   f.slider(@"Fall speed (m/s)", w->fallSpeed, 0, 20, 1, @"Downward speed of rain relative to moving air.");
   f.section(@"Pressure solver");
-  f.check(@"Two-level multigrid correction", s->multigrid, @"Use a coarser grid to reduce large-scale pressure errors.", ^(bool v) { s->multigrid = v; });
-  f.slider(@"Pressure iterations", s->iterations, 4, 64, 0, @"More iterations can reduce divergence but increase GPU time.");
+  f.choice(@"Method", @[@"Jacobi", @"Multigrid V-cycle"], s->multigrid,
+           @"Multigrid corrects pressure across several spatial scales.", ^(int i) {
+    s->multigrid = i == 1;
+    ui->panels[MacMenu::Physics].dirty = true;
+  });
+  if (s->multigrid) {
+    f.slider(@"Tolerance (10⁻⁶/s)", s->pressureTolerance, 0, 50, 2,
+             @"Run a second cycle if the RMS pressure residual exceeds this value.", 1e6);
+    f.note(@"Zero runs one cycle. A positive tolerance enables a GPU check and up to one extra cycle per step. Lower values demand a smaller residual.", 56);
+  } else {
+    f.slider(@"Pressure iterations", s->iterations, 4, 64, 0, @"More iterations can reduce divergence but increase GPU time.");
+  }
 }
 
 void display(Form& f, Interface* ui, SimulationSettings* s) {
@@ -549,7 +559,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
     case MacMenu::Terrain: scenes(f, ui, this, s); break;
     case MacMenu::Wind: wind(f, ui, s); break;
     case MacMenu::Profiles: profiles(f, ui, s); break;
-    case MacMenu::Physics: physics(f, s); break;
+    case MacMenu::Physics: physics(f, ui, s); break;
     case MacMenu::Display: display(f, ui, s); break;
     case MacMenu::Model: modelGuide(f); break;
     case MacMenu::Guide: guide(f); break;
@@ -581,7 +591,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
       f.section(@"Simulation grid");
       f.note([NSString stringWithFormat:@"%d × %d × %d cells  ·  %d m per cell  ·  %d s per step\n%.1f km wide and %.1f km high",
           grid.width,grid.width,grid.height,CellMetres,StepSeconds,grid.width/10.,grid.height/10.], 45);
-      f.check(@"Run diagnostics", s->diagnosticsEnabled, @"Sample the water budget and velocity divergence up to twice per second.", ^(bool on) {
+      f.check(@"Run diagnostics", s->diagnosticsEnabled, @"Sample the water budget, pressure residual and velocity divergence up to twice per second.", ^(bool on) {
         s->diagnosticsEnabled = on;
       });
       auto data = f.note(@"", 190);

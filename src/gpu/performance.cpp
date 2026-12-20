@@ -113,8 +113,7 @@ void StageProfiler::collect(Frame& frame) {
   double simulationMs = 0, renderMs = 0;
   for (auto pass : frame.passes) {
     uint64_t a = ticks[pass.start], b = ticks[pass.end];
-    bool pressure = pass.stage == Stage::Jacobi || pass.stage == Stage::Restrict ||
-                    pass.stage == Stage::Relax || pass.stage == Stage::Correct;
+    bool pressure = pass.stage == Stage::Jacobi || pass.stage == Stage::Multigrid;
     if (!a || b <= a || b == MTL::CounterErrorValue) {
       complete = false;
       if (pressure || pass.stage == Stage::Divergence)

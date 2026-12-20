@@ -5,15 +5,6 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   const auto cells = grid_.cells();
   liquidFaces_ = makeComputePipeline(device, library, Stage::Faces, "liquidFaces");
   moveLiquid_ = makeComputePipeline(device, library, Stage::Liquid, "moveLiquid");
-  restrict_ = makeComputePipeline(device, library, Stage::Restrict, "restrictResidual");
-  relax_ = makeComputePipeline(device, library, Stage::Relax, "relaxCoarse");
-  correct_ = makeComputePipeline(device, library, Stage::Correct, "applyCorrection");
-  coarseRhs_ = makeLabeledBuffer(device, "Pressure / Coarse residual and air cell count", cells,
-                                 MTL::ResourceStorageModePrivate);
-  correction_ = makeLabeledBuffer(device, "Pressure / Coarse correction A", cells / 2,
-                                  MTL::ResourceStorageModePrivate);
-  coarseNext_ = makeLabeledBuffer(device, "Pressure / Coarse correction B", cells / 2,
-                                  MTL::ResourceStorageModePrivate);
   initialize_ = makeComputePipeline(device, library, Stage::Initialize, "initializeWeather");
   transport_ = makeComputePipeline(device, library, Stage::Transport, "transport");
   divergence_ = makeComputePipeline(device, library, Stage::Divergence, "divergencePass");
@@ -75,7 +66,7 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
          liquidTiles_.initialize(device, library) && transmission_ && sunMap_ &&
          transmissionGrid_ && shadowMap_ &&
          liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
-         restrict_ && relax_ && correct_ && coarseRhs_ && correction_ && coarseNext_ && measure_ &&
+         multigrid_.initialize(device, library) && measure_ &&
          totals_ && initialize_ && transport_ && divergence_ &&
          jacobi_ && project_ && light_ && hierarchy_.initialize(device, library) && field_ &&
          temporary_ && terrain_ && pressure_ && scratch_ && divergenceField_ && budget_ && volume_;
@@ -132,11 +123,12 @@ void Atmosphere::collect(SimulationSettings& settings) {
   for (int i = 0; i < grid_.width * grid_.width; ++i)
     for (int j = 0; j < 8; ++j)
       sums[j] += data[i * 8 + j];
-  double basinWater = 0, basinCells = 0;
+  double basinWater = 0, basinCells = 0, residualSquared = 0;
   const auto basin = data + grid_.width * grid_.width * 8;
   for (int i = 0; i < grid_.width * grid_.width; ++i) {
     sums[7] += basin[4 * i + 2];
     basinWater += basin[4 * i] + basin[4 * i + 1] * basin[4 * i + 2];
+    residualSquared += basin[4 * i + 3];
     basinCells += basin[4 * i + 1];
   }
   if (!hasBaseline_) {
@@ -152,12 +144,14 @@ void Atmosphere::collect(SimulationSettings& settings) {
                       std::sqrt(sums[4] / sums[6]),
                       std::sqrt(sums[5] / sums[6]),
                       sums[7] / area,
-                      basinCells ? basinWater / basinCells : 0};
+                      basinCells ? basinWater / basinCells : 0,
+                      std::sqrt(residualSquared / sums[6])};
   const auto& m = settings.metrics;
   std::snprintf(settings.diagnostics, sizeof(settings.diagnostics),
                 "Domain means (mm)   Air %.3f   Cloud %.3f\n"
                 "Liquid %.4f   Evap %.4f   Rain %.5f\n"
-                "Basin %.3f mm   Water drift %+.5f mm\nRMS divergence %.2e -> %.2e /s",
+                "Basin %.3f mm   Water drift %+.5f mm\nRMS divergence %.2e -> %.2e /s\n"
+                "RMS pressure residual %.2e /s",
                 m.water, m.cloud, m.liquid, m.input, m.rain, m.basinDepth, m.drift, m.before,
-                m.after);
+                m.after, m.residual);
 }

@@ -56,9 +56,7 @@ enum WeatherBuffer {
   BufferDivergence = 6,
   BufferWaterBudget = 7,
   BufferColumnTotals = 8,
-  BufferCoarseRhs = 9,
-  BufferCorrection = 10,
-  BufferNextCorrection = 11,
+  BufferMG = 17, // Slots 17–21 are rebound before liquid and volume passes.
   BufferLiquid = 12,
   BufferFlux = 13,
   BufferSurfaceTemperature = 14,

@@ -94,6 +94,7 @@ private:
   void measure() {
     begin(Stage::Diagnostics);
     encoder->setBuffer(simulation.field_.get(), 0, BufferInput);
+    encoder->setBuffer(simulation.pressure_.get(), 0, BufferPressure);
     encoder->setBuffer(simulation.totals_.get(), 0, BufferColumnTotals);
     encoder->setComputePipelineState(simulation.measure_.get());
     encoder->dispatchThreads(MTL::Size(grid.width, grid.width, 1), MTL::Size(8, 8, 1));
@@ -109,6 +110,7 @@ private:
     encoder->dispatchThreads(MTL::Size(grid.height, 1, 1), MTL::Size(32, 1, 1));
     dispatch(simulation.initialize_);
     dispatch(simulation.buildWalls_);
+    simulation.multigrid_.buildWalls(encoder, simulation.walls_.get());
     simulation.liquidTiles_.reset();
   }
   void transport() {
@@ -139,10 +141,10 @@ private:
       relaxPressure(settings.iterations);
       return;
     }
-    const int first = settings.iterations / 2;
-    relaxPressure(first);
-    correctCoarseGrid();
-    relaxPressure(settings.iterations - first);
+    begin(Stage::Multigrid);
+    simulation.multigrid_.solve(encoder, simulation.walls_.get(), simulation.pressure_.get(),
+                                simulation.scratch_.get(), simulation.divergenceField_.get(),
+                                settings.pressureTolerance);
   }
 
   void relaxPressure(int iterations) {
@@ -167,29 +169,6 @@ private:
       }
       std::swap(simulation.pressure_, simulation.scratch_);
     }
-  }
-  void correctCoarseGrid() {
-    begin(Stage::Restrict);
-    auto coarsePass = [&](const Pipeline& pipeline) {
-      encoder->setComputePipelineState(pipeline.get());
-      encoder->setBuffer(simulation.correction_.get(), 0, BufferCorrection);
-      encoder->dispatchThreads(MTL::Size(grid.width / 2, grid.height / 2, grid.width / 2),
-                               MTL::Size(8, 4, 4));
-    };
-    encoder->setBuffer(simulation.pressure_.get(), 0, BufferPressure);
-    encoder->setBuffer(simulation.coarseRhs_.get(), 0, BufferCoarseRhs);
-    coarsePass(simulation.restrict_);
-    begin(Stage::Relax);
-    encoder->setBuffer(simulation.coarseRhs_.get(), 0, BufferCoarseRhs);
-    for (int j = 0; j < 12; ++j) {
-      encoder->setBuffer(simulation.coarseNext_.get(), 0, BufferNextCorrection);
-      coarsePass(simulation.relax_);
-      std::swap(simulation.correction_, simulation.coarseNext_);
-    }
-    begin(Stage::Correct);
-    encoder->setBuffer(simulation.coarseRhs_.get(), 0, BufferCoarseRhs);
-    encoder->setBuffer(simulation.correction_.get(), 0, BufferCorrection);
-    dispatch(simulation.correct_);
   }
   void projectAndMoveWater() {
     begin(Stage::Projection);
