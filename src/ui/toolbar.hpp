@@ -15,7 +15,7 @@ public:
   std::string environmentPath;
   GridSize generatedGrid;
   bool paused = true;
-  bool showBounds = true;
+  bool showBounds = false;
   bool showGrid = false;
   int scenePreset = -1;
   bool initialize(void* window);
