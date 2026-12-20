@@ -449,6 +449,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
       if (terrainAction == TerrainAction::None)
         terrainAction = action == MacMenu::Load ? TerrainAction::Load : TerrainAction::Save;
       break;
+    case MacMenu::Bounds: showBounds = !showBounds; break;
     case MacMenu::Grid: showGrid = !showGrid; break;
     case MacMenu::Fly: camera.toggleFree(); break;
     case MacMenu::OrbitPivot: camera.setPivotPercent(command->index); break;
@@ -468,7 +469,8 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
       ui->wasLoaded = s->weather.loadedTerrain;
     }
   }
-  MacMenu::update(paused, showGrid, camera.isFree(), camera.pivotPercent(), terrainAction != TerrainAction::None, settings.reset, s->grid.height);
+  MacMenu::update(paused, showBounds, showGrid, camera.isFree(), camera.pivotPercent(),
+                  terrainAction != TerrainAction::None, settings.reset, s->grid.height);
   ui->updateTitle(paused, int(settings.weather.time));
   int overlay = settings.activeOverlay();
   if (overlay != ui->legend.field) {

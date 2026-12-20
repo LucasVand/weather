@@ -5,7 +5,7 @@
 namespace MacMenu {
 enum Action {
   Playback, Wind, Profiles, Physics, Data, Terrain, Display, Camera, Performance, Guide, PanelCount,
-  TogglePlay, Step, Restart, Load, Save, Grid, Fly, ResetCamera, OrbitPivot, ScenePreset, WeatherPreset
+  TogglePlay, Step, Restart, Load, Save, Bounds, Grid, Fly, ResetCamera, OrbitPivot, ScenePreset, WeatherPreset
 };
 inline constexpr const char* titles[PanelCount] = {
     "Playback", "Wind and Turbulence", "Humidity and Temperature", "Surface, Rain and Pressure",
@@ -41,6 +41,6 @@ inline constexpr Scene scenes[] = {
 
 void install();
 void request(Action action, int index = 0);
-void update(bool paused, bool grid, bool flying, int pivotPercent, bool busy, bool reset, int layers);
+void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, bool busy, bool reset, int layers);
 std::optional<Command> poll();
 } // namespace MacMenu

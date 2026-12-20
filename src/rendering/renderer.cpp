@@ -183,7 +183,8 @@ bool Renderer::draw(MTL::CommandBuffer* command, MTL::Texture* target, const Sce
     drawLines(begin(Stage::Wind), scene, Stage::Wind, surface);
   if (scene.toolbar.showGrid)
     drawLines(begin(Stage::Grid), scene, Stage::Grid, surface);
-  drawLines(begin(Stage::Bounds), scene, Stage::Bounds, surface);
+  if (scene.toolbar.showBounds)
+    drawLines(begin(Stage::Bounds), scene, Stage::Bounds, surface);
   if (!profile)
     encoder->popDebugGroup();
   encoder->endEncoding();

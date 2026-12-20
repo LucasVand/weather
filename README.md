@@ -29,7 +29,7 @@ Open panels from the macOS menu bar. Each opens in a separate resizable window. 
 | --- | --- |
 | Simulation | ⌘1 Playback and elapsed time, ⌘2 Wind and Turbulence, ⌘3 Humidity and Temperature, ⌘4 Surface, Rain and Pressure, ⌘5 Grid and Diagnostics |
 | File | ⌘N Choose Scene, ⌘O Open Terrain, ⌘S Save Terrain |
-| View | ⌘7 Display and Overlays, ⌘8 Camera, Cell Wireframe |
+| View | ⌘7 Display and Overlays, ⌘8 Camera, World Wireframe, Cell Wireframe |
 | Window | ⌘6 Scene Chooser, ⌘9 Performance |
 
 Use ⌘P to play or pause, ⌘. to step while paused and ⌘R to restart from any panel.

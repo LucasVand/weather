@@ -105,6 +105,7 @@ void install() {
   add(view, Display, @"Inspect temperature, humidity and wind over the 3D scene, with or without clouds.", nil, @"7");
   add(view, Camera, @"Choose orbit or free flight and see movement controls.", nil, @"8");
   [view addItem:NSMenuItem.separatorItem];
+  add(view, Bounds, @"Show the outer simulation box and distance ticks.", @"World Wireframe");
   add(view, Grid, @"Draw the boundaries of individual cells.", @"Cell Wireframe");
   pivotMenu = [[NSMenu alloc] initWithTitle:@"Orbit Pivot"];
   pivotMenu.autoenablesItems = NO;
@@ -151,18 +152,19 @@ void install() {
   add(help, Guide, @"Learn how to start a scene and interpret the controls.", nil, @"?");
 }
 
-void update(bool paused, bool grid, bool flying, int pivotPercent, bool busy, bool reset, int layers) {
+void update(bool paused, bool bounds, bool grid, bool flying, int pivotPercent, bool busy, bool reset, int layers) {
   struct State {
-    bool paused, grid, flying, busy, reset;
+    bool paused, bounds, grid, flying, busy, reset;
     int layers, pivotPercent;
     bool operator==(const State&) const = default;
   };
   static std::optional<State> previous;
-  State current{paused, grid, flying, busy, reset, layers, pivotPercent};
+  State current{paused, bounds, grid, flying, busy, reset, layers, pivotPercent};
   if (previous == current) return;
   previous = current;
   items[TogglePlay].title = paused ? @"Play" : @"Pause";
   items[Step].enabled = paused;
+  items[Bounds].state = bounds;
   items[Grid].state = grid;
   items[Fly].state = flying;
   for (NSMenuItem* item in pivotMenu.itemArray)
