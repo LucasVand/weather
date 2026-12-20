@@ -676,7 +676,6 @@ Toolbar::~Toolbar() { delete static_cast<Interface*>(interface_); }
 void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
   auto ui = static_cast<Interface*>(interface_);
   auto s = &settings;
-  auto cam = &camera;
   while (auto command = MacMenu::poll()) {
     auto action = command->action;
     switch (action) {
@@ -807,23 +806,6 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
     case MacMenu::Guide:
       guide(f);
       break;
-    case MacMenu::Camera: {
-      auto flight = f.check(@"Free flight", cam->isFree(),
-                            @"Leave orbit and move through the simulation.", ^(bool v) {
-                              if (v != cam->isFree())
-                                cam->toggleFree();
-                            });
-      [f.updates addObject:^{
-        flight.state = cam->isFree();
-      }];
-      f.note(@"Drag to orbit or look around. In free flight, use WASD to move and Q/E to descend "
-             @"or climb. Scroll to zoom.",
-             52);
-      f.button(@"Reset Camera", @"Return to the original orbit. You can also press Home.", ^{
-        cam->reset();
-      });
-      break;
-    }
     case MacMenu::Playback: {
       auto clock = f.note(@"", 26);
       auto play = f.button(

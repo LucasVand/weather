@@ -156,7 +156,6 @@ void install() {
   add(view, Display,
       @"Inspect temperature, humidity and wind over the 3D scene, with or without clouds.", nil,
       @"7");
-  add(view, Camera, @"Choose orbit or free flight and see movement controls.", nil, @"8");
   [view addItem:NSMenuItem.separatorItem];
   add(view, Bounds, @"Show the outer simulation box and distance ticks.", @"World Wireframe");
   add(view, Grid, @"Draw the boundaries of individual cells.", @"Cell Wireframe");
