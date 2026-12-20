@@ -278,7 +278,7 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
 void wind(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
   f.section(@"Surface wind");
-  f.note(@"Wind changes take effect gradually. Choose File → Choose Scene to start from a complete weather preset.");
+  f.note(@"Wind changes take effect gradually. Choose Scene → Choose Scene to start from a complete weather preset.");
   f.slider(@"Speed (m/s)", w->wind, 0, 18, 1, @"Sets the wind speed near the surface. Terrain and friction can slow it down.");
   f.slider(@"Wind from (°)", w->windFrom, 0, 360, 0, @"0° is north, 90° east, 180° south and 270° west.");
   f.note(@"0° north  ·  90° east  ·  180° south  ·  270° west", 20);
@@ -393,7 +393,7 @@ void display(Form& f, Interface* ui, SimulationSettings* s) {
 
 void guide(Form& f) {
   f.section(@"Start a scene");
-  f.note(@"Choose File → Scene Presets → Rain over Braided Delta and press ⌘P to play. Use File → Choose Scene (⌘N) for custom pairings.", 52);
+  f.note(@"Choose Scene → Scene Presets → 128 × 128 × 64 → Rain over Braided Delta and press ⌘P to play. Use Scene → Choose Scene (⌘N) for custom pairings.", 52);
   f.section(@"Explore the world");
   f.note(@"Drag to orbit and scroll to zoom. Press F in the main window to fly, then use WASD to move and Q/E to descend or climb. Home returns to orbit.", 55);
   f.section(@"See how clouds form");

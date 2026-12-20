@@ -12,7 +12,7 @@ cmake --build --preset release -j 4
 ./build/release/WEATHER
 ```
 
-The simulation starts paused. Open **File → Scene Presets → 128 × 128 × 64 → High rain clouds over Willow Plain** and press **Space**. Drag to orbit and scroll to zoom. Clouds and rain take several simulated minutes to develop.
+The simulation starts paused. Open **Scene → Scene Presets → 128 × 128 × 64 → High rain clouds over Willow Plain** and press **Space**. Drag to orbit and scroll to zoom. Clouds and rain take several simulated minutes to develop.
 
 ## Build options
 
@@ -30,9 +30,9 @@ Use `--no-focus` to open the window without taking keyboard focus. For a single 
 
 ## Scenes and controls
 
-Choose a grid size under **File → Scene Presets** for a ready-made terrain and weather pairing. **Simulation → Weather Presets** changes the weather on the same terrain. Both commands restart the simulation and leave it paused.
+Choose a grid size under **Scene → Scene Presets** for a ready-made terrain and weather pairing. **Simulation → Weather Presets** changes the weather on the same terrain. Both commands restart the simulation and leave it paused.
 
-For more control, choose **File → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → WEATHER Help**.
+For more control, choose **Scene → Choose Scene…** or press **⌘N**. Pick a suggested scene or combine a terrain with any compatible weather preset. Choose **Current terrain** to keep your map. Changes take effect when you click **Load Scene** or **Apply Weather and Restart**. Hover over controls for details or open **Help → WEATHER Help**.
 
 The app starts paused. Press Space to play or pause, Right Arrow to step and R to reset. Choose **View → Orbit Pivot** to set the height above the grid floor (15% by default). Drag to orbit and scroll to zoom. The selected height stays in effect across camera resets and scene changes. Choose **View → Free Flight** or press **F** to toggle free flight. Left-drag to look around, move with WASD and use Q/E to descend or climb. Leaving free flight refocuses on the orbit pivot. Home restores the default orbit view.
 
@@ -41,7 +41,7 @@ Open panels from the macOS menu bar. Each opens in a separate resizable window. 
 | Menu | Windows |
 | --- | --- |
 | Simulation | ⌘1 Playback and elapsed time, ⌘2 Wind and Turbulence, ⌘3 Humidity and Temperature, ⌘4 Surface, Rain and Pressure, ⌘5 Grid and Diagnostics |
-| File | ⌘N Choose Scene, ⌘O Open Terrain, ⌘S Save Terrain |
+| Scene | ⌘N Choose Scene, ⌘O Open Terrain, ⌘S Save Terrain |
 | View | ⌘7 Display and Overlays, ⌘8 Camera, World Wireframe, Cell Wireframe |
 | Window | ⌘6 Scene Chooser, ⌘9 Performance |
 
@@ -59,7 +59,7 @@ Open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, 
 
 Scene presets pair each landscape with a weather profile. Try **Trade clouds over Coral Atoll** for low island clouds, **Showers over Volcanic Isles** for localized rain or **High clouds over Fjord Coast** for clouds above the ridges. Allow several simulated minutes for clouds to develop.
 
-Choose **File → Choose Scene…**, select the terrain and weather, then apply and resume playback. Presets set the starting humidity, temperature and wind conditions. They preserve time of day, surface and rain parameters. Loading a new map with a preset switches back to the 3D cloud view.
+Choose **Scene → Choose Scene…**, select the terrain and weather, then apply and resume playback. Presets set the starting humidity, temperature and wind conditions. They preserve time of day, surface and rain parameters. Loading a new map with a preset switches back to the 3D cloud view.
 
 | Preset | What to look for |
 | --- | --- |
@@ -112,13 +112,13 @@ Water up to 10 mm deep on land darkens the top face and adds a view-dependent sk
 
 ## Terrain files
 
-Use **File → Save Terrain…** to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. To use the generated world, open **File → Choose Scene…**, select **Default terrain**, choose a **Grid size** and **Weather** preset, then click **Load Scene**. Both actions restart the simulation paused.
+Use **Scene → Save Terrain…** to write a gzip-compressed `.gz` file using macOS zlib. **Open Terrain…** opens a map, restarts weather and pauses. Reset keeps the loaded map. To use the generated world, open **Scene → Choose Scene…**, select **Default terrain**, choose a **Grid size** and **Weather** preset, then click **Load Scene**. Both actions restart the simulation paused.
 
 Files store one material ID per cell, including full water cells. Loaded water cells start full. Partial water levels, weather fields, time and settings are excluded. Files must contain both air and solid ground. Loading uses the exact stored dimensions and material IDs. Unsupported sizes are rejected before replacing the current map.
 
 ### Included environments
 
-All eleven landscapes are available at **64 × 64 × 64**, **128 × 128 × 64** and **256 × 256 × 128** cells. Under **File → Choose Scene…**, select a bundled terrain or suggested scene to reveal its grid size selector.
+All eleven landscapes are available at **64 × 64 × 64**, **128 × 128 × 64** and **256 × 256 × 128** cells. Under **Scene → Choose Scene…**, select a bundled terrain or suggested scene to reveal its grid size selector.
 
 The [33 gzip maps](terrain/) include Coral Atoll, Mirror Crater, Mesa Springs, Glacier Pass, Braided Delta, Volcanic Isles, Fjord Coast, Great Rift, Inland Sea, Willow Plain and Silver Steppe. The two plains have one cell of land relief and use a common shoreline layout across sizes. Other size variants sample the original terrain columns at the new horizontal cell centers. This changes horizontal distances while preserving the sampled elevations and water depths.
 

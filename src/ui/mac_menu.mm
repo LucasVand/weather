@@ -91,14 +91,14 @@ void install() {
   [app addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
   [app addItem:NSMenuItem.separatorItem];
   [app addItemWithTitle:@"Quit WEATHER" action:@selector(terminate:) keyEquivalent:@"q"];
-  auto file = menu(@"File", 1);
-  add(file, Terrain, @"Pair an environment with weather, or change only the weather.", @"Choose Scene…", @"n");
-  sceneMenu = presetMenu(file, @"Scene Presets", ScenePreset);
-  [file addItem:NSMenuItem.separatorItem];
-  add(file, Load, @"Replace the terrain with a saved .gz map and pause.", @"Open Terrain…", @"o");
-  add(file, Save, @"Save terrain and initial water cells, without atmospheric data.", @"Save Terrain…", @"s");
-  [file addItem:NSMenuItem.separatorItem];
-  auto close = [file addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
+  auto scene = menu(@"Scene", 1);
+  add(scene, Terrain, @"Pair an environment with weather, or change only the weather.", @"Choose Scene…", @"n");
+  sceneMenu = presetMenu(scene, @"Scene Presets", ScenePreset);
+  [scene addItem:NSMenuItem.separatorItem];
+  add(scene, Load, @"Replace the terrain with a saved .gz map and pause.", @"Open Terrain…", @"o");
+  add(scene, Save, @"Save terrain and initial water cells, without atmospheric data.", @"Save Terrain…", @"s");
+  [scene addItem:NSMenuItem.separatorItem];
+  auto close = [scene addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
   close.target = nil;
 
   auto view = menu(@"View", 2);
