@@ -12,6 +12,14 @@ static void showError(NSString* title, const char* text) {
   [alert runModal];
 }
 
+static NSString* terrainTitle(const std::string& path, GridSize grid) {
+  for (const auto& environment : TerrainFile::environments)
+    if (environment.path(grid) == path)
+      return [NSString stringWithUTF8String:environment.label];
+  auto filename = [NSString stringWithUTF8String:path.c_str()].lastPathComponent;
+  return filename.stringByDeletingPathExtension;
+}
+
 void Application::fileActions() {
   if (std::exchange(toolbar_.exportScreenshot, false)) {
     auto panel = [NSSavePanel savePanel];
@@ -29,6 +37,7 @@ void Application::fileActions() {
   // Commit the weather half of a scene only after its terrain loads successfully.
   const int preset = std::exchange(toolbar_.scenePreset, -1);
   auto hour = std::exchange(toolbar_.sceneHour, std::nullopt);
+  auto window = (__bridge NSWindow*)window_;
   auto& weather = settings_.weather;
   if (action == Action::Generated) {
     action = Action::None;
@@ -37,6 +46,7 @@ void Application::fileActions() {
       return;
     }
     weather.loadedTerrain = false;
+    window.title = @"Default terrain";
   } else {
     const bool save = action == Action::Save;
     action = Action::None;
@@ -71,6 +81,7 @@ void Application::fileActions() {
     if (save || !error.empty())
       return;
     weather.loadedTerrain = true;
+    window.title = terrainTitle(path, settings_.grid);
   }
   if (preset >= 0) {
     WeatherPresets::scenarios[preset].apply(settings_);
