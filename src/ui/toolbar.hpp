@@ -18,6 +18,7 @@ public:
   bool showBounds = false;
   bool showGrid = false;
   int scenePreset = -1;
+  std::optional<float> sceneHour;
   bool initialize(void* window);
   void frame(SimulationSettings& settings, OrbitCamera& camera);
   void recordPerformance(const Performance&, uint64_t now, double frameMs, unsigned steps);

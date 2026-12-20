@@ -161,6 +161,7 @@ struct Interface {
       toolbar->paused = true;
     } else {
       toolbar->scenePreset = preset;
+      toolbar->sceneHour = suggestion ? MacMenu::scenes[suggestion - 1].hour : std::nullopt;
       if (terrain == Default) {
         toolbar->generatedGrid = defaultGrid;
         toolbar->terrainAction = Toolbar::TerrainAction::Generated;

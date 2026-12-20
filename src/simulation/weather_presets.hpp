@@ -72,7 +72,7 @@ struct Scenario {
 enum Preset {
   Default, Clear, Stratus, Convection, MountainCap, ElevatedLayer, RainBand,
   TradeWinds, GlacierWind, FjordLift, CraterInversion, MesaThermals, IslandShowers,
-  RiftWind, LakeMist, DeltaRain, HighRain, Wisps, PresetCount
+  RiftWind, LakeMist, DeltaRain, HighRain, Wisps, CoastalLift, CanyonFog, TropicalStorm, PresetCount
 };
 
 inline constexpr Scenario scenarios[] = {
@@ -119,6 +119,16 @@ inline constexpr Scenario scenarios[] = {
     {"High wisps", "Wind shear stretches a thin humid layer near 4 km above dry lowlands.",
      {50, 44, 40, 63, 98, 59, 32, 25, 20, 18, 16, 15, 15, 15},
      standard, 3, 200, 1, 0.5f, 5100, true, 64, 19, 275, 5000, 1.5f},
+    {"Coastal lift", "Moist westerlies climb the coastal range and dry out on the desert side.",
+     {88, 93, 83, 53, 38, 30, 25, 23, 21, 20, 20, 20, 20, 20}, standard, 9, 270, 0.5f, 0, 1500, false, 32, 5, 270, 4000},
+    {"Canyon fog", "Light winds move humid air through the valleys under a temperature inversion.",
+     {100, 100, 75, 30, 23, 20, 18, 16, 15, 15, 15, 15, 15, 15},
+     {9, 3, 8, -1, -9, -16, -23, -30, -37, -44, -50, -56, -63, -69},
+     4, 210, 0.7f, 2.4f, 1800},
+    {"Tropical storms", "Warm moist inflow converges over the islands. Stronger winds aloft shear rising clouds.",
+     {86, 90, 91, 88, 80, 65, 46, 35, 30, 25, 20, 20, 20, 20},
+     {27, 17, 9, 2, -5, -12, -19, -26, -33, -40, -47, -54, -61, -68},
+     9, 110, 2, 1.2f, 4600, true, 64, 18, 260, 5500, 2.5f},
 };
 static_assert(std::size(scenarios) == PresetCount);
 }

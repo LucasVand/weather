@@ -59,7 +59,7 @@ Open **Simulation → Humidity and Temperature**. Choose Dry, Default or Moist, 
 
 Scene presets pair each landscape with a weather profile. Try **Trade clouds over Coral Atoll** for low island clouds, **Showers over Volcanic Isles** for localized rain or **High clouds over Fjord Coast** for clouds above the ridges. Allow several simulated minutes for clouds to develop.
 
-Choose **Scene → Choose Scene…**, select the terrain and weather, then apply and resume playback. Presets set the starting humidity, temperature and wind conditions. They preserve time of day, surface and rain parameters. Loading a new map with a preset switches back to the 3D cloud view.
+Choose **Scene → Choose Scene…**, select the terrain and weather, then apply and resume playback. Presets set the starting humidity, temperature and wind conditions. Weather-only presets preserve time of day, surface and rain parameters. Three suggested scenes also set the clock when loaded from **Scene → Scene Presets** or the Scene Chooser. Rain Shadow starts at 10:00, Misty Badlands at 07:00 and Storm Archipelago at 13:00. Loading a new map with a preset switches back to the 3D cloud view.
 
 | Preset | What to look for |
 | --- | --- |
@@ -81,6 +81,9 @@ Choose **Scene → Choose Scene…**, select the terrain and weather, then apply
 | Delta rain | Broken showers moving across Braided Delta in changing winds |
 | High rain clouds | Thick cloud above Willow Plain’s meandering river with rain developing beneath it |
 | High wisps | Thin, wind-sheared cloud near 4 km over Silver Steppe’s grassland and lake |
+| Coastal lift | In Rain Shadow, compare the wet western slopes with the drier desert east of the ridge |
+| Canyon fog | In Misty Badlands, look down into branching river valleys for morning fog below the rock spires |
+| Tropical storms | In Storm Archipelago, watch rising clouds spread downwind above the islands and produce showers |
 
 The [presets](src/simulation/weather_presets.hpp) configure air and wind without seeding cloud water. Terrain and elapsed time affect the outcome. Default starts at 68% relative humidity at the world floor. Converging rain band starts at 68%, reaching 90% at 3 km. Low stratus retains its humid surface layer. There is no minimum cloud height.
 
@@ -118,9 +121,9 @@ Files store one material ID per cell, including full water cells. Loaded water c
 
 ### Included environments
 
-All eleven landscapes are available at **64 × 64 × 64**, **128 × 128 × 64** and **256 × 256 × 128** cells. Under **Scene → Choose Scene…**, select a bundled terrain or suggested scene to reveal its grid size selector.
+All fourteen landscapes are available at **64 × 64 × 64**, **128 × 128 × 64** and **256 × 256 × 128** cells. Under **Scene → Choose Scene…**, select a bundled terrain or suggested scene to reveal its grid size selector.
 
-The [33 gzip maps](terrain/) include Coral Atoll, Mirror Crater, Mesa Springs, Glacier Pass, Braided Delta, Volcanic Isles, Fjord Coast, Great Rift, Inland Sea, Willow Plain and Silver Steppe. The two plains have one cell of land relief and use a common shoreline layout across sizes. Other size variants sample the original terrain columns at the new horizontal cell centers. This changes horizontal distances while preserving the sampled elevations and water depths.
+The [42 gzip maps](terrain/) include Coral Atoll, Mirror Crater, Mesa Springs, Glacier Pass, Braided Delta, Volcanic Isles, Fjord Coast, Great Rift, Inland Sea, Willow Plain, Silver Steppe, Rain Shadow, Misty Badlands and Storm Archipelago. The two plains have one cell of land relief. Grid sizes share each landscape’s layout, so larger grids stretch horizontal distances and resolve smaller features.
 
 ### Runtime grid sizes
 

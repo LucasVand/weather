@@ -22,6 +22,7 @@ struct Scene {
   const char* symbol;
   int environment;
   WeatherPresets::Preset weather;
+  std::optional<float> hour = std::nullopt;
 };
 
 // Indices into TerrainFile::environments and WeatherPresets::scenarios.
@@ -37,6 +38,9 @@ inline constexpr Scene scenes[] = {
     {"Mist over Inland Sea", "cloud.fog", 8, WeatherPresets::LakeMist},
     {"High rain clouds over Willow Plain", "cloud.heavyrain", 9, WeatherPresets::HighRain},
     {"Wisps over Silver Steppe", "wind", 10, WeatherPresets::Wisps},
+    {"Rain Shadow", "mountain.2", 11, WeatherPresets::CoastalLift, 10.f},
+    {"Misty Badlands", "sunrise", 12, WeatherPresets::CanyonFog, 7.f},
+    {"Storm Archipelago", "cloud.heavyrain", 13, WeatherPresets::TropicalStorm, 13.f},
 };
 
 void install();

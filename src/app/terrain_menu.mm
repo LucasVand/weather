@@ -19,6 +19,7 @@ void Application::terrainMenu() {
 
   // Commit the weather half of a scene only after its terrain loads successfully.
   const int preset = std::exchange(toolbar_.scenePreset, -1);
+  auto hour = std::exchange(toolbar_.sceneHour, std::nullopt);
   auto& weather = settings_.weather;
   if (action == Action::Generated) {
     action = Action::None;
@@ -63,6 +64,7 @@ void Application::terrainMenu() {
   }
   if (preset >= 0) {
     WeatherPresets::scenarios[preset].apply(settings_);
+    if (hour) weather.hour = *hour;
     weather.overlay = 0;
   }
   settings_.reset = true;
