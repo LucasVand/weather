@@ -2,6 +2,8 @@
 
 A macOS weather simulation built with C++20, Objective-C++, AppKit and Metal-cpp. The default world has 128 × 128 horizontal cells and 64 vertical layers. Each cell spans 100 m and a solver step advances two simulated seconds.
 
+![Clouds casting shadows across snowcapped peaks and green valleys](docs/screenshots/mountain-clouds.png)
+
 ## Quick start
 
 With Xcode, the Metal compiler and CMake installed, run these commands from the repository root.
@@ -13,6 +15,14 @@ cmake --build --preset release -j 4
 ```
 
 The simulation starts paused. Open **Scene → Scene Presets → 128 × 128 × 64 → High rain clouds over Willow Plain** and press **Space**. Drag to orbit and scroll to zoom. Clouds and rain take several simulated minutes to develop.
+
+## Cloud formation
+
+| At startup | After 5 simulated minutes |
+| --- | --- |
+| ![Four rocky peaks above a clear desert floor](docs/screenshots/desert-clear.png) | ![A cloud bank stretching between the desert peaks](docs/screenshots/desert-clouds.png) |
+
+[Browse all 10 screenshots](docs/screenshots)
 
 ## Build options
 
