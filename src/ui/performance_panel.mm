@@ -118,8 +118,6 @@ void Toolbar::performancePanel(NativeForm& f) {
       stage(Stage::Transport, "Atmospheric transport");
       stage(Stage::Divergence, "Divergence");
       stage(Stage::PressureSolve, "Pressure solve / step");
-      stage(Stage::Jacobi, "  Jacobi / iteration");
-      stage(Stage::Multigrid, "  Multigrid / step");
       stage(Stage::Projection, "Projection, outflow, rain");
       stage(Stage::LiquidTiles, "Active liquid tiles");
       stage(Stage::Faces, "Liquid transfers");

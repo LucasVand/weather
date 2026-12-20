@@ -4,7 +4,6 @@
 enum WeatherScale {
   WaterMaterial = 4,
   TerrainMaterialCount = 8,
-  PressureTile = 8,
   CellMetres = 100,
   StepSeconds = 2,
   DefaultWidth = 128,
@@ -16,7 +15,7 @@ enum WeatherScale {
 constant int CellsAcross [[function_constant(0)]];
 constant int CellsHigh [[function_constant(1)]];
 #else
-// Bitmask wrapping, paired pressure tiles and the hierarchy require aligned powers of two.
+// Bitmask wrapping, multigrid and the hierarchy require aligned powers of two.
 struct GridSize {
   int width = DefaultWidth;
   int height = width == 256 ? 128 : DefaultHeight;
@@ -52,7 +51,6 @@ enum WeatherBuffer {
   BufferTerrain = 2,
   BufferParameters = 3,
   BufferPressure = 4,
-  BufferNextPressure = 5,
   BufferDivergence = 6,
   BufferWaterBudget = 7,
   BufferColumnTotals = 8,

@@ -1,6 +1,6 @@
 # Multigrid pressure benchmark
 
-Apple M1, Release build. Run `./build/release/weather_check --pressure` to repeat the Rain Shadow comparison. Each solver starts from the same map and Coastal Lift conditions. The reference uses 16 Jacobi iterations. Multigrid uses one V-cycle with optional refinement disabled.
+Historical Rain Shadow comparison from commit `c7257a2` on an Apple M1, Release build. The current `./build/release/weather_check --pressure` command benchmarks multigrid alone. Each solver starts from the same map and Coastal Lift conditions. The reference uses 16 Jacobi iterations. Multigrid uses one V-cycle with optional refinement disabled.
 
 The table gives the median of three run averages in GPU milliseconds. Each run warms up for 24 steps, then measures 60 single-step command buffers with profiling off. The next 30 steps use Metal timestamps to isolate pressure. The complete step includes volume preparation and excludes drawing. The pressure timestamp excludes the separate divergence and projection passes.
 
@@ -22,6 +22,6 @@ RMS divergence after projection at step 114, in inverse seconds, was lower on ea
 | 128 | 6.6081e-5 | 1.1094e-6 |
 | 256 | 3.0649e-5 | 7.5409e-7 |
 
-A separate regression test compares identical first-step inputs across all eight supported grid shapes. It checks residual agreement with projected divergence, improvement over Jacobi and both branches of optional GPU refinement.
+A separate regression test compared identical first-step inputs across all eight supported grid shapes. The current test checks residual agreement with projected divergence, at least a 50% reduction in divergence and both branches of optional GPU refinement.
 
 In the 640-step humid basin replay both solvers passed the water conservation test. Mean cumulative rain changed from 0.11982 to 0.11141 mm. A smaller pressure error does not establish more realistic precipitation.

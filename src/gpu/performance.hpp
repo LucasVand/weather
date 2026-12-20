@@ -74,7 +74,7 @@ struct PerformanceWindow {
 class StageProfiler {
   struct Pass {
     Stage stage;
-    unsigned start, end, calls;
+    unsigned start, end;
   };
   static constexpr unsigned capacity = 256;
   struct Frame {
@@ -97,7 +97,7 @@ public:
   bool available() const { return frames_.back().buffer && frames_.back().results; }
   void initialize(MTL::Device* device);
   StageProfiler* begin(bool enabled);
-  MTL::ComputeCommandEncoder* compute(MTL::CommandBuffer* command, Stage stage, unsigned calls = 1);
+  MTL::ComputeCommandEncoder* compute(MTL::CommandBuffer* command, Stage stage);
   void render(MTL::RenderPassDescriptor* pass, Stage stage);
   void finish(MTL::CommandBuffer* command);
   void collect();

@@ -57,7 +57,7 @@ private:
   }
 
   // Sampled frames require a fresh set of bindings at each timestamp boundary.
-  void begin(Stage stage, unsigned calls = 1) {
+  void begin(Stage stage) {
     if (encoder && !profile) {
       encoder->popDebugGroup();
       encoder->pushDebugGroup(stageLabel(stage));
@@ -65,7 +65,7 @@ private:
     }
     if (encoder)
       encoder->endEncoding();
-    encoder = profile ? profile->compute(command, stage, calls) : command->computeCommandEncoder();
+    encoder = profile ? profile->compute(command, stage) : command->computeCommandEncoder();
     encoder->setLabel(profile ? stageLabel(stage)
                               : metalLabel("Weather / Simulation and volume preparation"));
     if (!profile)
@@ -137,39 +137,12 @@ private:
     begin(Stage::Divergence);
     encoder->setBuffer(simulation.temporary_.get(), 0, BufferInput);
     dispatch(simulation.divergence_);
-    if (!settings.multigrid) {
-      relaxPressure(settings.iterations);
-      return;
-    }
-    begin(Stage::Multigrid);
+    begin(Stage::PressureSolve);
     simulation.multigrid_.solve(encoder, simulation.walls_.get(), simulation.pressure_.get(),
                                 simulation.scratch_.get(), simulation.divergenceField_.get(),
                                 settings.pressureTolerance);
   }
 
-  void relaxPressure(int iterations) {
-    if (!iterations)
-      return;
-    begin(Stage::Jacobi, iterations);
-    constexpr int edge = PressureTile;
-    const bool paired =
-        simulation.jacobiPair_ &&
-        simulation.jacobiPair_->maxTotalThreadsPerThreadgroup() >= edge * edge * edge;
-    while (iterations > 0) {
-      encoder->setBuffer(simulation.scratch_.get(), 0, BufferNextPressure);
-      if (paired && iterations >= 2) {
-        encoder->setComputePipelineState(simulation.jacobiPair_.get());
-        encoder->setBuffer(simulation.pressure_.get(), 0, BufferPressure);
-        encoder->dispatchThreads(MTL::Size(grid.width, grid.height, grid.width),
-                                 MTL::Size(edge, edge, edge));
-        iterations -= 2;
-      } else {
-        dispatch(simulation.jacobi_);
-        --iterations;
-      }
-      std::swap(simulation.pressure_, simulation.scratch_);
-    }
-  }
   void projectAndMoveWater() {
     begin(Stage::Projection);
     encoder->setBuffer(simulation.temporary_.get(), 0, BufferInput);

@@ -8,8 +8,6 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   initialize_ = makeComputePipeline(device, library, Stage::Initialize, "initializeWeather");
   transport_ = makeComputePipeline(device, library, Stage::Transport, "transport");
   divergence_ = makeComputePipeline(device, library, Stage::Divergence, "divergencePass");
-  jacobi_ = makeComputePipeline(device, library, Stage::Jacobi, "jacobi");
-  jacobiPair_ = makeComputePipeline(device, library, Stage::JacobiPair, "jacobiPair");
   project_ = makeComputePipeline(device, library, Stage::Projection, "projectRain");
   measure_ = makeComputePipeline(device, library, Stage::Diagnostics, "measureWeather");
   totals_ = makeLabeledBuffer(device, "Diagnostics / Column and basin totals",
@@ -24,8 +22,8 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
   temporary_ = buffer("Weather / Transported air before projection", 32);
   terrain_ = makeLabeledBuffer(device, "Weather / Terrain material IDs", cells,
                                MTL::ResourceStorageModeShared);
-  pressure_ = buffer("Pressure / Fine grid A and rain deposits", 4);
-  scratch_ = buffer("Pressure / Fine grid B and rain deposits", 4);
+  pressure_ = buffer("Pressure / Fine pressure", 4);
+  scratch_ = buffer("Pressure / Fine scratch and rain deposits", 4);
   divergenceField_ = buffer("Weather / Velocity divergence", 4);
   budget_ = buffer("Water / Evaporation and precipitation totals", 8);
   liquid_ = buffer("Water / Liquid depth per cell", 4);
@@ -68,7 +66,7 @@ bool Atmosphere::initialize(MTL::Device* device, const GridLibrary& library) {
          liquidFaces_ && moveLiquid_ && remainder_ && liquid_ && flux_ &&
          multigrid_.initialize(device, library) && measure_ &&
          totals_ && initialize_ && transport_ && divergence_ &&
-         jacobi_ && project_ && light_ && hierarchy_.initialize(device, library) && field_ &&
+         project_ && light_ && hierarchy_.initialize(device, library) && field_ &&
          temporary_ && terrain_ && pressure_ && scratch_ && divergenceField_ && budget_ && volume_;
 }
 

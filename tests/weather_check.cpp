@@ -418,18 +418,18 @@ static void checkSunMap(Atmosphere& air, MTL::CommandQueue* queue) {
 static void checkPerformanceWindow() {
   PerformanceWindow history;
   FrameMetrics first{1'000'000'000, 25, 2}, second{4'000'000'000, 10, 1};
-  first.stages[size_t(Stage::Jacobi)].record(3, 3);
-  second.stages[size_t(Stage::Jacobi)].record(5, 1);
+  first.stages[size_t(Stage::PressureSolve)].record(3, 3);
+  second.stages[size_t(Stage::PressureSolve)].record(5, 1);
   history.push(first);
   history.push(second);
   double peak = 0;
   auto totals = history.totals(peak);
-  auto timing = totals.stages[size_t(Stage::Jacobi)];
+  auto timing = totals.stages[size_t(Stage::PressureSolve)];
   require(timing.samples == 4 && timing.mean() == 2, "Stage average must weight individual calls");
   require(peak == 25 && totals.durationMs == 35 && totals.steps == 3, "Invalid frame totals");
   history.push({6'000'000'000, 8, 0});
   totals = history.totals(peak);
-  require(totals.stages[size_t(Stage::Jacobi)].samples == 1 && peak == 10 && totals.steps == 1,
+  require(totals.stages[size_t(Stage::PressureSolve)].samples == 1 && peak == 10 && totals.steps == 1,
           "Five-second window retained expired samples");
   history.seconds = 0.5f;
   totals = history.totals(peak);
@@ -502,10 +502,9 @@ static void checkViews() {
 }
 
 static void checkPressure(Atmosphere& air, MTL::CommandQueue* queue) {
-  auto run = [&](bool multigrid, float tolerance) {
+  auto run = [&](float tolerance) {
     SimulationSettings s{.grid = air.grid(), .diagnosticsEnabled = true};
     WeatherPresets::scenarios[WeatherPresets::CoastalLift].apply(s);
-    s.multigrid = multigrid;
     s.pressureTolerance = tolerance;
     auto reset = queue->commandBuffer();
     air.update(reset, s, 0);
@@ -519,16 +518,16 @@ static void checkPressure(Atmosphere& air, MTL::CommandQueue* queue) {
     require(std::abs(s.metrics.residual - s.metrics.after) < 1e-8, "Pressure residual mismatch");
     return s.metrics;
   };
-  auto jacobi = run(false, 0);
-  auto single = run(true, 0);
-  auto skipped = run(true, 1.f);
-  auto refined = run(true, 1e-10f);
-  require(single.before > 0 && single.before == jacobi.before, "Pressure inputs differ");
-  require(single.after < jacobi.after, "V-cycle did not improve projection");
+  auto single = run(0);
+  auto skipped = run(1.f);
+  auto refined = run(1e-10f);
+  require(single.before > 0 && single.before == skipped.before && single.before == refined.before,
+          "Pressure inputs differ");
+  require(single.after < single.before * 0.5, "V-cycle did not halve divergence");
   require(single.after == skipped.after, "Loose tolerance changed pressure");
   require(refined.after < single.after, "Refinement did not reduce divergence");
-  std::printf("First-step RMS divergence: Jacobi %.3e, V-cycle %.3e, refined %.3e /s\n",
-              jacobi.after, single.after, refined.after);
+  std::printf("First-step RMS divergence: initial %.3e, V-cycle %.3e, refined %.3e /s\n",
+              single.before, single.after, refined.after);
 }
 
 static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
@@ -538,7 +537,6 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
     return;
   auto run = [&](StageProfiler* profile) {
     SimulationSettings settings{.diagnosticsEnabled = true};
-    settings.multigrid = true;
     settings.pressureTolerance = 1e-9f;
     auto reset = queue->commandBuffer();
     reset->setLabel(metalLabel("Profiling / Reset reference state"));
@@ -559,7 +557,6 @@ static void checkProfiling(Atmosphere& air, MTL::CommandQueue* queue) {
   auto sampled = run(profiler.begin(true));
   profiler.collect();
   require(profiler.times[size_t(Stage::LiquidTiles)].samples == 2 &&
-              profiler.times[size_t(Stage::Multigrid)].samples == 2 &&
               profiler.times[size_t(Stage::PressureSolve)].samples == 2 &&
               profiler.times[size_t(Stage::Illumination)].samples == 1 &&
               profiler.times[size_t(Stage::Diagnostics)].mean() > 0,
@@ -756,9 +753,8 @@ static void checkLiquid(const GridLibrary& library, MTL::CommandQueue* queue) {
           "Liquid mass changed");
 }
 
-static void replay(Atmosphere& air, MTL::CommandQueue* queue, bool multigrid) {
+static void replay(Atmosphere& air, MTL::CommandQueue* queue) {
   SimulationSettings settings{.diagnosticsEnabled = true};
-  settings.multigrid = multigrid;
   // Exercise the full water cycle even when the normal profile is dry aloft.
   std::fill_n(settings.weather.humidity, ProfileLevels, 90.f);
   settings.weather.threshold = 0.0001f;
@@ -781,8 +777,8 @@ static void replay(Atmosphere& air, MTL::CommandQueue* queue, bool multigrid) {
     air.collect(settings);
   }
   const auto& stats = settings.metrics;
-  std::printf("%s, 640 steps, %.3f GPU ms/step (40-step batches)\n%s\n",
-              multigrid ? "Multigrid" : "Jacobi", total / 640, settings.diagnostics);
+  std::printf("Multigrid, 640 steps, %.3f GPU ms/step (40-step batches)\n%s\n",
+              total / 640, settings.diagnostics);
   require(stats.basinDepth > 399990, "Lake drained below the rim");
   require(stats.cloud > 0 && stats.rain > 0, "Missing cloud or precipitation");
   // Rain can exceed evaporation in this humid replay.
@@ -875,14 +871,13 @@ static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue, G
 
 // Warm up from the same terrain and forcing, then time simulation-only command buffers.
 // Collect stage timestamps separately so profiling barriers don't affect whole-step time.
-static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSize grid, bool mg) {
+static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSize grid) {
   TerrainFile::Map map;
   require(TerrainFile::load(TerrainFile::environments[11].path(grid), map).empty() &&
           air.installTerrain(map.ids), "Benchmark terrain unavailable");
   SimulationSettings s{.grid = grid, .diagnosticsEnabled = true};
   WeatherPresets::scenarios[WeatherPresets::CoastalLift].apply(s);
   s.weather.loadedTerrain = true;
-  s.multigrid = mg;
   StageProfiler profiler;
   profiler.initialize(queue->device());
   auto run = [&](int steps, bool profile, bool sample) {
@@ -904,8 +899,8 @@ static void benchmarkPressure(Atmosphere& air, MTL::CommandQueue* queue, GridSiz
   for (int i = 0; i < 30; ++i) run(1, true, false);
   run(0, false, true);
   auto stage = [&](Stage id) { return profiler.times[size_t(id)].mean(); };
-  std::printf("%s %d %s step %.3f ms pressure %.3f ms div %.4e -> %.4e /s residual %.4e /s\n",
-      queue->device()->name()->utf8String(), grid.width, mg ? "Multigrid" : "Jacobi",
+  std::printf("%s %d Multigrid step %.3f ms pressure %.3f ms div %.4e -> %.4e /s residual %.4e /s\n",
+      queue->device()->name()->utf8String(), grid.width,
       total / 60, stage(Stage::PressureSolve), s.metrics.before, s.metrics.after, s.metrics.residual);
   std::fflush(stdout);
 }
@@ -930,8 +925,7 @@ int main(int argc, char** argv) try {
       Atmosphere air;
       require(air.initialize(device.get(), GridLibrary(library.get(), grid)), "Cannot initialize benchmark");
       for (int repeat = 0; repeat < 3; ++repeat)
-        for (bool mg : {false, true})
-          benchmarkPressure(air, queue.get(), grid, mg != bool(repeat % 2));
+        benchmarkPressure(air, queue.get(), grid);
     }
     return 0;
   }
@@ -977,8 +971,7 @@ int main(int argc, char** argv) try {
   auto moist = plume(air, queue.get(), 0.9f, true);
   require(dry.cloud == 0 && moist.cloud > 0, "Expected earlier saturation in moist plume");
   std::puts("Rest state and humidity comparison passed");
-  replay(air, queue.get(), false);
-  replay(air, queue.get(), true);
+  replay(air, queue.get());
   return 0;
 } catch (const std::exception& error) {
   std::fprintf(stderr, "%s\n", error.what());

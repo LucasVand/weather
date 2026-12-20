@@ -145,7 +145,7 @@ One executable supports all eight grid sizes. The Scene Chooser lists horizontal
 
 Changing size rebuilds grid-dependent GPU resources and recenters the camera. The first switch to a size can pause briefly while Metal specializes the pipelines. Switching between maps of the same size reuses those pipelines. Large grids increase memory and simulation costs. The largest grid has eight times as many cells as the default.
 
-[GridLibrary](src/gpu/grid_library.hpp) sets width and height as Metal function constants from the same GridSize used for host allocations and dispatches. The power-of-two grid sizes preserve horizontal bitmask wrapping and full pressure tiles. The hierarchy halves all axes until it reaches one layer, so the height cannot exceed the width.
+[GridLibrary](src/gpu/grid_library.hpp) sets width and height as Metal function constants from the same GridSize used for host allocations and dispatches. The power-of-two grid sizes preserve horizontal bitmask wrapping and aligned multigrid levels. The hierarchy halves all axes until it reaches one layer, so the height cannot exceed the width.
 
 Run `ctest --preset release` for the standard suite, including native terrain loading and multiple vertical sizes. For longer solver checks at other horizontal sizes, run `./build/release/weather_check 64` or `./build/release/weather_check 256`.
 
@@ -178,17 +178,17 @@ See the [project audit](docs/Project_Audit.md) for allocation costs, rendering c
 
 - **Physics:** add a kernel under `shaders/simulation` and include it in [weather.metal](shaders/weather.metal). Register its pipeline in `Atmosphere::initialize` and dispatch it in the appropriate step helper. Bind any new resources for both combined and sampled encoders.
 - **Graphics:** register a pipeline in [pipelines.cpp](src/rendering/pipelines.cpp) and select its stage in the renderer. Add the corresponding label in `src/gpu/metal_labels.hpp` and timing row in `src/ui/performance_panel.mm`.
-- **Tests:** add solver and view checks to [weather_check.cpp](tests/weather_check.cpp). Check both pressure solvers when changing the pressure or transport path.
+- **Tests:** add solver and view checks to [weather_check.cpp](tests/weather_check.cpp). Check fixed and adaptive pressure refinement when changing the pressure or transport path.
 
 ## Pressure and convergence
 
-Open **Simulation → Surface, Rain and Pressure** to choose a solver. **Multigrid V-cycle** is the default. It starts with the previous step’s pressure and smooths local errors with weighted Jacobi. Each coarser grid halves all three dimensions until the width reaches eight or the height reaches four. The solver restricts the residual using cell-centered full weighting, solves on the smallest grid, then interpolates corrections back through the hierarchy. Each level caches its terrain boundary masks on reset.
+Open **Simulation → Surface, Rain and Pressure** to adjust the pressure tolerance. The **multigrid V-cycle** starts with the previous step’s pressure and smooths local errors with weighted Jacobi. Each coarser grid halves all three dimensions until the width reaches eight or the height reaches four. The solver restricts the residual using cell-centered full weighting, solves on the smallest grid, then interpolates corrections back through the hierarchy. Each level caches its terrain boundary masks on reset.
 
-**Tolerance** defaults to zero for one V-cycle. A positive setting requests a GPU residual check and one extra cycle if needed. For example, 2 means a target RMS residual of 2 × 10⁻⁶ per second. The two-cycle limit bounds work, so the target is not guaranteed. **Jacobi** keeps the original iteration control for comparison.
+**Tolerance** defaults to zero for one V-cycle. A positive setting requests a GPU residual check and one extra cycle if needed. For example, 2 means a target RMS residual of 2 × 10⁻⁶ per second. The two-cycle limit bounds work, so the target is not guaranteed.
 
 Enable **Run diagnostics** in **Grid and Diagnostics** to compare RMS divergence before and after projection. The pressure residual is the Poisson equation error scaled to divergence units. It should closely track the independently measured post-projection divergence. Smaller values indicate a better pressure solve, though they cannot establish the accuracy of the entire weather model.
 
-Run `./build/release/weather_check --pressure` to compare both solvers on Rain Shadow at each preset size. Each run warms up for 24 steps, times 60 complete simulation steps with GPU sampling off, then profiles pressure for 30 steps. The benchmark repeats three times, reversing the order on the middle run. It excludes rendering.
+Run `./build/release/weather_check --pressure` to benchmark multigrid on Rain Shadow at each preset size. Each run warms up for 24 steps, times 60 complete simulation steps with GPU sampling off, then profiles pressure for 30 steps. The benchmark repeats three times. It excludes rendering.
 
 ## Screenshots and release information
 

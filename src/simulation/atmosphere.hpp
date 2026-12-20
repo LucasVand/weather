@@ -23,7 +23,7 @@ class Atmosphere {
   Multigrid multigrid_;
   VolumeHierarchy hierarchy_;
   Pipeline transmission_, sunMap_;
-  Pipeline initialize_, transport_, divergence_, jacobi_, jacobiPair_, project_, light_, measure_;
+  Pipeline initialize_, transport_, divergence_, project_, light_, measure_;
   Buffer field_, temporary_, terrain_, pressure_, scratch_, divergenceField_, budget_;
   Buffer totals_;
   NS::SharedPtr<MTL::CommandBuffer> measurement_;

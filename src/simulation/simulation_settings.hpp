@@ -42,13 +42,11 @@ struct SimulationSettings {
                             .initialWater = 2.0f,
                             .fullBasin = 1};
   char diagnostics[256] = {};
-  bool multigrid = true;
   float pressureTolerance = 0; // RMS residual in 1/s, zero selects one fixed V-cycle.
   int windSamples = 8;
   int windLayer = 16;
   bool singleWindLayer = false;
   bool windColors = true;
-  int iterations = 16;
   float solarSpeed = 1;
   int stepsPerFrame = 1;
   bool diagnosticsEnabled = false;

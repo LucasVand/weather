@@ -7,8 +7,6 @@ enum class Stage {
   Transport,
   Divergence,
   PressureSolve,
-  Jacobi,
-  Multigrid,
   CoarseWalls,
   Residual,
   Tolerance,
@@ -36,7 +34,6 @@ enum class Stage {
   Grid,
   Bounds,
   SkyLut,
-  JacobiPair,
   Count
 };
 
@@ -64,12 +61,6 @@ inline NS::String* stageLabel(Stage stage) {
     return metalLabel("Atmosphere / Transport, heating and condensation");
   case Stage::Divergence:
     return metalLabel("Pressure / Compute velocity divergence");
-  case Stage::JacobiPair:
-    return metalLabel("Pressure / Two tiled Jacobi iterations");
-  case Stage::Jacobi:
-    return metalLabel("Pressure / Jacobi relaxation");
-  case Stage::Multigrid:
-    return metalLabel("Pressure / Multigrid V-cycle");
   case Stage::CoarseWalls:
     return metalLabel("Pressure / Build coarse boundary masks");
   case Stage::Residual:
@@ -125,7 +116,7 @@ inline NS::String* stageLabel(Stage stage) {
   case Stage::Bounds:
     return metalLabel("Overlay / World bounds and distance ticks");
   case Stage::PressureSolve:
-    return metalLabel("Pressure / Complete solve");
+    return metalLabel("Pressure / Multigrid V-cycle");
   case Stage::Count:
     break;
   }

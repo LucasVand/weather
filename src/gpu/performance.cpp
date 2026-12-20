@@ -47,8 +47,7 @@ StageProfiler* StageProfiler::begin(bool enabled) {
   return this;
 }
 
-MTL::ComputeCommandEncoder* StageProfiler::compute(MTL::CommandBuffer* command, Stage stage,
-                                                   unsigned calls) {
+MTL::ComputeCommandEncoder* StageProfiler::compute(MTL::CommandBuffer* command, Stage stage) {
   auto& frame = frames_[current_];
   if (frame.used + 2 > capacity) {
     frame.overflow = true;
@@ -59,7 +58,7 @@ MTL::ComputeCommandEncoder* StageProfiler::compute(MTL::CommandBuffer* command, 
   a->setSampleBuffer(frame.buffer.get());
   a->setStartOfEncoderSampleIndex(frame.used);
   a->setEndOfEncoderSampleIndex(frame.used + 1);
-  frame.passes.push_back({stage, frame.used, frame.used + 1, calls});
+  frame.passes.push_back({stage, frame.used, frame.used + 1});
   frame.used += 2;
   return command->computeCommandEncoder(desc);
 }
@@ -77,7 +76,7 @@ void StageProfiler::render(MTL::RenderPassDescriptor* pass, Stage stage) {
   attachment->setEndOfVertexSampleIndex(frame.used + 1);
   attachment->setStartOfFragmentSampleIndex(frame.used + 2);
   attachment->setEndOfFragmentSampleIndex(frame.used + 3);
-  frame.passes.push_back({stage, frame.used, frame.used + 3, 1});
+  frame.passes.push_back({stage, frame.used, frame.used + 3});
   frame.used += 4;
 }
 
@@ -106,18 +105,12 @@ void StageProfiler::collect(Frame& frame) {
   if (!ok || !frame.used)
     return;
   auto ticks = static_cast<const uint64_t*>(frame.results->contents());
-  bool pressureValid = true;
-  unsigned pressureSteps = 0;
-  double pressureMs = 0;
   bool complete = !frame.overflow && frame.renderStart < frame.used;
   double simulationMs = 0, renderMs = 0;
   for (auto pass : frame.passes) {
     uint64_t a = ticks[pass.start], b = ticks[pass.end];
-    bool pressure = pass.stage == Stage::Jacobi || pass.stage == Stage::Multigrid;
     if (!a || b <= a || b == MTL::CounterErrorValue) {
       complete = false;
-      if (pressure || pass.stage == Stage::Divergence)
-        pressureValid = false;
       continue;
     }
     uint64_t elapsed = b - a;
@@ -132,21 +125,14 @@ void StageProfiler::collect(Frame& frame) {
         elapsed -= fragmentStart - vertexEnd;
     }
     double ms = double(elapsed) * 1e-6;
-    // Add each encoder once, before deriving per-iteration and pressure averages.
     if (pass.start < frame.renderStart)
       simulationMs += ms;
     else
       renderMs += ms;
-    times[size_t(pass.stage)].record(ms, pass.calls);
-    if (pressure)
-      pressureMs += ms;
-    if (pass.stage == Stage::Divergence)
-      ++pressureSteps;
+    times[size_t(pass.stage)].record(ms);
   }
   if (complete) {
     simulationPerFrame.record(simulationMs);
     renderPerFrame.record(renderMs);
   }
-  if (pressureValid && pressureSteps)
-    times[size_t(Stage::PressureSolve)].record(pressureMs, pressureSteps);
 }

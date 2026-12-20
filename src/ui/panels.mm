@@ -369,7 +369,7 @@ void profiles(Form& f, Interface* ui, SimulationSettings* s) {
   f.note(@"Heights start at the grid floor. LCL assumes lift without mixing and excludes temperature variations. The last point sets the slope through the grid top.", 54);
 }
 
-void physics(Form& f, Interface* ui, SimulationSettings* s) {
+void physics(Form& f, SimulationSettings* s) {
   auto* w = &s->weather;
   f.section(@"Surface and atmosphere");
   f.note(@"These multipliers update live. Use 1 for the default strength or 0 to disable a process.");
@@ -387,19 +387,10 @@ void physics(Form& f, Interface* ui, SimulationSettings* s) {
   f.slider(@"Threshold (g/kg)", w->threshold, 0, 2, 2, @"Cloud water needed before droplets start forming rain.", 1000);
   f.slider(@"Conversion (/s)", w->conversion, 0, .1, 3, @"Fraction of excess cloud water converted to rain per second.");
   f.slider(@"Fall speed (m/s)", w->fallSpeed, 0, 20, 1, @"Downward speed of rain relative to moving air.");
-  f.section(@"Pressure solver");
-  f.choice(@"Method", @[@"Jacobi", @"Multigrid V-cycle"], s->multigrid,
-           @"Multigrid corrects pressure across several spatial scales.", ^(int i) {
-    s->multigrid = i == 1;
-    ui->panels[MacMenu::Physics].dirty = true;
-  });
-  if (s->multigrid) {
-    f.slider(@"Tolerance (10⁻⁶/s)", s->pressureTolerance, 0, 50, 2,
-             @"Run a second cycle if the RMS pressure residual exceeds this value.", 1e6);
-    f.note(@"Zero runs one cycle. A positive tolerance enables a GPU check and up to one extra cycle per step. Lower values demand a smaller residual.", 56);
-  } else {
-    f.slider(@"Pressure iterations", s->iterations, 4, 64, 0, @"More iterations can reduce divergence but increase GPU time.");
-  }
+  f.section(@"Multigrid pressure solver");
+  f.slider(@"Tolerance (10⁻⁶/s)", s->pressureTolerance, 0, 50, 2,
+           @"Run a second cycle if the RMS pressure residual exceeds this value.", 1e6);
+  f.note(@"Zero runs one cycle. A positive tolerance enables a GPU check and up to one extra cycle per step. Lower values demand a smaller residual.", 56);
 }
 
 void display(Form& f, Interface* ui, SimulationSettings* s) {
@@ -439,7 +430,7 @@ void modelGuide(Form& f) {
   f.section(@"Scale and time");
   f.note([NSString stringWithFormat:@"Cells are %d m on each side. One solver step advances %d simulated seconds. A 128 × 128 × 64 grid spans 12.8 × 12.8 km and reaches 6.4 km above the grid floor.", CellMetres, StepSeconds], 60);
   f.section(@"Air and pressure");
-  f.note(@"Wind transports heat and moisture. Buoyancy lifts warmer air. The pressure solve estimates a correction so that air flowing into a cell roughly balances air flowing out (∇ · u ≈ 0). More iterations can reduce the remaining imbalance.", 82);
+  f.note(@"Wind transports heat and moisture. Buoyancy lifts warmer air. The pressure solve estimates a correction so that air flowing into a cell roughly balances air flowing out (∇ · u ≈ 0). A second multigrid cycle can reduce the remaining imbalance.", 82);
   f.section(@"Clouds and rain");
   f.note(@"Relative humidity = 100 × vapor content / saturation content. Rising air cools, lowering the saturation threshold. Excess vapor condenses, releasing heat. Cloud droplets can evaporate or become rain that falls toward the surface.", 84);
   f.section(@"Model limits");
@@ -559,7 +550,7 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
     case MacMenu::Terrain: scenes(f, ui, this, s); break;
     case MacMenu::Wind: wind(f, ui, s); break;
     case MacMenu::Profiles: profiles(f, ui, s); break;
-    case MacMenu::Physics: physics(f, ui, s); break;
+    case MacMenu::Physics: physics(f, s); break;
     case MacMenu::Display: display(f, ui, s); break;
     case MacMenu::Model: modelGuide(f); break;
     case MacMenu::Guide: guide(f); break;
