@@ -1,5 +1,5 @@
 #pragma once
-#include "simulation/weather_parameters.h"
+#include "simulation/wind_profile.hpp"
 
 struct WeatherMetrics {
   double water, cloud, input, rain, drift, before, after, liquid, basinDepth, residual;
@@ -8,6 +8,7 @@ struct WeatherMetrics {
 struct SimulationSettings {
   GridSize grid;
   WeatherMetrics metrics{};
+  WindProfile wind;
   // Keep edits separate until reset so live temperature anomalies retain their reference.
   float startingTemperature[ProfileLevels] = {15,    8.5, 2,     -4.5, -11,   -17.5, -24,
                                               -30.5, -37, -43.5, -50,  -56.5, -63,   -69.5};
@@ -22,11 +23,6 @@ struct SimulationSettings {
                             .surfaceDrag = 1,
                             .surfaceScale = 1,
                             .evaporationScale = 1,
-                            .wind = 5,
-                            .windFrom = 270,
-                            .upperWind = 5,
-                            .upperFrom = 270,
-                            .shearHeight = 0,
                             .mixing = 1,
                             .entrainment = 1,
                             .cooling = 1,

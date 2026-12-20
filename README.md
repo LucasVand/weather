@@ -35,7 +35,7 @@ Terrain files omit the evolving atmosphere. Opening a map starts a new simulatio
 ## Adjust and inspect the weather
 
 - **⌘1** changes how many simulation steps run per frame.
-- **⌘2** adjusts wind speed, direction and convergence.
+- **⌘2** sets wind at four heights. Choose a profile or edit each speed and direction (270° means from the west). Enable convergence to bring winds together and lift air along a line.
 - **⌘3** sets starting humidity and temperature by altitude. Choose **Apply Profiles and Restart** to use your changes.
 - **⌘4** adjusts sunlight, surface heating, rainfall and pressure tolerance.
 - **⌘7** shows overlays such as humidity and vertical wind. Keep **Cloud Volume** on to see where clouds form in rising air.

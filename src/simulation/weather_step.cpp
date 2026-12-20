@@ -11,6 +11,7 @@ class Atmosphere::Update {
   WeatherParameters& w;
   StageProfiler* profile;
   MTL::ComputeCommandEncoder* encoder = nullptr;
+  std::array<WindVector, MaxGridHeight> windByLayer;
 
 public:
   Update(Atmosphere& owner, MTL::CommandBuffer* buffer, SimulationSettings& options,
@@ -30,6 +31,8 @@ public:
       if (sample)
         measure();
     }
+    if (steps)
+      settings.wind.sample(windByLayer.data(), grid);
     for (int i = 0; i < steps; ++i) {
       transport();
       solvePressure();
@@ -115,6 +118,7 @@ private:
   }
   void transport() {
     begin(Stage::Transport);
+    encoder->setBytes(windByLayer.data(), grid.height * sizeof(WindVector), BufferWindProfile);
     encoder->setBuffer(simulation.circulation_.get(), 0, BufferCirculation);
     w.time += float(StepSeconds);
     if (w.cycle)

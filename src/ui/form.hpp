@@ -29,6 +29,7 @@ struct NativeForm {
   NSMutableArray* updates;
   CGFloat y = 12;
   CGFloat width;
+  bool showSliderHints = false;
   NativeForm(NSView* view, NSMutableArray* bindings)
       : doc(view), updates(bindings), width(view.bounds.size.width - 44) {}
 
@@ -124,6 +125,13 @@ struct NativeForm {
   void number(NSString* title, double low, double high, int decimals, NSString* hint,
               double (^get)(void), void (^set)(double), bool logarithmic = false) {
     label(title).toolTip = hint;
+    numberControl(title, low, high, decimals, hint, get, set, 157, width - 157, 74, logarithmic);
+    y += 32;
+  }
+
+  void numberControl(NSString* title, double low, double high, int decimals, NSString* hint,
+                     double (^get)(void), void (^set)(double), CGFloat x, CGFloat span,
+                     CGFloat fieldWidth, bool logarithmic = false, bool fixed = false) {
     auto slider = [NSSlider sliderWithValue:0 minValue:0 maxValue:1 target:nil action:nil];
     auto field = [NSTextField textFieldWithString:@""];
     auto format = [NSNumberFormatter new];
@@ -161,10 +169,12 @@ struct NativeForm {
     });
     [updates addObject:sync];
     sync();
-    place(slider, 157, width - 241, 19);
+    if (span > fieldWidth)
+      place(slider, x, span - fieldWidth - 10, 19, fixed ? NSViewMaxXMargin : NSViewWidthSizable);
     y -= 2;
-    place(field, width - 74, 74, 23, NSViewMinXMargin);
-    y += 34;
+    place(field, x + span - fieldWidth, fieldWidth, 23,
+          fixed ? NSViewMaxXMargin : NSViewMinXMargin);
+    y += 2;
   }
 
   template <typename T>
@@ -180,5 +190,7 @@ struct NativeForm {
           *ptr = T(v / scale);
         },
         log);
+    if (showSliderHints)
+      note(hint, 34);
   }
 };

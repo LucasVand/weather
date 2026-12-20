@@ -1,5 +1,6 @@
 #include "ui/form.hpp"
 #include "ui/profile_editor.hpp"
+#include "ui/wind_editor.hpp"
 #include "ui/toolbar.hpp"
 #include "rendering/orbit_camera.hpp"
 #include "simulation/terrain_file.hpp"
@@ -91,14 +92,18 @@ struct Panel {
   void open(MacMenu::Action id, bool background) {
     if (!window) {
       window = [[NSWindow alloc]
-          initWithContentRect:NSMakeRect(0, 0, id == MacMenu::Profiles ? 568 : 468, 540)
+          initWithContentRect:NSMakeRect(0, 0,
+                                         id == MacMenu::Wind       ? 620
+                                         : id == MacMenu::Profiles ? 568
+                                                                   : 468,
+                                         540)
                     styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                               NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
                       backing:NSBackingStoreBuffered
                         defer:NO];
       window.releasedWhenClosed = NO;
       window.title = str(MacMenu::titles[id]);
-      window.contentMinSize = NSMakeSize(448, 190);
+      window.contentMinSize = NSMakeSize(id == MacMenu::Wind ? 610 : 448, 190);
       [window center];
       [window setFrameAutosaveName:window.title];
       scroll = [[NSScrollView alloc] initWithFrame:window.contentView.bounds];
@@ -124,6 +129,7 @@ struct Panel {
 };
 
 struct Interface {
+  float lastInflow = 4;
   Panel panels[MacMenu::PanelCount];
   WeatherLegend* legend = nil;
   NSButton* play = nil;
@@ -365,53 +371,65 @@ void scenes(Form& f, Interface* ui, Toolbar* toolbar, SimulationSettings* s) {
 
 void wind(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
-  f.section(@"Surface wind");
-  f.note(@"Wind changes take effect gradually. Choose Scene → Choose Scene to start from a "
-         @"complete weather preset.");
-  f.slider(@"Speed (m/s)", w->wind, 0, 18, 1,
-           @"Sets the wind speed near the surface. Terrain and friction can slow it down.");
-  f.slider(@"Wind from (°)", w->windFrom, 0, 360, 0,
-           @"0° is north, 90° east, 180° south and 270° west.");
-  f.note(@"0° north  ·  90° east  ·  180° south  ·  270° west", 20);
-  f.check(@"Wind shear", w->shearHeight > 0,
-          @"Change speed and direction with height, blending up to the upper wind.", ^(bool on) {
-            w->shearHeight = on ? 5000 : 0;
-            ui->panels[MacMenu::Wind].dirty = true;
+  auto panel = &ui->panels[MacMenu::Wind];
+  f.section(@"Wind by altitude");
+  windEditor(f, s);
+  f.section(@"Rising air");
+  f.note(@"Convergence means winds meet from opposite sides and push air upward. If the rising air "
+         @"cools enough, a line of clouds can form. This adds to the wind profile above.",
+         42);
+  f.check(@"Bring winds together along a line", w->convergence > 0,
+          @"Turn on an extra circulation. Air rises along the line and spreads out higher up.",
+          ^(bool on) {
+            if (!on)
+              ui->lastInflow = w->convergence;
+            w->convergence = on ? ui->lastInflow : 0.f;
+            panel->dirty = true;
           });
-  if (w->shearHeight) {
-    f.slider(@"Upper speed (m/s)", w->upperWind, 0, 35, 1,
-             @"Target speed at and above the upper altitude.");
-    f.slider(@"Upper wind from (°)", w->upperFrom, 0, 360, 0,
-             @"Compass direction the upper wind comes from.");
-    f.slider(@"Upper altitude (m)", w->shearHeight, 300, 12800, 0,
-             @"Height above the grid floor where the wind reaches its upper speed.");
+  if (w->convergence > 0) {
+    f.choice(@"Air comes from", @[ @"East and west", @"North and south" ], w->convergenceZ,
+             @"The meeting line runs across the flow. East and west winds meet along a north–south "
+             @"line.",
+             ^(int i) {
+               w->convergenceZ = i;
+               ui->panels[MacMenu::Display].dirty = true;
+               panel->dirty = true;
+             });
+    f.slider(@"Inward speed (m/s)", w->convergence, 0.1, 12, 1,
+             @"Higher speeds push more air toward the line. A stronger background wind can carry "
+             @"air across it.");
+    f.slider(w->convergenceZ ? @"From south (%)" : @"From west (%)", w->convergenceCenter, 0, 100,
+             0, @"Move the meeting line across the map. 50% is the middle.");
+    f.slider(@"Flow depth (m)", w->convergenceDepth, 300, s->grid.height * CellMetres, 0,
+             @"Sets the top of the circulation above the grid floor. The lower half flows inward "
+             @"and the upper half returns outward.");
+    f.slider(@"Response time (s)", w->circulationSeconds, 15, 300, 0,
+             @"Short times pull winds toward this pattern quickly. Long times let terrain and "
+             @"existing winds have more influence.");
+    auto example = f.note(@"", 46);
+    [f.updates addObject:^{
+      example.stringValue = [NSString
+          stringWithFormat:
+              @"The line runs %@, %.0f%% from the %@ edge. Air flows inward below %.0f m and "
+              @"spreads outward up to %.0f m. Shorter response times strengthen this effect.",
+              w->convergenceZ ? @"east–west" : @"north–south", w->convergenceCenter,
+              w->convergenceZ ? @"south" : @"west", w->convergenceDepth / 2, w->convergenceDepth];
+    }];
   }
-  f.section(@"Convergence");
-  f.note(@"Opposing winds meet near the surface and lift moist air. Set inflow to zero to turn off "
-         @"this circulation.");
-  f.slider(@"Inflow (m/s)", w->convergence, 0, 12, 1,
-           @"Strength of the winds blowing toward the center line.");
-  f.choice(@"Flow direction", @[ @"East–west", @"North–south" ], w->convergenceZ,
-           @"Choose the axis along which air moves inward.", ^(int i) {
-             w->convergenceZ = i;
-             ui->panels[MacMenu::Wind].dirty = true;
-           });
-  f.slider(w->convergenceZ ? @"From south (%)" : @"From west (%)", w->convergenceCenter, 0, 100, 0,
-           @"Position of the meeting line. 50% places it in the middle.");
-  f.slider(@"Depth (m)", w->convergenceDepth, 300, s->grid.height * CellMetres, 0,
-           @"Air moves inward below half this height and returns outward above it.");
-  f.slider(@"Response time (s)", w->circulationSeconds, 15, 300, 0,
-           @"Shorter times drive the circulation more strongly.");
-  f.section(@"Thermal turbulence");
-  f.slider(@"Amplitude (°C)", w->turbulence, 0, 2, 2,
-           @"Vary surface heating and introduce small temperature differences on restart.");
+  f.section(@"Uneven heating");
+  f.slider(@"Variation (°C)", w->turbulence, 0, 2, 2,
+           @"Vary heat exchange at the ground. Restart to also vary the initial air temperature "
+           @"below 1.5 km.");
+  f.note(@"Warm patches can start small updrafts. Increase variation for scattered rising air, or "
+         @"set it to zero for uniform heating over the same material.",
+         38);
 }
 
 void profiles(Form& f, Interface* ui, SimulationSettings* s) {
   auto* w = &s->weather;
   f.section(@"Starting atmosphere");
-  f.note(@"Drag points horizontally. The purple line marks the lifting condensation level (LCL) "
-         @"for the selected parcel.",
+  f.note(@"Drag points sideways. The purple line estimates where rising air cools enough to form "
+         @"cloud (LCL). Apply to restart.",
          38);
   profileEditor(f, *s);
   f.button(
@@ -421,6 +439,9 @@ void profiles(Form& f, Interface* ui, SimulationSettings* s) {
       },
       true);
   f.section(@"Starting profiles");
+  f.note(@"At 100% relative humidity the air is saturated. A moist layer needs less cooling to "
+         @"form cloud. Dry layers help clouds evaporate.",
+         50);
   f.choice(@"Humidity profile", @[ @"Choose…", @"Dry", @"Default", @"Moist", @"Elevated moisture" ],
            0, @"Replace all humidity levels before restarting.", ^(int i) {
              if (i <= 0)
@@ -435,6 +456,9 @@ void profiles(Form& f, Interface* ui, SimulationSettings* s) {
              std::copy_n(profile.begin(), ProfileLevels, w->humidity);
              ui->panels[MacMenu::Profiles].dirty = true;
            });
+  f.note(@"Convective air gets colder quickly with height, helping warm air rise. A stable layer "
+         @"slows rising air and limits cloud growth.",
+         50);
   f.choice(@"Temperature profile", @[ @"Choose…", @"Standard", @"Convective", @"Stable lower air" ],
            0, @"Convective air cools faster with altitude, making it easier for warm air to rise.",
            ^(int i) {
@@ -447,6 +471,7 @@ void profiles(Form& f, Interface* ui, SimulationSettings* s) {
              std::copy_n(profile.begin(), ProfileLevels, s->startingTemperature);
              ui->panels[MacMenu::Profiles].dirty = true;
            });
+  f.showSliderHints = true;
   f.slider(@"Variation aloft (°C)", w->upperVariation, 0, 3, 1,
            @"Add warm and cool patches above 1.8 km at restart, keeping the same amount of water "
            @"vapor.");
@@ -457,20 +482,25 @@ void profiles(Form& f, Interface* ui, SimulationSettings* s) {
 
 void physics(Form& f, SimulationSettings* s) {
   auto* w = &s->weather;
+  f.showSliderHints = true;
   f.section(@"Surface and atmosphere");
   f.note(
       @"These multipliers update live. Use 1 for the default strength or 0 to disable a process.");
   f.slider(@"Surface drag", w->surfaceDrag, 0, 3, 2,
-           @"How strongly the ground slows nearby winds.");
-  f.slider(@"Surface energy", w->surfaceScale, 0, 2, 2,
-           @"How much solar heating the terrain transfers to the air.");
+           @"Higher drag slows winds near the ground, especially over rough terrain.");
+  f.slider(
+      @"Surface energy", w->surfaceScale, 0, 2, 2,
+      @"Controls heat and moisture exchange with the ground. Zero also stops surface evaporation.");
   f.slider(@"Evaporation", w->evaporationScale, 0, 3, 2,
-           @"How quickly available liquid water becomes vapor.");
+           @"Higher values turn available water into vapor faster, cooling the surface air.");
   f.slider(@"Boundary mixing", w->mixing, 0, 2, 2,
-           @"Mix heat and moisture vertically near the ground.");
+           @"Spreads heat and moisture between lower layers. More mixing smooths sharp changes "
+           @"with height.");
   f.slider(@"Cloud entrainment", w->entrainment, 0, 2, 2,
            @"Mix surrounding air into clouds, which can dry their edges.");
-  f.slider(@"Air cooling", w->cooling, 0, 2, 2, @"Strength of cooling in the atmosphere.");
+  f.slider(@"Air cooling", w->cooling, 0, 2, 2,
+           @"Increases cooling in clear air and at exposed cloud tops. Cooler air reaches "
+           @"saturation sooner.");
   f.section(@"Sunlight");
   f.slider(@"Local hour", w->hour, 0, 24, 2,
            @"Time of day in decimal hours. 12 is noon, 18.5 is 6:30 PM.");
@@ -479,17 +509,22 @@ void physics(Form& f, SimulationSettings* s) {
             w->cycle = v;
           });
   f.slider(@"Solar speed (×)", s->solarSpeed, 1, 240, 1,
-           @"Speed of the daylight cycle relative to simulated time.", 1, true);
+           @"At 60×, one simulated minute moves the sun by an hour. Wind and rain keep their usual "
+           @"speed.",
+           1, true);
   f.section(@"Rain");
   f.slider(@"Threshold (g/kg)", w->threshold, 0, 2, 2,
-           @"Cloud water needed before droplets start forming rain.", 1000);
+           @"Raise this to keep more water in clouds before rain starts. Units are grams of cloud "
+           @"water per kilogram of air.",
+           1000);
   f.slider(@"Conversion (/s)", w->conversion, 0, .1, 3,
-           @"Fraction of excess cloud water converted to rain per second.");
+           @"At 0.020, 2% of the water above the threshold becomes rain each second.");
   f.slider(@"Fall speed (m/s)", w->fallSpeed, 0, 20, 1,
-           @"Downward speed of rain relative to moving air.");
+           @"Rain falls relative to the wind. Slower drops have more time to evaporate before "
+           @"reaching the ground.");
   f.section(@"Multigrid pressure solver");
   f.slider(@"Tolerance (10⁻⁶/s)", s->pressureTolerance, 0, 50, 2,
-           @"Run a second cycle if the RMS pressure residual exceeds this value.", 1e6);
+           @"Controls how closely the solver balances air flowing into and out of each cell.", 1e6);
   f.note(@"Zero runs one cycle. A positive tolerance enables a GPU check and up to one extra cycle "
          @"per step. Lower values demand a smaller residual.",
          56);
@@ -541,9 +576,11 @@ void display(Form& f, Interface* ui, SimulationSettings* s) {
                            : @"Cyan points east and orange points west.",
            22);
   }
+  f.showSliderHints = true;
   f.section(@"Clouds");
   f.slider(@"Extinction (m²/kg)", w->extinction, 1, 150, 1,
-           @"How much sunlight cloud droplets block per unit mass.");
+           @"Higher values make clouds look thicker and block more light for the same amount of "
+           @"cloud water.");
 }
 
 void modelGuide(Form& f) {
@@ -769,8 +806,10 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
         play.title = paused ? @"Play" : @"Pause";
         step.enabled = paused;
       }];
-      f.slider(@"Steps per frame", s->stepsPerFrame, 1, 4, 0,
-               @"Run more solver steps per rendered frame at the cost of frame rate.");
+      f.showSliderHints = true;
+      f.slider(
+          @"Steps per frame", s->stepsPerFrame, 1, 4, 0,
+          @"Each step advances two simulated seconds. More steps per frame can reduce frame rate.");
       f.button(@"Restart", @"Reset the simulation on this terrain and apply starting profiles.", ^{
         s->reset = true;
       });
@@ -790,6 +829,9 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
               ^(bool on) {
                 s->diagnosticsEnabled = on;
               });
+      f.note(@"Drift tracks changes in total water. Divergence measures local imbalance between "
+             @"incoming and outgoing air.",
+             50);
       auto data = f.note(@"", 190);
       [f.updates addObject:^{
         data.stringValue = s->diagnosticsEnabled
@@ -807,9 +849,12 @@ void Toolbar::frame(SimulationSettings& settings, OrbitCamera& camera) {
     bool first = !scroll.documentView;
     scroll.documentView = doc;
     if (first)
-      [panel.window setContentSize:NSMakeSize(panel.window.contentView.bounds.size.width,
-                                              std::clamp(f.y + 16, 190.,
-                                                         i == MacMenu::Profiles ? 760. : 620.))];
+      [panel.window
+          setContentSize:NSMakeSize(panel.window.contentView.bounds.size.width,
+                                    std::clamp(f.y + 16, 190.,
+                                               (i == MacMenu::Profiles || i == MacMenu::Wind)
+                                                   ? 760.
+                                                   : 620.))];
     [scroll.contentView scrollToPoint:origin];
     panel.refresh();
   }

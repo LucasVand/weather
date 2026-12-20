@@ -102,6 +102,44 @@ static void checkHierarchy(const GridLibrary& library, MTL::CommandQueue* queue)
 }
 
 // Read sunlight from the same RGBA16Float texture sampled by the renderer.
+static void checkWindProfiles() {
+  std::array<WindVector, MaxGridHeight> samples;
+  auto wind = WindProfile::uniform(10, 350, {});
+  wind.levels[1] = {1100, 10, 10};
+  wind.sample(samples.data(), {});
+  require(std::abs(samples[5].east) < 1e-4f && samples[5].north < -9.8f,
+          "Wind bearings must blend across north");
+  wind.levels[0].from = 90;
+  wind.levels[1].from = 270;
+  wind.sample(samples.data(), {});
+  require(std::hypot(samples[5].east, samples[5].north) < 1e-4f,
+          "Opposing winds should cancel halfway between levels");
+  for (auto grid : TerrainFile::presetGrids) {
+    for (const auto& preset : WindPresets::choices) {
+      auto profile = preset.profile(grid);
+      profile.setHeight(1, 99999, grid);
+      profile.setHeight(2, 0, grid);
+      require(profile.levels.back().metres <= grid.height * CellMetres, "Wind above grid");
+      for (int i = 1; i < 4; ++i)
+        require(profile.levels[i].metres >= profile.levels[i - 1].metres + CellMetres,
+                "Wind levels overlap");
+    }
+    for (const auto& scene : WeatherPresets::scenarios) {
+      scene.windProfile(grid).sample(samples.data(), grid);
+      auto low = WindLevel{0, scene.wind, scene.from}.velocity();
+      auto high = WindLevel{0, scene.upperWind, scene.upperFrom}.velocity();
+      for (int y = 0; y < grid.height; ++y) {
+        float t = scene.shearHeight > 0
+                      ? std::min(1.f, (y + .5f) * float(CellMetres) / scene.shearHeight)
+                      : 0;
+        require(std::abs(samples[y].east - std::lerp(low.east, high.east, t)) < 1e-4f &&
+                    std::abs(samples[y].north - std::lerp(low.north, high.north, t)) < 1e-4f,
+                "Weather scenario wind changed");
+      }
+    }
+  }
+}
+
 static void checkWeatherPresets() {
   SimulationSettings settings;
   settings.weather.loadedTerrain = 1;
@@ -185,7 +223,7 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   w.loadedTerrain = 1;
   w.cycle = 0;
   w.hour = 12;
-  w.windFrom = 180;
+  settings.wind = WindProfile::uniform(5, 180, settings.grid);
   w.humidity[0] = 80;
   w.humidity[1] = 40;
   auto index = [](int x, int y, int z) { return x + 64 * (y + 32 * z); };
@@ -228,7 +266,7 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
           "Southerly wind must ramp toward north");
   require(skin(32) > start && skin(32) > skin(8) && skin(32) > skin(16) && skin(32) > skin(24),
           "Sunlit sand must warm faster than shaded sand, water and snow");
-  w.windFrom = 270;
+  settings.wind = WindProfile::uniform(5, 270, settings.grid);
   update(1);
   require(probe[0] > 0, "Live westerly wind change must accelerate air eastward");
   settings.reset = true;
@@ -237,10 +275,8 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   require(skin(32) < start, "Surface should cool at night after reset");
 
   // Wind shear blends vectors rather than interpolating bearings through south.
-  w.windFrom = 90;
-  w.upperFrom = 270;
-  w.upperWind = w.wind;
-  w.shearHeight = 2000;
+  settings.wind = WindProfile::uniform(5, 90, settings.grid);
+  settings.wind.levels[2].from = settings.wind.levels[3].from = 270;
   w.cooling = 1;
   settings.reset = true;
   update(0);
@@ -248,7 +284,7 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
   update(1);
   require(probe[0] < 0 && data[8 * index(32, 25, 32)] > 0, "Wind reversal with height failed");
   require(probe[4] < beforeCooling, "Clear air did not cool");
-  w.cooling = w.shearHeight = 0;
+  w.cooling = 0;
 
   // Remove the blocker and all surface forcing to isolate the air dynamics.
   std::fill(ids.begin(), ids.end(), 0);
@@ -256,7 +292,8 @@ static void checkConditions(MTL::Library* library, MTL::CommandQueue* queue) {
     for (int x = 0; x < 64; ++x)
       ids[index(x, 0, z)] = 2;
   require(air.installTerrain(ids), "Flat terrain upload failed");
-  w.wind = w.surfaceScale = 0;
+  settings.wind = WindProfile::uniform(0, 270, settings.grid);
+  w.surfaceScale = 0;
   settings.startingTemperature[0] = 20;
   settings.startingTemperature[1] = 10;
   settings.reset = true;
@@ -828,7 +865,7 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
                             bool forced) {
   SimulationSettings settings{.diagnosticsEnabled = true};
   settings.weather.fullBasin = 0;
-  settings.weather.wind = forced ? 5 : 0;
+  settings.wind = WindProfile::uniform(forced ? 5 : 0, 270, air.grid());
   std::fill_n(settings.weather.humidity, ProfileLevels, humidity * 100.f);
   if (!forced)
     settings.weather.cooling = settings.weather.evaporationScale = settings.weather.surfaceScale =
@@ -973,6 +1010,7 @@ int main(int argc, char** argv) try {
   require(air.initialize(device.get(), shaders), "Atmosphere initialization failed");
   checkTerrainFile(air, queue.get());
   checkHierarchy(shaders, queue.get());
+  checkWindProfiles();
   checkWeatherPresets();
   checkCondensationLevel();
   checkCirculation(shaders, queue.get());

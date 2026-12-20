@@ -31,7 +31,7 @@ enum Action {
   WeatherPreset
 };
 inline constexpr const char* titles[PanelCount] = {"Playback",
-                                                   "Wind and Turbulence",
+                                                   "Wind Profiles",
                                                    "Humidity and Temperature",
                                                    "Surface, Rain and Pressure",
                                                    "Grid and Diagnostics",

@@ -42,13 +42,35 @@ struct Scenario {
     return std::min(depth, float(grid.height * CellMetres));
   }
 
+  // Preserve the linear shear of existing weather scenarios, including
+  // profiles whose upper target sits above a shallow grid.
+  WindProfile windProfile(GridSize grid) const {
+    auto profile = WindProfile::uniform(wind, from, grid);
+    if (shearHeight <= 0)
+      return profile;
+    const auto low = profile.levels.front().velocity();
+    const auto high = WindLevel{0, upperWind, upperFrom}.velocity();
+    const int top = std::min(int(shearHeight), grid.height * CellMetres);
+    profile.levels.back().metres = top;
+    profile.fit(grid);
+    for (int i = 1; i < 4; ++i) {
+      auto& level = profile.levels[i];
+      const float t = level.metres / shearHeight;
+      const float x = std::lerp(low.east, high.east, t);
+      const float z = std::lerp(low.north, high.north, t);
+      level.speed = std::hypot(x, z);
+      level.from = std::atan2(-x, -z) * 180 / std::numbers::pi_v<float>;
+      if (level.from < 0)
+        level.from += 360;
+    }
+    return profile;
+  }
+
   bool matches(const SimulationSettings& settings) const {
     const auto& w = settings.weather;
     return w.circulationSeconds == defaults.weather.circulationSeconds &&
-           w.shearHeight == shearHeight && w.upperVariation == upperVariation &&
-           (shearHeight == 0 || (w.upperWind == upperWind && w.upperFrom == upperFrom)) &&
-           w.wind == wind && w.windFrom == from && w.turbulence == turbulence &&
-           w.convergence == inflow && w.convergenceCenter == 50 &&
+           settings.wind == windProfile(settings.grid) && w.upperVariation == upperVariation &&
+           w.turbulence == turbulence && w.convergence == inflow && w.convergenceCenter == 50 &&
            w.convergenceDepth == inflowDepth(settings.grid) && w.convergenceZ == northSouth &&
            std::equal(humidity.begin(), humidity.end(), w.humidity) &&
            std::equal(temperature.begin(), temperature.end(), settings.startingTemperature);
@@ -58,12 +80,8 @@ struct Scenario {
     auto& w = settings.weather;
     std::copy(humidity.begin(), humidity.end(), w.humidity);
     std::copy(temperature.begin(), temperature.end(), settings.startingTemperature);
-    w.upperWind = upperWind;
-    w.upperFrom = upperFrom;
-    w.shearHeight = shearHeight;
+    settings.wind = windProfile(settings.grid);
     w.upperVariation = upperVariation;
-    w.wind = wind;
-    w.windFrom = from;
     w.turbulence = turbulence;
     w.circulationSeconds = defaults.weather.circulationSeconds;
     w.convergence = inflow;
@@ -99,7 +117,8 @@ enum Preset {
 };
 
 inline constexpr Scenario scenarios[] = {
-    {"Default", "Westerly winds lift moist air over the hills, forming clouds below a drier upper layer."},
+    {"Default",
+     "Westerly winds lift moist air over the hills, forming clouds below a drier upper layer."},
     {"Clear and dry",
      "Dry, stable air with a light breeze. A baseline for clear skies.",
      {48, 42, 35, 30, 26, 23, 20, 18, 16, 15, 15, 15, 15, 15},

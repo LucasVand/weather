@@ -8,6 +8,7 @@ enum WeatherScale {
   StepSeconds = 2,
   DefaultWidth = 128,
   DefaultHeight = 64,
+  MaxGridHeight = 128,
   CellsPerKm = 1000 / CellMetres
 };
 
@@ -23,7 +24,7 @@ struct GridSize {
   constexpr int cells() const { return width * height * width; }
   constexpr bool supported() const {
     return (width == 64 || width == 128 || width == 256) &&
-           (height == 32 || height == 64 || height == 128) && height <= width;
+           (height == 32 || height == 64 || height == MaxGridHeight) && height <= width;
   }
 };
 #endif
@@ -51,6 +52,7 @@ enum WeatherBuffer {
   BufferTerrain = 2,
   BufferParameters = 3,
   BufferPressure = 4,
+  BufferWindProfile = 5,
   BufferDivergence = 6,
   BufferWaterBudget = 7,
   BufferColumnTotals = 8,
@@ -86,8 +88,7 @@ struct WeatherParameters {
   float turbulence, upperVariation, convergence, convergenceCenter, convergenceDepth;
   int convergenceZ;
   float circulationSeconds, surfaceDrag;
-  float surfaceScale, evaporationScale, wind, windFrom;
-  float upperWind, upperFrom, shearHeight;
+  float surfaceScale, evaporationScale;
   float mixing, entrainment, cooling;
   float threshold, conversion, fallSpeed, hour;
   float extinction, time;

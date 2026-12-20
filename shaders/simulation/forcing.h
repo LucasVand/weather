@@ -10,18 +10,8 @@ float thermalPattern(int3 p, constant WeatherParameters& w) {
          0.20 * cos(11 * q.x + 4 * q.y + 0.7 * t);
 }
 
-float2 windVector(float speed, float bearing) {
-  float angle = bearing * (M_PI_F / 180);
-  return -speed * float2(sin(angle), cos(angle));
-}
-
-float3 forcedWind(float3 velocity, int3 p, device const float2* field,
+float3 forcedWind(float3 velocity, int3 p, float2 background, device const float2* field,
                   constant WeatherParameters& w) {
-  float2 background = windVector(w.wind, w.windFrom);
-  if (w.shearHeight > 0)
-    background = mix(background, windVector(w.upperWind, w.upperFrom),
-                     saturate((p.y + 0.5) * dx / w.shearHeight));
-
   float3 result = velocity;
   result.xz = mix(velocity.xz, background, 1 - exp(-dt / 180.0));
   if (w.convergence > 0 && p.y * dx < w.convergenceDepth) {

@@ -76,6 +76,7 @@ float3 transportWater(device const Parcel* field, int3 p) {
 }
 
 kernel void transport(device const float2* circulation [[buffer(BufferCirculation)]],
+                      constant float2* wind [[buffer(BufferWindProfile)]],
                       device float* surface [[buffer(BufferSurfaceTemperature)]],
                       texture3d<float, access::read> volume [[texture(0)]],
                       device const AirLayer* layers [[buffer(BufferLayers)]],
@@ -137,7 +138,7 @@ kernel void transport(device const float2* circulation [[buffer(BufferCirculatio
   float rain = max(0.0, a.water.z - w.threshold) * saturate(dt * w.conversion);
   a.water.z -= rain;
   a.water.w += rain;
-  a.flow = forcedWind(a.flow, p, circulation, w);
+  a.flow = forcedWind(a.flow, p, wind[p.y], circulation, w);
   // Virtual-temperature buoyancy relative to the undisturbed moist profile.
   float referenceVapour = layer.referenceVapour;
   float buoyancy =

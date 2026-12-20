@@ -61,6 +61,7 @@ bool Application::configureGrid(GridSize grid, std::span<const uint8_t> terrain)
   world_ = bounds;
   camera_ = OrbitCamera(world_, camera_.pivotPercent());
   settings_.grid = grid;
+  settings_.wind.fit(grid);
   settings_.windLayer = std::min(settings_.windLayer, grid.height - 1);
   settings_.weather.convergenceDepth =
       std::min(settings_.weather.convergenceDepth, float(grid.height * CellMetres));

@@ -170,7 +170,7 @@ void install() {
       @"r");
   [sim addItem:NSMenuItem.separatorItem];
   weatherMenu = presetMenu(sim, @"Weather Presets", WeatherPreset);
-  add(sim, Wind, @"Adjust surface winds, wind shear and converging airflows.", nil, @"2");
+  add(sim, Wind, @"Set wind at four heights and choose where winds meet and lift air.", nil, @"2");
   add(sim, Profiles, @"Set starting humidity and temperature by altitude.", nil, @"3");
   add(sim, Physics, @"Tune surface exchange, sunlight, precipitation and solver accuracy.", nil,
       @"4");
