@@ -31,14 +31,25 @@ kernel void initializeWeather(device const AirLayer* layers [[buffer(BufferLayer
     // The imported grid is immutable, so adjacent cells are safe to read here.
     liquid[i] = ground[i] == Water ? capacity : 0;
   } else {
-    float2 point = float2(q.xz);
-    int height = surfaceHeight(point);
+    float2 point = q.xz * (128.0 / CellsAcross);
+    float scale = terrainScale();
+    float referenceHeight = surfaceHeight(point);
+    int lakeLevel = int(round(referenceLakeLevel * scale));
+    int height = int(floor(referenceHeight * scale));
+    // Preserve shallow shoreline cells and keep the material bands aligned.
+    if (referenceHeight < referenceLakeLevel)
+      height = min(height, lakeLevel - 1);
+    else
+      height = max(height, lakeLevel);
     int depth = height - p.y;
-    ground[i] = terrainMaterial(point, height, depth);
+    ground[i] = terrainMaterial(point, int(referenceHeight), depth / scale);
     if (w.fullBasin)
       liquid[i] = depth < 0 && p.y <= lakeLevel ? capacity : 0;
     else
-      liquid[i] = depth == -1 && height >= lakeLevel && height < lakeLevel + 4 ? w.initialWater : 0;
+      liquid[i] = depth == -1 && referenceHeight >= referenceLakeLevel &&
+                          referenceHeight < referenceLakeLevel + 4
+                      ? w.initialWater
+                      : 0;
     if (liquid[i] >= capacity)
       ground[i] = Water;
   }

@@ -3,7 +3,11 @@
 
 // Horizontal coordinates are in cells. Keep the borders level where the
 // weather grid wraps and both lakes at a common spill elevation.
-constant int lakeLevel = 4;
+constant int referenceLakeLevel = 4;
+
+// Scale relief with the footprint. On unusually shallow custom grids, fit
+// the whole range beneath the lid instead of clipping the peaks flat.
+float terrainScale() { return min(CellsAcross / 128.0, (CellsHigh - 2) / 48.0); }
 
 float terrainHash(uint2 p) {
   uint h = p.x * 1597334677u + p.y * 3812015801u;
@@ -23,8 +27,7 @@ float peak(float2 p, float2 center, float2 radii) {
   return max(0.0, 1.0 - length((p - center) / radii));
 }
 
-int surfaceHeight(float2 p) {
-  p *= 128.0 / CellsAcross;
+float surfaceHeight(float2 p) {
   float2 edge = min(p, 128.0 - p);
   float fade = smoothstep(1.0, 14.0, min(edge.x, edge.y));
   float detail = relief(p / 7.0) + 0.45 * relief(p / 3.0);
@@ -37,7 +40,7 @@ int surfaceHeight(float2 p) {
   range = max(range, 16 * peak(warped, float2(19, 81), float2(18, 28)));
   range = max(range, 12 * peak(warped, float2(39, 106), float2(27, 19)));
   float hills = 3 + 5 * relief(p / 19) + 2 * detail;
-  float land = lakeLevel + 2 + fade * max(0.0, hills + range * (1 + 0.25 * detail));
+  float land = referenceLakeLevel + 2 + fade * max(0.0, hills + range * (1 + 0.25 * detail));
 
   // Negative shore distance marks the lake beds and the connecting channel.
   float upper = (length((warped - float2(30, 38)) / float2(17, 22)) - 1) * 16;
@@ -50,20 +53,20 @@ int surfaceHeight(float2 p) {
     shore = min(shore, channel);
   float island = length((p - float2(26, 35)) / float2(5, 7));
   shore = max(shore, (1 - island) * 6 + detail);
-  float bank = lakeLevel + shore * 0.64;
+  float bank = referenceLakeLevel + shore * 0.64;
   float height = mix(bank, land, smoothstep(1.0, 11.0, shore));
-  return clamp(int(floor(height)), 0, min(48, CellsHigh - 2));
+  return clamp(height, 0.0, 48.0);
 }
 
-uchar terrainMaterial(float2 p, int height, int depth) {
+uchar terrainMaterial(float2 p, int height, float depth) {
   if (depth < 0)
     return Air;
   if (depth > 0)
     return depth > 3 || height > 15 ? Rock : Soil;
   float variation = relief(p / 5) + 0.35 * relief(p / 2);
-  if (height < lakeLevel)
+  if (height < referenceLakeLevel)
     return Soil;
-  if (height <= lakeLevel + 1)
+  if (height <= referenceLakeLevel + 1)
     return Sand;
   if (height + 5 * variation >= 24)
     return Snow;

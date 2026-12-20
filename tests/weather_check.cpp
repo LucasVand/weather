@@ -657,6 +657,9 @@ static void checkTerrainFile(Atmosphere& air, MTL::CommandQueue* queue) {
   const double liquid = settings.metrics.liquid;
   auto bytes = static_cast<const uint8_t*>(air.terrain()->contents());
   std::vector<uint8_t> original(bytes, bytes + air.grid().cells());
+  if (air.grid().height >= air.grid().width / 2)
+    require(settings.metrics.basinDepth == 400000.0 * air.grid().width / double(DefaultWidth),
+            "Twin Lakes depth did not scale with terrain width");
   auto edited = original;
   edited.back() = 3; // A rock at the ceiling distinguishes import from regeneration.
   std::string dir = (std::filesystem::temp_directory_path() / "weather-XXXXXX").string();
@@ -843,7 +846,8 @@ static void replay(Atmosphere& air, MTL::CommandQueue* queue) {
   air.collect(settings);
   require(settings.metrics.water > 0 && settings.metrics.cloud == 0 && settings.metrics.rain == 0,
           "Expected clear air with water vapour at reset");
-  require(settings.metrics.basinDepth == 400000, "Basin must start full");
+  const double fullDepth = 400000.0 * air.grid().width / double(DefaultWidth);
+  require(settings.metrics.basinDepth == fullDepth, "Basin must start full");
   double startLiquid = settings.metrics.liquid;
   settings.reset = false;
   double total = 0;
@@ -857,7 +861,7 @@ static void replay(Atmosphere& air, MTL::CommandQueue* queue) {
   const auto& stats = settings.metrics;
   std::printf("Multigrid, 640 steps, %.3f GPU ms/step (40-step batches)\n%s\n", total / 640,
               settings.diagnostics);
-  require(stats.basinDepth > 399990, "Lake drained below the rim");
+  require(stats.basinDepth > fullDepth - 10, "Lake drained below the rim");
   require(stats.cloud > 0 && stats.rain > 0, "Missing cloud or precipitation");
   // Rain can exceed evaporation in this humid replay.
   require(stats.input > 0 && stats.liquid - stats.rain < startLiquid,
@@ -914,6 +918,14 @@ static WeatherMetrics plume(Atmosphere& air, MTL::CommandQueue* queue, float hum
   return settings.metrics;
 }
 
+static int peakHeight(const TerrainFile::Map& map) {
+  int peak = 0;
+  for (size_t i = 0; i < map.ids.size(); ++i)
+    if (map.ids[i] && map.ids[i] != WaterMaterial)
+      peak = std::max(peak, int(i / map.grid.width % map.grid.height) + 1);
+  return peak;
+}
+
 static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue, GridSize grid) {
   Atmosphere air;
   for (const auto& environment : TerrainFile::environments) {
@@ -922,6 +934,15 @@ static void checkEnvironments(MTL::Library* library, MTL::CommandQueue* queue, G
     if (!error.empty())
       throw std::runtime_error(std::string(environment.label) + ": " + error);
     require(map.grid == grid, "Environment was resized");
+    if (grid.width != DefaultWidth) {
+      TerrainFile::Map reference;
+      require(TerrainFile::load(environment.path({}), reference).empty(),
+              "Missing reference terrain");
+      // Different horizontal sampling can miss a summit by one reference cell.
+      require(std::abs(peakHeight(map) * DefaultWidth - peakHeight(reference) * grid.width) <=
+                  std::max(int(DefaultWidth), grid.width),
+              "Terrain peak did not scale with width");
+    }
     if (!air.terrain() || air.grid() != map.grid) {
       air = Atmosphere{};
       require(air.initialize(queue->device(), GridLibrary(library, map.grid)), "Resize failed");
