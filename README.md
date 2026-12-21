@@ -9,6 +9,7 @@ Explore how wind, terrain and moisture shape clouds and rainfall in an interacti
 - **Compatibility** — Weather runs only on macOS. The current release build requires macOS 27.0 or later.
 - **Accuracy** — The simulation uses physics-based models, but its results may differ from real weather. Don’t use it for forecasting.
 - **Performance** — Reported performance metrics were measured on a base-model M1 MacBook Air. Results may vary on other hardware.
+- **AI use** — I relied heavily on AI coding tools to write, debug, and refactor this project.
 
 ## Build and run
 
