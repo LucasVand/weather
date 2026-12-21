@@ -4,6 +4,12 @@ Explore how wind, terrain and moisture shape clouds and rainfall in an interacti
 
 ![Clouds casting shadows across snowcapped peaks and green valleys](docs/screenshots/mountain-clouds.png)
 
+## Before you start
+
+- **Compatibility** — Weather runs only on macOS. The current release build requires macOS 27.0 or later.
+- **Accuracy** — The simulation uses physics-based models, but its results may differ from real weather. Don’t use it for forecasting.
+- **Performance** — Reported performance metrics were measured on a base-model M1 MacBook Air. Results may vary on other hardware.
+
 ## Build and run
 
 Install Xcode with the Metal compiler and CMake 3.24 or newer. From the repository root, run
