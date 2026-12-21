@@ -4,6 +4,7 @@
 enum WeatherScale {
   WaterMaterial = 4,
   TerrainMaterialCount = 8,
+  TerrainBounceRays = 16,
   CellMetres = 100,
   StepSeconds = 2,
   DefaultWidth = 128,

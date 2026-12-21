@@ -192,6 +192,42 @@ static void checkWeatherPresets() {
           "Shallow terrain changed the rain band's wind gradient");
 }
 
+static void checkTerrainBounce(const GridLibrary& library, MTL::CommandQueue* queue) {
+  auto pipeline =
+      makeComputePipeline(queue->device(), library, Stage::Lighting, "bakeTerrainBounce");
+  require(pipeline.get(), "Terrain bounce pipeline failed");
+  auto shared = MTL::ResourceStorageModeShared;
+  auto ground = makeLabeledBuffer(queue->device(), "Test / Overhang", library.grid.cells(), shared);
+  auto links = makeLabeledBuffer(queue->device(), "Test / Bounce links",
+                                 2 * TerrainBounceRays * sizeof(uint16_t), shared);
+  auto cells = static_cast<uint8_t*>(ground->contents());
+  std::fill_n(cells, library.grid.cells(), 0);
+  auto cell = [&](int x, int y, int z) {
+    return uint32_t(x + library.grid.width * (y + library.grid.height * z));
+  };
+  // Two upward faces. Only the first has a rock ceiling two cells above its surface.
+  for (int z = 4; z <= 20; ++z)
+    for (int x = 4; x <= 20; ++x)
+      cells[cell(x, 11, z)] = 3;
+  const uint32_t faces[] = {cell(12, 8, 12), 3, cell(36, 8, 12), 3};
+  cells[faces[0]] = cells[faces[2]] = 3;
+  auto command = queue->commandBuffer();
+  auto encoder = command->computeCommandEncoder();
+  encoder->setComputePipelineState(pipeline.get());
+  encoder->setBytes(faces, sizeof(faces), 0);
+  encoder->setBuffer(ground.get(), 0, 1);
+  encoder->setBuffer(links.get(), 0, 2);
+  encoder->dispatchThreads(MTL::Size(2 * TerrainBounceRays, 1, 1), MTL::Size(32, 1, 1));
+  encoder->endEncoding();
+  finish(command);
+  auto hits = static_cast<const uint16_t*>(links->contents());
+  for (int k = 0; k < TerrainBounceRays; ++k) {
+    require((hits[k] >> 12) == 3 && ((hits[k] >> 4) & 15) == 8,
+            "Expected downward ceiling face at y=11");
+    require(hits[k + TerrainBounceRays] == 0, "Open sky unexpectedly blocked");
+  }
+}
+
 // The unit circulation must conserve volume before terrain projection, even
 // across the periodic seam and at depths between grid faces.
 static void checkCirculation(const GridLibrary& library, MTL::CommandQueue* queue) {
@@ -1081,6 +1117,7 @@ int main(int argc, char** argv) try {
   checkWindProfiles();
   checkWeatherPresets();
   checkCondensationLevel();
+  checkTerrainBounce(shaders, queue.get());
   checkCirculation(shaders, queue.get());
   checkConditions(library.get(), queue.get());
   checkDiagnostics(air, queue.get());

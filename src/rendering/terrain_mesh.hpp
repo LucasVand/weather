@@ -15,8 +15,9 @@ class TerrainMesh {
   struct Face {
     uint32_t cell, side;
   };
-  NS::SharedPtr<MTL::Buffer> rectangles_, faces_, colors_;
-  NS::SharedPtr<MTL::ComputePipelineState> shade_;
+  NS::SharedPtr<MTL::Buffer> rectangles_, faces_, colors_, bounceLinks_;
+  NS::SharedPtr<MTL::ComputePipelineState> shade_, bake_;
+  bool needsBake_ = false;
   NS::SharedPtr<MTL::DepthStencilState> depthState_;
   NS::SharedPtr<MTL::Texture> surface_, depth_;
   GridSize grid_{};

@@ -2,13 +2,14 @@
 
 bool TerrainMesh::initialize(MTL::Device* device, const GridLibrary& library) {
   grid_ = library.grid;
+  bake_ = makeComputePipeline(device, library, Stage::Lighting, "bakeTerrainBounce");
   shade_ = makeComputePipeline(device, library, Stage::Lighting, "lightFaces");
   auto desc = NS::TransferPtr(MTL::DepthStencilDescriptor::alloc()->init());
   desc->setLabel(metalLabel("Terrain / Nearest visible face"));
   desc->setDepthCompareFunction(MTL::CompareFunctionLess);
   desc->setDepthWriteEnabled(true);
   depthState_ = NS::TransferPtr(device->newDepthStencilState(desc.get()));
-  return shade_ && depthState_;
+  return bake_ && shade_ && depthState_;
 }
 
 bool TerrainMesh::rebuild(MTL::Buffer* terrain) {
@@ -74,11 +75,26 @@ bool TerrainMesh::rebuild(MTL::Buffer* terrain) {
                              lights_ * sizeof(Face), MTL::ResourceStorageModeShared);
   colors_ = makeLabeledBuffer(device, "Terrain / Lit face colors", lights_ * 8,
                               MTL::ResourceStorageModePrivate);
-  return rectangles_ && faces_ && colors_;
+  bounceLinks_ = makeLabeledBuffer(device, "Terrain / Nearby diffuse reflectors",
+                                   lights_ * TerrainBounceRays * sizeof(uint16_t),
+                                   MTL::ResourceStorageModePrivate);
+  needsBake_ = true;
+  return rectangles_ && faces_ && colors_ && bounceLinks_;
 }
 
 void TerrainMesh::light(MTL::CommandBuffer* cmd, MTL::Buffer* terrain, MTL::Buffer* liquid,
                         MTL::Texture* volume, float hour, StageProfiler* profile) {
+  if (needsBake_) {
+    auto* bake = cmd->computeCommandEncoder();
+    bake->setLabel(metalLabel("Lighting / Cache terrain bounce paths"));
+    bake->setComputePipelineState(bake_.get());
+    bake->setBuffer(faces_.get(), 0, 0);
+    bake->setBuffer(terrain, 0, 1);
+    bake->setBuffer(bounceLinks_.get(), 0, 2);
+    bake->dispatchThreads(MTL::Size(lights_ * TerrainBounceRays, 1, 1), MTL::Size(128, 1, 1));
+    bake->endEncoding();
+    needsBake_ = false;
+  }
   auto* e = profile ? profile->compute(cmd, Stage::Lighting) : cmd->computeCommandEncoder();
   e->setLabel(shade_->label());
   e->setComputePipelineState(shade_.get());
@@ -86,6 +102,7 @@ void TerrainMesh::light(MTL::CommandBuffer* cmd, MTL::Buffer* terrain, MTL::Buff
   e->setBuffer(terrain, 0, 1);
   e->setBuffer(colors_.get(), 0, 2);
   e->setBuffer(liquid, 0, 4);
+  e->setBuffer(bounceLinks_.get(), 0, 5);
   e->setBytes(&hour, sizeof(hour), 3);
   e->setTexture(volume, 0);
   e->dispatchThreads(MTL::Size(lights_, 1, 1), MTL::Size(128, 1, 1));

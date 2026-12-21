@@ -1,25 +1,27 @@
 #include "occupancy.h"
+#include "terrain_bounce.h"
 #include "../shared/sun.h"
 
 // One thread per exposed face, even when several faces share a rectangle.
 kernel void lightFaces(device const uint2* faces [[buffer(0)]],
                        device const uchar* ground [[buffer(1)]], device half4* colors [[buffer(2)]],
                        device const float* liquid [[buffer(4)]], constant float& hour [[buffer(3)]],
+                       device const ushort* links [[buffer(5)]],
                        texture3d<float, access::read> volume [[texture(0)]],
                        uint id [[thread_position_in_grid]]) {
   uint2 face = faces[id];
   int i = face.x;
-  int3 p = int3(i % dims.x, (i / dims.x) % dims.y, i / (dims.x * dims.y));
-  int3 n = 0;
-  n[face.y / 2] = (face.y & 1) ? 1 : -1;
+  int3 p = faceCell(i);
+  int3 n = faceNormal(face.y);
   int3 receiver = p + n;
   float shadow = 1;
   if (all(receiver >= 0) && all(receiver < dims))
     shadow = volume.read(uint3(receiver)).y;
   float3 sun = sunshine(hour);
   float3 direct = directSunlight(sun.y);
-  float3 illumination =
-      ambientSky(sun.y) * (0.76 + 0.24 * n.y) + direct * shadow * saturate(dot(float3(n), sun));
+  float3 illumination = diffuseTerrainLight(receiver, n, ambientSky(sun.y), sun, direct,
+                                            links + id * TerrainBounceRays, ground, volume) +
+                        direct * shadow * saturate(dot(float3(n), sun));
   float wet = 0;
   if (n.y == 1 && receiver.y < dims.y) {
     float mm = liquid[at(receiver)];
